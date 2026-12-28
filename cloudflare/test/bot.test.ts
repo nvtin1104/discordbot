@@ -1,8 +1,9 @@
-import type { DiscordJson, Interaction, Reply } from "../src/discord.ts";
+import type { DiscordJson, Interaction, Message, Reply } from "../src/discord.ts";
 import { exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { Bot } from "../src/bot.ts";
+import type { AiInput, RunAi } from "../src/bot.ts";
 import { Rest } from "../src/discord.ts";
 import { importData, isAuthorized } from "../src/import.ts";
 import { resetOnce } from "../src/reset.ts";
@@ -44,6 +45,7 @@ const SEND = String((1 << 10) | (1 << 11));
 const guild = {
 	id: "1",
 	name: "Test",
+	owner_id: "500",
 	afk_channel_id: "90",
 	roles: [
 		role("1", 0, SEND),
@@ -51,10 +53,11 @@ const guild = {
 		role("51", 2),
 		role("52", 9),
 		role("53", 1, String(1 << 2)),
+		role("54", 3, String(1 << 5)),
 	],
 	channels: [
-		{ id: "10", type: 0 },
-		{ id: "11", type: 0 },
+		{ id: "10", type: 0, name: "chat" },
+		{ id: "11", type: 0, name: "chào-mừng" },
 		{
 			id: "12",
 			type: 0,
@@ -89,6 +92,7 @@ async function setup(
 		restart: () => XiDach;
 	}) => Promise<void>,
 	deal = "5 6 K 8 9",
+	runAi: RunAi | null = null,
 ) {
 	const stub = exports.DiscordBot.getByName(name);
 	await runInDurableObject(stub, async (_instance, { storage }) => {
@@ -105,7 +109,7 @@ async function setup(
 				};
 			});
 		const xidach = newXiDach();
-		const bot = new Bot(store, rest, xidach);
+		const bot = new Bot(store, rest, xidach, runAi);
 		await bot.dispatch("READY", { user: { id: "999", username: "bot" }, application: { id: "7" } });
 		await bot.dispatch("GUILD_CREATE", structuredClone(guild));
 		const send = async (user: string, part: Partial<Interaction>, channel = "10") => {
@@ -443,5 +447,70 @@ describe("nhập dữ liệu", () => {
 		expect(await authorized()).toBe(false);
 		expect(await authorized({ Authorization: "Bot sai" })).toBe(false);
 		expect(await authorized({ Authorization: "Bot dung" })).toBe(true);
+	});
+});
+
+const fakeAi = (inputs: Array<AiInput>): RunAi => {
+	const args = JSON.stringify({ muc: "kenh_chao_mung", gia_tri: "#Chào mừng" });
+	const call = { function: { name: "doi_cai_dat", arguments: args } };
+	return (_model, input) => {
+		inputs.push(input);
+		const answer = input.tools ? { tool_calls: [call] } : { content: "Chào đạo hữu" };
+		return Promise.resolve({
+			choices: [{ message: answer }],
+			usage: { prompt_tokens: 10, completion_tokens: 10 },
+		});
+	};
+};
+
+describe("trợ lý AI", () => {
+	const bot = { id: "999", username: "bot", bot: true };
+	const message = (part: Partial<Message>): Message => ({
+		id: "77",
+		guild_id: "1",
+		channel_id: "10",
+		type: 0,
+		author: { id: "101", username: "a" },
+		member: { roles: [] },
+		mentions: [bot],
+		content: "<@999> đổi kênh chào mừng",
+		...part,
+	});
+
+	it("chỉ gọi AI khi được tag, không trả lời bot khác", async () => {
+		const inputs: Array<AiInput> = [];
+		await setup(
+			"ai-mention",
+			async (context) => {
+				const send = (part: Partial<Message>) =>
+					context.bot.dispatch("MESSAGE_CREATE", message(part));
+				await send({ mentions: [] });
+				await send({ mentions: [{ id: "101", username: "a" }] });
+				await send({ author: { id: "5", username: "b", bot: true } });
+				expect(inputs).toHaveLength(0);
+				await send({});
+				expect(inputs).toHaveLength(1);
+				expect(inputs[0]?.tools).toBeUndefined();
+				expect(inputs[0]?.messages.at(-1)?.content).toBe("đổi kênh chào mừng");
+				expect(text(context.rest.last)).toContain("Chào đạo hữu");
+			},
+			undefined,
+			fakeAi(inputs),
+		);
+	});
+
+	it("quản trị theo role hoặc chủ máy chủ soạn được bản nháp, tìm đúng kênh", async () => {
+		const inputs: Array<AiInput> = [];
+		await setup(
+			"ai-admin",
+			async ({ bot: target, rest }) => {
+				await target.dispatch("MESSAGE_CREATE", message({ member: { roles: ["54"] } }));
+				expect(text(rest.last)).toContain("Thành: <#11>");
+				await target.dispatch("MESSAGE_CREATE", message({ author: { id: "500", username: "c" } }));
+				expect(text(rest.last)).toContain("ai:ok:");
+			},
+			undefined,
+			fakeAi(inputs),
+		);
 	});
 });

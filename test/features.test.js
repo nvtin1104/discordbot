@@ -48,7 +48,7 @@ function setup(testing = {}) {
       }, permissions),
   };
 }
-const id = (text, prefix) => new RegExp(`${prefix}:(\\w+)`).exec(text)[1];
+const id = (text, prefix) => new RegExp(`${prefix}:([\\w-]+)`).exec(text)[1];
 
 test('tài xỉu và bầu cua trả thưởng đúng', () => {
   assert.equal(taixiuPayout([4, 4, 0], 'tai', 10), 20); // 5+5+1 = 11
@@ -215,7 +215,7 @@ test('đọc form dự đoán', () => {
 test('dự đoán: tạo, chọn, đổi, đóng, chốt một lần và cộng linh thạch', async () => {
   const { store, features, submit, press, points } = setup();
   const form = { question: 'Ai thắng?', options: 'A\nB', reward: '50', duration: '1h' };
-  assert.match(await submit('admin', 'predict:new', form), /Chưa có kênh dự đoán/);
+  assert.match(await submit('admin', 'predict:new', form), /Hãy chọn kênh dự đoán/);
   store.setOption(G, 'predict_channel', 'du-doan');
   store.setOption(G, 'setup_channel', 'setup');
   assert.match(await submit('u', 'predict:new', form, '0'), /Manage Server/);

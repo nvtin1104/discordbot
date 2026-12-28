@@ -5,12 +5,26 @@ import { config } from "../../src/config.js";
 type Voice = { channelId: string; deaf: boolean; bot: boolean; mute: boolean; live: boolean };
 
 const ALL = ~0n;
+const TEXT_CHANNEL = 0;
+
+const plain = (text: string): string => text.normalize("NFC").trim().toLowerCase();
+
+function onlyMatch(
+	items: Array<{ id: string; name?: string }>,
+	id: string,
+	name: string,
+): string | null {
+	const matches = items.filter((item) => item.id === id);
+	const found = matches.length ? matches : items.filter((item) => plain(item.name ?? "") === name);
+	return found.length === 1 ? (found[0]?.id ?? null) : null;
+}
 
 /** Trạng thái một máy chủ, dựng lại từ GUILD_CREATE mỗi lần đăng nhập. */
 export class Guild {
 	readonly id: string;
 	name: string;
 	afkChannelId: string | null;
+	ownerId: string | undefined;
 	readonly roles = new Map<string, Role>();
 	readonly channels = new Map<string, Channel>();
 	private readonly voice = new Map<string, Voice>();
@@ -23,6 +37,7 @@ export class Guild {
 		this.id = data.id;
 		this.name = data.name;
 		this.afkChannelId = data.afk_channel_id;
+		this.ownerId = data.owner_id;
 		for (const role of data.roles) {
 			this.roles.set(role.id, role);
 		}
@@ -89,6 +104,31 @@ export class Guild {
 		apply(overwrites.filter((item) => this.botRoles.includes(item.id)));
 		apply(overwrites.filter((item) => item.id === this.botId));
 		return permissions;
+	}
+
+	/** Thành viên có quyền Manage Server không. Tin nhắn không kèm sẵn quyền nên phải tự tính. */
+	isAdmin(userId: string, roles: Array<string>): boolean {
+		if (userId === this.ownerId) {
+			return true;
+		}
+		const permissions = [this.id, ...roles].reduce(
+			(bits, id) => bits | BigInt(this.roles.get(id)?.permissions ?? 0),
+			0n,
+		);
+		return (permissions & (PERMISSION.Administrator | PERMISSION.ManageGuild)) !== 0n;
+	}
+
+	/** Tìm kênh chữ theo `<#id>`, ID hoặc tên. Null nếu không có hoặc trùng tên. */
+	findChannel(text: string): string | null {
+		const channels = [...this.channels.values()].filter(({ type }) => type === TEXT_CHANNEL);
+		const name = plain(text.replace(/^#/, "")).replaceAll(/\s+/g, "-");
+		return onlyMatch(channels, /^<#(\d+)>$/.exec(text)?.[1] ?? text, name);
+	}
+
+	/** Tìm role theo `<@&id>`, ID hoặc tên. Null nếu không có hoặc trùng tên. */
+	findRole(text: string): string | null {
+		const id = /^<@&(\d+)>$/.exec(text)?.[1] ?? text;
+		return onlyMatch([...this.roles.values()], id, plain(text.replace(/^@/, "")));
 	}
 
 	hasChannel(id: string): boolean {

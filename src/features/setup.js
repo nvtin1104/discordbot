@@ -17,6 +17,8 @@ const CHANNELS = {
   predict: 'Kênh dự đoán',
 };
 
+const OFF = /^(tắt|bỏ|không|mặc định|)$/i;
+
 export function createSetup({ store, api, memberWelcome }) {
   const getChannel = (guildId, name) =>
     name === 'bot' ? store.getChannel(guildId) : store.getOption(guildId, `${name}_channel`);
@@ -151,10 +153,76 @@ export function createSetup({ store, api, memberWelcome }) {
     await notify(guildId, `📝 <@${interaction.member.user.id}> đã ${text}`);
   }
 
+  /** Đọc mục tiêu chuỗi, null nếu sai. */
+  function parseGoal(text) {
+    const goal = Number(String(text).replace(/\s*người.*$/i, ''));
+    return Number.isInteger(goal) && goal >= 1 && goal <= 99_999 ? goal : null;
+  }
+
+  /**
+   * Kiểm tra một thay đổi cài đặt do AI soạn, chưa lưu gì. Trả về { error }, hoặc
+   * { value, before, after, save } với `value` là giá trị đã chuẩn hóa, dùng gọi lại được.
+   */
+  function planSetting(guildId, guild, { name, value: raw, realm }) {
+    const text = String(raw ?? '').trim();
+    const off = OFF.test(text);
+    if (Object.hasOwn(CHANNELS, name)) {
+      const value = off ? null : guild.findChannel(text);
+      if (!off && !value) return { error: `Không tìm thấy kênh chữ "${text.slice(0, 100)}". Hãy tag kênh bằng dấu #.` };
+      if (value && !guild.canSend(value)) return { error: `Bot chưa có quyền xem và gửi tin nhắn ở <#${value}>.` };
+      const show = (id) => (id ? `<#${id}>` : 'tắt');
+      return {
+        value: value ?? 'tắt',
+        label: CHANNELS[name],
+        before: show(getChannel(guildId, name)),
+        after: show(value),
+        save: () => setChannel(guildId, name, value),
+      };
+    }
+    if (name === 'text') {
+      if (text.length > 1000) return { error: 'Lời chào tối đa 1000 ký tự.' };
+      return {
+        value: text,
+        label: 'Lời chào',
+        before: store.getOption(guildId, 'welcome_text') ?? config.welcome.text,
+        after: off ? config.welcome.text : text,
+        save: () => store.setOption(guildId, 'welcome_text', off ? null : text),
+      };
+    }
+    if (name === 'goal') {
+      const value = parseGoal(text);
+      if (!value) return { error: 'Mục tiêu phải là số nguyên từ 1 trở lên.' };
+      return {
+        value,
+        label: 'Mục tiêu chuỗi máy chủ',
+        before: `${number(store.serverStatus(guildId, Date.now()).goal)} người mỗi ngày`,
+        after: `${number(value)} người mỗi ngày`,
+        save: () => store.setOption(guildId, 'server_goal', value),
+      };
+    }
+    if (name === 'role') {
+      if (!REALMS[realm]) return { error: 'Hãy nói rõ role mốc dành cho cảnh giới nào.' };
+      const value = off ? null : guild.findRole(text);
+      if (!off && !value) return { error: `Không tìm thấy role "${text.slice(0, 100)}". Hãy tag role đó.` };
+      const problem = value && guild.roleProblem(value);
+      if (problem) return { error: problem };
+      const show = (id) => (id ? `<@&${id}>` : 'không có');
+      return {
+        value: value ?? 'tắt',
+        label: `Role mốc ${REALMS[realm].name}`,
+        before: show(store.getRealmRoles(guildId).find((item) => item.realm === realm)?.role_id),
+        after: show(value),
+        save: () => (value ? store.setRealmRole(guildId, realm, value) : store.removeRealmRole(guildId, realm)),
+      };
+    }
+    return { error: 'AI không đổi được cài đặt này.' };
+  }
+
   return {
     getChannel,
     notify,
     changed,
+    planSetting,
 
     async command(interaction, guild) {
       const sub = interaction.data.options[0].name;
@@ -219,8 +287,8 @@ export function createSetup({ store, api, memberWelcome }) {
         store.setOption(guildId, 'welcome_text', values.text.trim() || null);
         what = 'đã đổi lời chào.';
       } else {
-        const goal = Number(values.goal);
-        if (!Number.isInteger(goal) || goal < 1) {
+        const goal = parseGoal(values.goal);
+        if (!goal) {
           await api.whisper(interaction, 'Mục tiêu phải là số nguyên từ 1 trở lên.');
           return;
         }

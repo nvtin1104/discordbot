@@ -6,9 +6,15 @@ const UNITS = { p: 60_000, h: 3_600_000, d: 86_400_000 };
 const MAX_NAMES = 20;
 const cut = (text, size) => (text.length > size ? `${text.slice(0, size - 1)}…` : text);
 
-/** "30" hoặc "30p" là phút, "2h", "1d", ghép được như "1h30p". Trả về mili giây, hoặc null nếu sai. */
+/** "30" hoặc "30p" là phút, "2h", "1d", ghép được như "1h30p" hay "2 tiếng". Trả về mili giây, hoặc null nếu sai. */
 export function parseDuration(text) {
-  const clean = text.toLowerCase().replaceAll(/\s/g, '');
+  const clean = text
+    .normalize('NFC')
+    .toLowerCase()
+    .replaceAll(/\s/g, '')
+    .replaceAll('phút', 'p')
+    .replaceAll(/tiếng|giờ/g, 'h')
+    .replaceAll('ngày', 'd');
   if (/^\d+$/.test(clean)) return Number(clean) * UNITS.p || null;
   if (!/^(\d+[phd])+$/.test(clean)) return null;
   let total = 0;
@@ -21,6 +27,7 @@ export function parseForm({ question, options, reward, duration }) {
   const { maxOptions, maxReward, maxDurationMs } = config.prediction;
   const list = [...new Set(options.split('\n').map((line) => line.trim()).filter(Boolean))];
   if (!question.trim()) return { error: 'Hãy nhập câu hỏi.' };
+  if (question.trim().length > 200) return { error: 'Câu hỏi tối đa 200 ký tự.' };
   if (list.length < 2 || list.length > maxOptions) {
     return { error: `Cần từ 2 đến ${maxOptions} phương án khác nhau, mỗi dòng một phương án.` };
   }
@@ -87,17 +94,19 @@ export function createPredictions({ store, api, setup }) {
     }
   }
 
-  async function openForm(interaction) {
-    const guildId = interaction.guild_id;
-    if (!setup.getChannel(guildId, 'predict')) {
-      await api.whisper(interaction, 'Hãy chọn kênh dự đoán trên bảng cài đặt trước.');
-      return;
-    }
+  /** Vì sao máy chủ chưa tạo thêm dự đoán được, hoặc null. */
+  function blocked(guildId) {
+    if (!setup.getChannel(guildId, 'predict')) return 'Hãy chọn kênh dự đoán trên bảng cài đặt trước.';
     if (store.pendingPredictions(guildId).length >= config.prediction.maxOpen) {
-      await api.whisper(
-        interaction,
-        `Đang có ${config.prediction.maxOpen} dự đoán chưa có kết quả, hãy chốt bớt trước.`,
-      );
+      return `Đang có ${config.prediction.maxOpen} dự đoán chưa có kết quả, hãy chốt bớt trước.`;
+    }
+    return null;
+  }
+
+  async function openForm(interaction) {
+    const problem = blocked(interaction.guild_id);
+    if (problem) {
+      await api.whisper(interaction, problem);
       return;
     }
     await api.modal(interaction, {
@@ -119,31 +128,37 @@ export function createPredictions({ store, api, setup }) {
   async function create(interaction) {
     const guildId = interaction.guild_id;
     const form = parseForm(fields(interaction));
-    const channelId = setup.getChannel(guildId, 'predict');
-    const full = store.pendingPredictions(guildId).length >= config.prediction.maxOpen;
-    if (form.error || !channelId || full) {
-      await api.whisper(interaction, form.error ?? 'Chưa có kênh dự đoán, hoặc đang có quá nhiều dự đoán chưa chốt.');
+    const problem = form.error ?? blocked(guildId);
+    if (problem) {
+      await api.whisper(interaction, problem);
       return;
     }
-    const { id } = interaction;
-    const closesAt = Date.now() + form.duration;
-    store.createPrediction({ id, guildId, ...form, closesAt, channelId });
+    await api.defer(interaction);
+    const { message } = await publish(guildId, interaction.member.user.id, form);
+    await api.editReply(interaction, { content: message });
+  }
+
+  /** Đăng dự đoán đã qua parseForm vào kênh dự đoán. Trả về { ok, message } để báo cho người tạo. */
+  async function publish(guildId, userId, form) {
+    const problem = blocked(guildId);
+    if (problem) return { ok: false, message: problem };
+    const id = crypto.randomUUID();
+    const channelId = setup.getChannel(guildId, 'predict');
+    store.createPrediction({ id, guildId, ...form, closesAt: Date.now() + form.duration, channelId });
     try {
-      await api.defer(interaction);
       const message = await api.send(channelId, view(store.getPrediction(id)));
       store.setPredictionMessage(id, message.id);
     } catch (error) {
       store.deletePrediction(id);
       console.error('Không đăng được dự đoán:', error);
-      await api.editReply(interaction, { content: `Không đăng được dự đoán vào <#${channelId}>. Hãy kiểm tra quyền của bot.` });
-      return;
+      return { ok: false, message: `Không đăng được dự đoán vào <#${channelId}>. Hãy kiểm tra quyền của bot.` };
     }
-    await api.editReply(interaction, { content: `Đã đăng dự đoán vào <#${channelId}>.` });
     await setup.notify(
       guildId,
-      `🔮 <@${interaction.member.user.id}> đã tạo dự đoán **${form.question}**. Khi có kết quả, chọn ở đây:`,
+      `🔮 <@${userId}> đã tạo dự đoán **${form.question}**. Khi có kết quả, chọn ở đây:`,
       [resultSelect({ id, ...form })],
     );
+    return { ok: true, message: `Đã đăng dự đoán vào <#${channelId}>.` };
   }
 
   async function pick(interaction, id, choice) {
@@ -224,6 +239,8 @@ export function createPredictions({ store, api, setup }) {
 
   return {
     create,
+    publish,
+    blocked,
     pick,
 
     /** Các nút chỉ dành cho quản trị. */
