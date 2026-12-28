@@ -1,7 +1,10 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { ITEMS } from '../items.js';
-import { PATHS, REALMS, ROOTS, STATS, TIERS, quest, realmName, tierFromQi } from '../realms.js';
+import { PATHS, REALMS, STATS, TIERS, quest, realmName, rootLabel, tierFromQi } from '../realms.js';
+import { physiqueLabel } from '../physiques.js';
+import { SKILLS } from '../skills.js';
+import { TECHNIQUES, levelOf } from '../techniques.js';
 import { button, row } from './api.js';
 import { commandData } from './commands.js';
 import { eventProblem } from './cultivation.js';
@@ -25,7 +28,7 @@ const SETTINGS = {
   muc_tieu_chuoi: 'goal',
   role_moc: 'role',
 };
-const EVENTS = { nhan_linh_khi: 'boost', co_duyen: 'drop', ket_thuc: 'stop' };
+const EVENTS = { nhan_linh_khi: 'boost', co_duyen: 'drop', bi_canh: 'secretRealm', yeu_thu_tap_kich: 'raid', ket_thuc: 'stop' };
 const DROP_ITEMS = Object.entries(ITEMS).filter(([, item]) => item.find);
 
 const string = (description, extra) => ({ type: 'string', description, ...extra });
@@ -48,7 +51,7 @@ const TOOLS = [
   ),
   tool(
     'tao_su_kien',
-    'Soạn bản nháp sự kiện: nhan_linh_khi nhân linh khí cả máy chủ, co_duyen thả ngay phần thưởng cho người bấm đầu tiên, ket_thuc dừng sớm sự kiện nhân linh khí.',
+    'Soạn bản nháp sự kiện: nhan_linh_khi nhân linh khí cả máy chủ, co_duyen thả ngay phần thưởng chia cho những người tham gia, bi_canh mở bí cảnh cho cả nhóm, yeu_thu_tap_kich gọi yêu thú tấn công, ket_thuc dừng sớm sự kiện nhân linh khí.',
     {
       loai: string('Loại sự kiện', { enum: Object.keys(EVENTS) }),
       he_so: { type: 'number', description: `Cho nhan_linh_khi: hệ số trên 1 đến ${config.event.maxRate}` },
@@ -74,7 +77,7 @@ const TOOLS = [
 
 /** Luật chơi viết từ config để luôn khớp với bot. */
 function rules() {
-  const { attendance, hunt, breakthrough: b, voice, message } = config;
+  const { attendance, hunt, breakthrough: b, voice, message, drop, secretRealm, raid, woe, technique, skill, fortune } = config;
   const needs = REALMS.slice(1).map(({ name, pill }, realm) => {
     const need = quest(realm);
     return `- ${name}: ${ITEMS[pill].name} (${ITEMS[pill].price}), ở máy chủ ${need.days} ngày, ${need.kills} điểm săn yêu, ${need.pk} điểm tỉ thí, ${need.cores} Yêu Đan, xong ${need.activities} hoạt động trong: ${need.messages} tin nhắn, ${need.minutes} phút voice, ${need.talk} phút mở mic, ${need.live} phút live`;
@@ -89,7 +92,12 @@ function rules() {
       .join('; ')}. Cấp cao khó hơn nhưng thưởng vĩnh viễn nhiều hơn.`,
     `Đột phá thất bại mất ${b.loss * 100}% linh khí của cảnh giới và viên đan, không tụt cảnh giới, chờ ${durationText(b.waitMs)}.`,
     `Linh khí: nhắn tin ${message.minQi}-${message.maxQi} (mỗi phút 1 lần), voice ${voice.qiPerMinute} mỗi phút (một mình hoặc tắt tiếng thì một nửa), điểm danh ${attendance.qi}. Nhân với tốc độ tu luyện.`,
-    `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. /sanyeu tối đa ${hunt.perDay} lần mỗi ngày, cách nhau ${durationText(hunt.waitMs)}, rơi Yêu Đan. /pk mỗi cặp tính 1 trận mỗi ngày.`,
+    `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. /sanyeu tối đa ${hunt.perDay} lần mỗi ngày, cách nhau ${durationText(hunt.waitMs)}, rơi Yêu Đan, mỗi lần tốn 1 bùa đúng loại và có thể không tìm thấy yêu thú: ${Object.values(hunt.kinds).map(({ charm, miss }) => `${ITEMS[charm].name} (${ITEMS[charm].price}, không tìm thấy ${Math.round(miss * 100)}%)`).join(', ')}. /pk mỗi cặp tính 1 trận mỗi ngày.`,
+    `Sự kiện nhóm tự hiện khi có người chat, bấm nút để tham gia, hết giờ thì chia thưởng: cơ duyên (${durationText(drop.openMs)}) chia theo khí vận, vật phẩm thì bốc thăm một người; bí cảnh (${durationText(secretRealm.openMs)}) chia theo chiến lực, càng đông càng dễ; yêu thú tập kích (${durationText(raid.openMs)}) thắng thì chia thưởng, thua hoặc không ai đánh thì mất linh khí.`,
+    `Kiếp nạn ngẫu nhiên khi chat hoặc treo voice: tẩu hỏa nhập ma (mất linh khí, giảm tốc độ), tâm ma (giảm công thủ), yêu thú đánh lén. Có thể tụt tầng, không tụt cảnh giới, mất tối đa ${woe.maxLostShare * 100}% linh khí cảnh giới mỗi ngày. ${ITEMS.ho_than.name} (${ITEMS.ho_than.price}) trong túi tự chặn một lần.`,
+    `Công pháp (/congphap): ai cũng có ${TECHNIQUES.dan_khi.name}. Có phẩm Hoàng, Huyền, Địa, Thiên và hệ Kim, Mộc, Thủy, Hỏa, Thổ; hợp hệ linh căn thì mạnh hơn, không hợp chỉ được một nửa. Hoàng phẩm mua ${technique.price} linh thạch, phẩm cao học từ Bí Tịch rơi ra ở cơ duyên và bí cảnh. Mỗi lúc chỉ chủ tu một công pháp, đổi lại phải chờ ${durationText(technique.switchMs)}; học công pháp cùng hệ được kế thừa một nửa thuần thục.`,
+    `Kỹ năng (/kynang): lắp tối đa ${skill.slotLevels.length} ô, mở ở cấp công pháp ${skill.slotLevels.join(', ')}. Phải cùng hệ với công pháp chủ tu hoặc vô hệ. Kim xuyên thủ, Mộc hồi máu, Thủy làm chậm, Hỏa thiêu đốt, Thổ tạo khiên. Kỹ năng chính (${skill.prices.main}) và bị động (${skill.prices.passive}) mua bằng linh thạch, kỹ năng phụ và tuyệt kỹ học từ Ngọc Giản.`,
+    `Thể chất: ai cũng bắt đầu bằng Phàm Thể. Cơ duyên khi chat, bí cảnh, đột phá Địa đạo hoặc Thiên đạo có thể cho đổi thể chất (Linh, Thánh, Thần phẩm) hoặc linh căn, được chọn dung hợp hay từ bỏ trong ${durationText(fortune.openMs)}, xem ở /hoso. Có thể chất tăng tốc đánh, chiến đấu, tu luyện hoặc cơ duyên. Trùng hệ với linh căn và công pháp thì cộng hưởng mạnh hơn. Linh căn ngẫu nhiên lúc đầu.`,
     `Đan khác: ${goods.map(({ name, price, note }) => `${name} (${price}): ${note}`).join('; ')}.`,
     `Lệnh: ${commandData.map(({ name, description }) => `/${name}: ${description}`).join('; ')}; /xidach: Chơi xì dách với nhà cái.`,
   ].join('\n');
@@ -117,7 +125,7 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
     const pending = store.pendingPredictions(guildId);
     return [
       `Bây giờ: ${vietnamTime.format(now)} (giờ Việt Nam).`,
-      `Người hỏi: ${oneLine(user.name, 40)}, ${realmName(person.realm, progress)}, ${progress.full ? 'đã viên mãn' : `còn ${number(progress.needed - progress.current)} linh khí để lên tầng`}, ${number(points)} linh thạch, ${ROOTS[person.root].name}, chuỗi điểm danh ${streak} ngày, ${Object.entries(STATS).map(([key, { name }]) => `${name} ${person[key]}`).join(', ')}, ${person.potential} điểm tiềm năng; ${missing}.`,
+      `Người hỏi: ${oneLine(user.name, 40)}, ${realmName(person.realm, progress)}, ${progress.full ? 'đã viên mãn' : `còn ${number(progress.needed - progress.current)} linh khí để lên tầng`}, ${number(points)} linh thạch, linh căn ${rootLabel(person)}, thể chất ${physiqueLabel(person)}, công pháp chủ tu ${TECHNIQUES[person.technique].name} cấp ${levelOf(person.technique_exp)}, kỹ năng ${person.skills.map(({ key }) => SKILLS[key].name).join(', ')}, chuỗi điểm danh ${streak} ngày, ${Object.entries(STATS).map(([key, { name }]) => `${name} ${person[key]}`).join(', ')}, ${person.potential} điểm tiềm năng; ${missing}.`,
       `Sự kiện đang chạy: ${boost ? `linh khí ×${boost.rate}, còn ${durationText(boost.ends_at - now)}` : 'không có'}.`,
       `Dự đoán chưa có kết quả: ${pending.map(({ question, options, status }) => `${oneLine(question, 200)} [${options.map((name) => oneLine(name, 80)).join(' / ')}] (${status === 'open' ? 'đang mở' : 'đã đóng'})`).join('; ') || 'không có'}.`,
       `Top cảnh giới: ${cultivators.map((item, i) => `${i + 1}. <@${item.user_id}> ${realmName(item.realm, tierFromQi(item.realm, item.qi))}`).join('; ') || 'chưa có'}.`,
@@ -262,7 +270,7 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
     }
     if (called.name === 'tao_su_kien' && Object.hasOwn(EVENTS, loai)) {
       const kind = EVENTS[loai];
-      if (kind === 'stop') return { type: 'event', event: { kind } };
+      if (kind === 'stop' || kind === 'secretRealm' || kind === 'raid') return { type: 'event', event: { kind } };
       if (kind === 'boost') {
         const rate = Math.round(Number(args.he_so) * 100) / 100;
         return { type: 'event', event: { kind, rate, ms: parseDuration(String(args.thoi_gian ?? '1h')) } };

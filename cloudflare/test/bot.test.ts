@@ -6,6 +6,7 @@ import { Bot } from "../src/bot.ts";
 import type { AiInput, RunAi } from "../src/bot.ts";
 import { Rest } from "../src/discord.ts";
 import { importData, isAuthorized } from "../src/import.ts";
+import type { ImportData } from "../src/import.ts";
 import { resetOnce } from "../src/reset.ts";
 import { openStore } from "../src/store.ts";
 import { XiDach } from "../src/xidach.ts";
@@ -228,7 +229,9 @@ describe("linh khí", () => {
 			expect(store.getCultivator("1", "101").qi).toBe(qi);
 			await say("103", true);
 			expect(store.getCultivator("1", "103").qi).toBe(0);
-			for (let i = 0; i < 300 && rest.sent.length === 2; i += 1) {
+			// Không để sự kiện nhóm chen vào.
+			store.setOption("1", "next_drop", Date.now() + 365 * 86_400_000);
+			for (let i = 0; i < 600 && rest.sent.length === 2; i += 1) {
 				await bot.features.chatted("1", "101", "10", Date.now() + (i + 1) * 60_000);
 			}
 			expect(rest.last?.to).toBe("/channels/10/messages");
@@ -427,15 +430,27 @@ describe("nhập dữ liệu", () => {
 	it("chỉ nhập khi chưa có thành viên", async () => {
 		await setup("import", async ({ storage, store }) => {
 			const member = { guild_id: "1", user_id: "5", xp: 50, points: 100, streak: 1 };
-			const data = {
+			const data: ImportData = {
 				members: [{ ...member, last_day: "2026-12-28", last_message_at: 0 }],
 				settings: [{ guild_id: "1", channel_id: "10" }],
 				level_roles: [],
 				inventory: [{ guild_id: "1", user_id: "5", item: "truc_co", count: 2 }],
 				realm_roles: [{ guild_id: "1", realm: 2, role_id: "51" }],
+				cultivators: [
+					{ guild_id: "1", user_id: "5", realm: 1, qi: 1000, root: 0 },
+					{ guild_id: "1", user_id: "6", realm: 1, qi: 1000, root: 0, technique: "kim_1" },
+				],
+				techniques: [{ guild_id: "1", user_id: "6", technique: "kim_1", exp: 70 }],
+				skills: [{ guild_id: "1", user_id: "6", skill: "kim_1", exp: 5 }],
+				loadouts: [{ guild_id: "1", user_id: "6", element: "kim", slot: 1, skill: "kim_1" }],
 			};
 			expect(importData(storage, data)).toMatch(/Đã nhập 1/);
 			expect(store.getMember("1", "5").points).toBe(100);
+			// Bản cũ chưa có công pháp thì linh khí được đổi sang thang khó hơn.
+			expect(store.getCultivator("1", "5").qi).toBe(2024);
+			expect(store.getCultivator("1", "6").qi).toBe(1000);
+			expect(store.getCultivator("1", "5").physique).toBe("pham");
+			expect(store.getCultivator("1", "6").skills).toEqual([{ key: "kim_1", level: 1 }]);
 			expect(store.getChannel("1")).toBe("10");
 			expect(store.getRealmRoles("1")).toHaveLength(1);
 			expect(importData(storage, data)).toMatch(/Không nhập/);

@@ -23,9 +23,11 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/diemdanh` | Điểm danh mỗi ngày, đổi ngày lúc 0h giờ Việt Nam |
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
 | `/dotpha` | Xem yêu cầu và chọn cấp đột phá: Nhân đạo, Địa đạo, Thiên đạo |
-| `/sanyeu loai` | Đánh yêu thú lấy linh thạch, linh khí, Yêu Đan (10 lần mỗi ngày) |
-| `/pk doithu` | Mời một người tỉ thí, không mất linh thạch |
-| `/cuahang` | Xem cửa hàng và mua đan dược |
+| `/sanyeu loai` | Dùng bùa chỉ dẫn tìm yêu thú rồi đánh lấy linh thạch, linh khí, Yêu Đan (10 lần mỗi ngày) |
+| `/pk doithu` | Mời một người tỉ thí, trận đấu hiện dần từng lượt, không mất linh thạch |
+| `/congphap` | Xem, đổi và mua công pháp |
+| `/kynang` | Xem, lắp và mua kỹ năng |
+| `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
 | `/tuido` | Dùng đan dược, bán vật phẩm nhặt được |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
 | `/xidach cuoc` | Chơi xì dách với bot |
@@ -66,7 +68,7 @@ Tag bot kèm câu hỏi ở bất kỳ kênh nào bot gửi tin được, hoặc
 Người có quyền Manage Server còn nhờ được AI:
 
 - tạo dự đoán: `@bot tạo dự đoán T1 hay GenG thắng, thưởng 200, đóng sau 2 tiếng`;
-- tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc thả ngay một cơ duyên;
+- tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc mở ngay cơ duyên, bí cảnh, yêu thú tập kích;
 - đổi kênh bot, kênh chào mừng, kênh dự đoán, lời chào, mục tiêu chuỗi và role mốc.
 
 AI chỉ soạn bản nháp. Không có gì thay đổi cho đến khi quản trị bấm **Xác nhận** trong 10 phút. AI không cộng trừ linh thạch của thành viên và không chốt kết quả dự đoán.
@@ -83,8 +85,18 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 
 - Nhắn tin 750–1.250, tối đa một lần mỗi phút. Điểm danh 5.000.
 - Treo voice 500 mỗi phút. Ở một mình hoặc tắt tiếng được 250, kênh AFK không tính.
-- Tốc độ tăng theo cảnh giới, linh căn (ngẫu nhiên lúc đầu) và chỉ số.
+- Tốc độ tăng theo cảnh giới, linh căn, thể chất, công pháp và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
+
+**Linh căn** ngẫu nhiên lúc đầu, có 5 bậc, từ Ngũ linh căn (đủ Kim, Mộc, Thủy, Hỏa, Thổ) đến Thiên linh căn (một hệ, tu nhanh nhất). Tẩy Tủy Đan đổi các hệ và giữ nguyên bậc.
+
+**Thể chất:** ai cũng bắt đầu bằng Phàm Thể. Thể chất phẩm Linh, Thánh, Thần tăng tốc đánh, chiến đấu, tu luyện hoặc khí vận khi gặp cơ duyên. Thể chất theo hệ mạnh ×1,3 khi trùng hệ với cả linh căn và công pháp, ×0,7 khi không trùng thứ nào. Hoán Cốt Đan đổi sang thể chất khác cùng phẩm, Phàm Thể không dùng được.
+
+**Cơ duyên đổi thể chất, linh căn:** 4% mỗi lần gặp cơ duyên riêng (30 lần không trúng thì lần sau chắc chắn trúng), 5% mỗi người qua bí cảnh, 10% khi đột phá bằng Địa đạo và 20% bằng Thiên đạo. Bot so sánh cũ và mới để bạn chọn **Dung hợp** hoặc **Từ bỏ** trong 24 giờ, xem lại ở `/hoso`.
+
+**Công pháp:** ai cũng có Dẫn Khí Quyết. Học được nhiều nhưng mỗi lúc chỉ chủ tu một, đổi lại phải chờ 6 giờ. Công pháp có phẩm Hoàng, Huyền, Địa, Thiên, cộng tốc độ và chiến đấu. Hợp hệ linh căn thì mạnh hơn, linh căn càng ít hệ càng lợi; không hợp chỉ được một nửa. Nhắn tin và treo voice tăng thuần thục, tối đa cấp 10. Học công pháp mới cùng hệ được kế thừa một nửa thuần thục. Hoàng phẩm mua 800 linh thạch, phẩm cao học từ Bí Tịch.
+
+**Kỹ năng:** lắp tối đa 3 kỹ năng, mở ô ở cấp công pháp 1, 4 và 8, tự tung khi hồi xong. Kỹ năng phải cùng hệ với công pháp chủ tu hoặc vô hệ, và lên cấp cùng công pháp. Kim xuyên thủ, Mộc hồi máu, Thủy làm chậm, Hỏa thiêu đốt, Thổ tạo khiên. Kỹ năng chính (600) và bị động (1.000) mua ở `/kynang`; kỹ năng phụ và tuyệt kỹ học từ Ngọc Giản rơi ở bí cảnh, cơ duyên và Yêu Vương.
 
 **Đột phá** cần đủ các yêu cầu sau, số lượng tăng theo cảnh giới (xem ở `/dotpha`):
 
@@ -99,13 +111,31 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 | Địa đạo | ×1,5 | như trên | -10% | +5% tốc độ, +12% HP, +8% công và thủ, 5 tiềm năng |
 | Thiên đạo | ×2,2 | thêm 1 loại | -20% | +12% tốc độ, +25% HP, +15% công và thủ, 8 tiềm năng |
 
-Có thể thất bại: mất đan và một phần linh khí, không tụt cảnh giới, chờ 2 giờ rồi thử lại với tỉ lệ cao hơn.
+Có thể thất bại: mất đan và một phần linh khí, không tụt cảnh giới, chờ 3 giờ rồi thử lại với tỉ lệ cao hơn.
 
 **Đan tăng tốc** có tác dụng 2 giờ, dùng nối tiếp được tối đa 12 giờ: Tụ Linh Đan (+50% mọi linh khí), An Thần Đan (+100% khi treo voice), Ngộ Đạo Đan (+100% khi nhắn tin).
 
-**Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, chỉ số và cấp đột phá. Trận đấu tự diễn ra theo lượt.
+**Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, chỉ số và cấp đột phá. Trận đấu tự diễn ra theo lượt, sát thương mỗi đòn dao động nhiều nên kẻ yếu hơn vẫn có cơ hội. Hệ công pháp khắc hệ đối thủ (Kim → Mộc → Thổ → Thủy → Hỏa → Kim) thì gây thêm 5% sát thương. Ai có tốc đánh cao hơn thì ra đòn nhiều hơn.
 
-**Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Mỗi 2–4 giờ lúc có người hoạt động, bot thả một cơ duyên chung, ai bấm trước thì được. Cơ duyên hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
+**Săn yêu:** mỗi lần tốn một lá bùa đúng loại, có thể không tìm thấy yêu thú mà vẫn mất bùa và một lượt săn. Khí vận giảm tỉ lệ này.
+
+| Yêu thú | Bùa | Giá | Không tìm thấy |
+|---|---|---|---|
+| Thường | Chỉ Dẫn Phù | 40 | 15% |
+| Tinh anh | Tinh Anh Phù | 120 | 25% |
+| Yêu Vương | Yêu Vương Phù | 300 | 35% |
+
+**Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Linh thạch được chia theo khí vận cho tối đa 5 người hoạt động trong 5 phút gần nhất. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
+
+**Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. Bấm nút để tham gia, hết giờ thì chia theo chỉ số từng người:
+
+- **Cơ duyên** (3 phút): linh thạch chia theo khí vận và cảnh giới, vật phẩm thì bốc thăm một người.
+- **Bí cảnh** (5 phút): càng đông càng dễ vượt ải, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
+- **Yêu thú tập kích** (5 phút): thắng thì chia thưởng và Yêu Đan. Thua thì người tham gia mất 1% linh khí của cảnh giới; không ai đánh thì những người hoạt động trong 10 phút gần nhất mất 2%.
+
+Sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
+
+**Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ) hoặc yêu thú đánh lén (thua mất 2%). Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5%. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
 
 ## Linh thạch
 
@@ -113,9 +143,11 @@ Có thể thất bại: mất đan và một phần linh khí, không tụt cả
 - **Mốc chuỗi:** điểm danh liên tiếp 7, 30, 100 ngày được thưởng thêm 200, 1.000, 5.000 linh thạch.
 - **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 2) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 linh thạch, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
 
-Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`, đan dược và giá trong `src/items.js`, tên cảnh giới trong `src/realms.js`.
+Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`, đan dược, bùa và giá trong `src/items.js`, công pháp trong `src/techniques.js`, kỹ năng trong `src/skills.js`, thể chất trong `src/physiques.js`, tên cảnh giới trong `src/realms.js`.
 
 **Nâng cấp từ bản level cũ:** điểm cũ thành linh thạch, chuỗi điểm danh giữ nguyên, mọi người tu luyện lại từ Luyện Khí tầng 1. Role mốc theo level không còn tác dụng, hãy đặt lại bằng `/caidat role-moc`.
+
+**Nâng cấp lên bản khó hơn:** linh khí cần tăng gấp đôi, đột phá khó hơn và có kiếp nạn. Lần chạy đầu, bot tự đổi linh khí đang có theo tỉ lệ này nên mọi người giữ nguyên cảnh giới và tầng. Hãy sao lưu dữ liệu trước khi chạy.
 
 ## Luật xì dách
 

@@ -38,13 +38,15 @@ export const commandData = [
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
   {
     name: 'sanyeu',
-    description: 'Đánh yêu thú để lấy linh thạch, linh khí, Yêu Đan và điểm săn yêu',
+    description: 'Dùng bùa chỉ dẫn tìm và đánh yêu thú để lấy linh thạch, linh khí, Yêu Đan',
     options: [
       choices('loai', 'Loại yêu thú', Object.fromEntries(Object.entries(HUNTS).map(([key, { label }]) => [key, label]))),
     ],
   },
   { name: 'pk', description: 'Mời một thành viên tỉ thí, không mất linh thạch', options: [user('doithu', 'Đối thủ')] },
-  { name: 'cuahang', description: 'Mở cửa hàng đan dược' },
+  { name: 'congphap', description: 'Xem, đổi và mua công pháp tu luyện' },
+  { name: 'kynang', description: 'Xem, lắp và mua kỹ năng theo hệ của công pháp' },
+  { name: 'cuahang', description: 'Mở cửa hàng đan dược và bùa chú' },
   { name: 'tuido', description: 'Xem túi đồ, dùng đan dược và bán vật phẩm nhặt được' },
   {
     name: 'top',
