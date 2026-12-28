@@ -24,6 +24,7 @@ const oneLine = (text, size) => String(text).replaceAll(/\s+/g, ' ').trim().slic
 /** Tên cài đặt đưa cho AI -> tên trong setup.planSetting. */
 const SETTINGS = {
   kenh_bot: 'bot',
+  kenh_thong_bao: 'notice',
   kenh_chao_mung: 'welcome',
   kenh_du_doan: 'predict',
   loi_chao: 'text',

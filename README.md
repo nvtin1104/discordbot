@@ -40,7 +40,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/chuyenlinhthach thanhvien soluong` | Chuyển linh thạch cho người khác |
 | `/caidat setup [kenh]` | Tạo kênh setup có bảng cài đặt |
 | `/caidat linhthach` | Cộng hoặc trừ linh thạch của thành viên |
-| `/caidat kenh` | Chọn kênh bot: nơi dùng lệnh và nhận thông báo tu luyện |
+| `/caidat kenh` | Chọn kênh bot: nơi dùng lệnh |
 | `/caidat role-moc` | Tặng role khi đạt cảnh giới |
 | `/caidat xoa-moc` | Bỏ một mốc |
 | `/caidat xem` | Xem cài đặt |
@@ -53,11 +53,13 @@ Muốn dùng role mốc, hãy kéo role của bot lên trên các role đó. Bot
 
 `/caidat setup` tạo kênh riêng `setup-bot`, chỉ quản trị viên, bot và người gọi lệnh nhìn thấy. Muốn dùng kênh có sẵn thì thêm `kenh:`. Trong kênh có bảng để:
 
-- chọn kênh bot, kênh chào mừng và kênh dự đoán (bỏ chọn để tắt);
+- chọn kênh bot, kênh thông báo, kênh chào mừng và kênh dự đoán (bỏ chọn để tắt);
 - sửa và xem thử lời chào, đặt mục tiêu chuỗi máy chủ;
 - tạo dự đoán và chốt kết quả.
 
 Bot cũng báo ở đây khi có người đổi cài đặt hoặc khi dự đoán cần chốt. Chỉ người có quyền Manage Server bấm được các nút này.
+
+**Kênh thông báo:** nơi báo tin chung: sự kiện nhóm, nhân linh khí, đột phá, mốc tầng, chuỗi máy chủ và tin thế giới reset. Chưa chọn thì các tin này về kênh bot. Muốn thành viên chỉ đọc và bấm nút, hãy tắt quyền Send Messages của @everyone ở kênh đó và bật riêng cho bot. Người có quyền Administrator vẫn chat được.
 
 **Chào thành viên mới:** cần chọn kênh chào mừng. Bot dùng Server Members Intent nếu đã bật, bật xong hãy khởi động lại bot. Nếu chưa bật, bot dựa vào tin nhắn hệ thống báo có người vào, nên máy chủ phải bật tin nhắn này ở **Server Settings → Engagement** và bot phải xem được kênh đó. Người bot chưa từng gặp được tặng 100 linh thạch, vào lại không nhận thêm.
 
@@ -71,7 +73,7 @@ Người có quyền Manage Server còn nhờ được AI:
 
 - tạo dự đoán: `@bot tạo dự đoán T1 hay GenG thắng, thưởng 200, đóng sau 2 tiếng`;
 - tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc mở ngay cơ duyên, bí cảnh, yêu thú tập kích;
-- đổi kênh bot, kênh chào mừng, kênh dự đoán, lời chào, mục tiêu chuỗi và role mốc.
+- đổi kênh bot, kênh thông báo, kênh chào mừng, kênh dự đoán, lời chào, mục tiêu chuỗi và role mốc.
 
 AI chỉ soạn bản nháp. Không có gì thay đổi cho đến khi quản trị bấm **Xác nhận** trong 10 phút. AI không cộng trừ linh thạch của thành viên và không chốt kết quả dự đoán.
 
@@ -173,7 +175,7 @@ Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua mà không chết 
 - **Bí cảnh** (5 phút): càng đông càng dễ vượt ải, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
 - **Yêu thú tập kích** (5 phút): thắng thì chia thưởng và Yêu Đan. Thua thì người tham gia mất 1% linh khí của cảnh giới; không ai đánh thì những người hoạt động trong 10 phút gần nhất mất 2%.
 
-Sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
+Sự kiện hiện ở kênh thông báo. Nếu chưa chọn kênh này, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
 
 **Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ) hoặc yêu thú đánh lén (thua mất 2%). Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5%. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
 
@@ -227,7 +229,7 @@ Ván nhóm và dự đoán được lưu lại, bot khởi động lại vẫn c
 
 ## Dữ liệu và test
 
-Bản Cloudflare: tăng `DATA_VERSION` trong `cloudflare/src/reset.ts` rồi deploy sẽ **xóa sạch** dữ liệu và cài đặt, đúng một lần.
+Bản Cloudflare: tăng `DATA_VERSION` trong `cloudflare/src/reset.ts` rồi deploy sẽ **xóa sạch** dữ liệu người chơi và role mốc, đúng một lần. Cài đặt kênh, lời chào và mục tiêu chuỗi được giữ lại, và bot báo tin thế giới hủy diệt ở kênh thông báo.
 
 Dữ liệu nằm trong thư mục `data/`. Tắt bot rồi chép cả thư mục này để sao lưu.
 

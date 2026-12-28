@@ -4,7 +4,7 @@ import { Rest } from "./discord.ts";
 import { FATAL_CODES, Gateway } from "./gateway.ts";
 import { importData, isAuthorized } from "./import.ts";
 import type { ImportData } from "./import.ts";
-import { KEY as DATA_VERSION_KEY, resetOnce } from "./reset.ts";
+import { KEY as DATA_VERSION_KEY, REBIRTH_MESSAGE, announceRebirth, resetOnce } from "./reset.ts";
 import { openStore } from "./store.ts";
 import { XiDach } from "./xidach.ts";
 import { vietnamDay } from "../../src/attendance.js";
@@ -83,6 +83,9 @@ export class DiscordBot extends DurableObject<Env> {
 		// Đặt lịch trước, để có lỗi giữa chừng thì phút sau vẫn chạy lại.
 		await this.ctx.storage.setAlarm(now + MINUTE_MS);
 		try {
+			await announceRebirth(this.ctx.storage.kv, (channelId) =>
+				this.rest.request("POST", `/channels/${channelId}/messages`, REBIRTH_MESSAGE),
+			);
 			await this.xidach.expire(now);
 			await this.bot.features.tick(now);
 			if (this.gateway.open && now - this.lastVoiceTick >= MINUTE_MS - 1000) {

@@ -7,7 +7,7 @@ import type { AiInput, RunAi } from "../src/bot.ts";
 import { Rest } from "../src/discord.ts";
 import { importData, isAuthorized } from "../src/import.ts";
 import type { ImportData } from "../src/import.ts";
-import { resetOnce } from "../src/reset.ts";
+import { announceRebirth, resetOnce } from "../src/reset.ts";
 import { openStore } from "../src/store.ts";
 import { XiDach } from "../src/xidach.ts";
 
@@ -404,24 +404,44 @@ describe("tính năng dùng chung", () => {
 });
 
 describe("reset dữ liệu", () => {
-	it("xóa sạch người chơi và cài đặt đúng một lần, giữ bộ đếm đăng nhập", async () => {
+	it("xóa sạch người chơi đúng một lần, giữ cài đặt kênh và bộ đếm đăng nhập, báo thế giới hủy diệt", async () => {
 		await setup("reset", async ({ storage, store }) => {
 			expect(resetOnce(storage)).toBe(false); // đã chạy khi bot khởi động
 			store.adjust("1", "101", 500);
 			store.setChannel("1", "10");
+			store.setOption("1", "notice_channel", "11");
+			store.setOption("1", "next_drop", 5);
+			store.setChannel("2", "20");
 			storage.kv.put("logins", { day: "x", count: 3 });
 			storage.kv.put("hand:1", {});
 			storage.kv.delete("dataVersion");
 			expect(resetOnce(storage)).toBe(true);
 			const fresh = openStore(storage);
 			expect(fresh.getMember("1", "101").points).toBe(0);
-			expect(fresh.getChannel("1")).toBeNull();
+			expect(fresh.getChannel("1")).toBe("10");
+			expect(storage.sql.exec("SELECT name FROM guild_options").toArray()).toEqual([
+				{ name: "notice_channel" },
+			]);
+			const told: Array<string> = [];
+			let broken = true;
+			const send = (channelId: string): Promise<void> => {
+				if (broken && channelId === "20") {
+					return Promise.reject(new Error("mạng"));
+				}
+				told.push(channelId);
+				return Promise.resolve();
+			};
+			await announceRebirth(storage.kv, send);
+			expect(told).toEqual(["11"]);
+			broken = false;
+			await announceRebirth(storage.kv, send);
+			await announceRebirth(storage.kv, send);
+			expect(told).toEqual(["11", "20"]);
 			expect(storage.kv.get("logins")).toEqual({ day: "x", count: 3 });
 			expect(storage.kv.get("hand:1")).toBeUndefined();
 			fresh.adjust("1", "101", 5);
 			expect(resetOnce(storage)).toBe(false);
 			expect(fresh.getMember("1", "101").points).toBe(5);
-			await Promise.resolve();
 		});
 	});
 });

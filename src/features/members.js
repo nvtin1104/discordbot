@@ -14,7 +14,7 @@ export function checkInLines({ milestone, server }) {
   return lines;
 }
 
-export function createMembers({ store, api }) {
+export function createMembers({ store, api, broadcast }) {
   function memberWelcome(guildId, guildName, userId, gift) {
     const text = (store.getOption(guildId, 'welcome_text') ?? config.welcome.text)
       .replaceAll('{user}', () => `<@${userId}>`)
@@ -34,10 +34,10 @@ export function createMembers({ store, api }) {
       await api.send(channelId, memberWelcome(guildId, guildName, user.id, gift));
     },
 
-    /** Báo ở kênh bot khi máy chủ vừa đạt mục tiêu điểm danh. */
+    /** Báo ở kênh thông báo khi máy chủ vừa đạt mục tiêu điểm danh. */
     async checkedIn(guildId, { server }, currentChannel) {
       if (!server.reached) return;
-      await api.send(store.getChannel(guildId) ?? currentChannel, {
+      await broadcast(guildId, currentChannel, {
         content: `🏠🔥 Đủ **${number(server.goal)} người** điểm danh hôm nay! Chuỗi máy chủ: **${number(server.streak)} ngày**. Ai đã điểm danh được thưởng **${number(server.bonus)} linh thạch**, ai điểm danh sau vẫn được nhận.`,
       });
     },

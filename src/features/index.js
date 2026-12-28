@@ -1,4 +1,5 @@
 import { createAssistant } from './ai.js';
+import { createChannels } from './channels.js';
 import { createCombat } from './combat.js';
 import { createCultivation } from './cultivation.js';
 import { createGear } from './gear.js';
@@ -27,12 +28,13 @@ const SETTINGS = new Set(['setup', 'linhthach', 'xem']);
  * `runAi(model, input, { signal })` gọi model AI. Không có thì trợ lý AI tắt.
  */
 export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, sleep = undefined, ...testing }) {
-  const members = createMembers({ store, api });
+  const channels = createChannels({ store, api });
+  const members = createMembers({ store, api, broadcast: channels.broadcast });
   const setup = createSetup({ store, api, memberWelcome: members.memberWelcome });
   const predictions = createPredictions({ store, api, setup });
   const games = createGames({ store, api, ...testing });
 
-  const cultivation = createCultivation({ store, api, syncRoles });
+  const cultivation = createCultivation({ store, api, syncRoles, channels });
   const combat = createCombat({ store, api, sleep });
   const journey = createJourney({ store, api, report: cultivation.report });
   const gear = createGear({ store, api });

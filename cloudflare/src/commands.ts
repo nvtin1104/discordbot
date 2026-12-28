@@ -45,7 +45,7 @@ export const commandData = [
 			{
 				type: TYPE.sub,
 				name: "kenh",
-				description: "Chọn kênh bot: nơi dùng lệnh và nhận thông báo tu luyện",
+				description: "Chọn kênh bot: nơi dùng lệnh",
 				options: [
 					{
 						type: TYPE.channel,
@@ -118,7 +118,7 @@ function applySettings(store: Store, guild: Guild, interaction: Interaction): st
 				return `Bot chưa có quyền xem và gửi tin nhắn ở <#${id}>.`;
 			}
 			store.setChannel(guild.id, id);
-			return `Đã đặt <#${id}> làm kênh bot. Lệnh chỉ dùng được ở đó, thông báo tu luyện cũng gửi vào đó.`;
+			return `Đã đặt <#${id}> làm kênh bot. Lệnh chỉ dùng được ở đó. Tin chung cũng gửi vào đó nếu chưa chọn kênh thông báo ở bảng \`/caidat setup\`.`;
 		}
 		case "role-moc": {
 			const realm = Number(option(sub.options, "canhgioi"));

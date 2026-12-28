@@ -185,10 +185,12 @@ test('chuyển linh thạch và quản trị điều chỉnh', async () => {
 });
 
 test('/caidat setup: bảng hiện đúng kênh vừa tạo', async () => {
-  const { run, store } = setup();
+  const { run, store, sent } = setup();
   const reply = await run('admin', 'caidat', {}, 'setup');
   const channelId = store.getOption(G, 'setup_channel');
   assert.match(reply, new RegExp(`Kênh setup:\\*\\* <#${channelId}>`));
+  const panel = JSON.parse(sent.find(({ body }) => body?.includes('setup:notice')).body);
+  assert.ok(panel.components.length <= 5 && panel.components.every((line) => line.components.length <= 5)); // giới hạn của Discord
 });
 
 test('đổi mục tiêu và lời chào trên bảng cài đặt', async () => {

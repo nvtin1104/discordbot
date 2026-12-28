@@ -12,7 +12,8 @@ export const isAdmin = (interaction) =>
 
 /** Kênh chọn được trên bảng cài đặt. */
 const CHANNELS = {
-  bot: 'Kênh bot (dùng lệnh, báo tu luyện)',
+  bot: 'Kênh bot (dùng lệnh)',
+  notice: 'Kênh thông báo (sự kiện, đột phá, tin chung)',
   welcome: 'Kênh chào mừng',
   predict: 'Kênh dự đoán',
 };
@@ -69,8 +70,9 @@ export function createSetup({ store, api, memberWelcome }) {
           button('setup:text', 'Sửa lời chào', 'secondary'),
           button('setup:test', 'Xem thử lời chào', 'secondary'),
           button('setup:goal', 'Mục tiêu chuỗi', 'secondary'),
-        ),
-        row(button('predict:new', 'Tạo dự đoán', 'success'), button('predict:list', 'Chốt kết quả')),
+          button('predict:new', 'Tạo dự đoán', 'success'),
+          button('predict:list', 'Chốt kết quả'),
+        ), // Discord cho tối đa 5 hàng, 4 hàng trên là ô chọn kênh
       ],
       allowed_mentions: { parse: [] },
     };

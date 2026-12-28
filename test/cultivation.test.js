@@ -693,6 +693,34 @@ test('nhặt đồ báo ở kênh đang chat, lên tầng báo ở kênh bot, ch
   assert.match(sent[0].body, /Luyện Khí tầng 4/);
 });
 
+test('có kênh thông báo: sự kiện và lên tầng báo ở đó, đồ nhặt được vẫn ở kênh đang chat', async () => {
+  const { store, features, sent, dice, blocked } = make();
+  store.setChannel(G, 'bot');
+  store.setOption(G, 'notice_channel', 'thien-dao');
+  store.getCultivator(G, U);
+  await features.chatted(G, U, 'chat', NOW); // chỉ hẹn giờ
+  const later = Date.now() + config.world.maxWaitMs;
+  await features.chatted(G, U, 'chat', later);
+  assert.equal(sent[0].path, '/channels/thien-dao/messages');
+  assert.match(sent[0].body, /drop:join/);
+  await features.tick(features.nextDeadline());
+  assert.match(sent.at(-1).path, /^\/channels\/thien-dao\/messages\/m/);
+
+  store.setOption(G, 'next_drop', later + 1000 * DAY);
+  dice.next = [0.5, 0, 0.5];
+  await features.chatted(G, U, 'chat', later + MINUTE);
+  assert.equal(sent.at(-1).path, '/channels/chat/messages');
+  sent.length = 0;
+  for (let i = 2; sent.length === 0 && i < 1000; i += 1) await features.chatted(G, U, 'chat', later + i * MINUTE);
+  assert.equal(sent[0].path, '/channels/thien-dao/messages');
+  assert.match(sent[0].body, /Luyện Khí tầng 4/);
+
+  blocked.add('/channels/thien-dao/messages'); // không gửi được thì về kênh bot
+  sent.length = 0;
+  for (let i = 1000; sent.length === 0 && i < 9000; i += 1) await features.chatted(G, U, 'chat', later + i * MINUTE);
+  assert.equal(sent[0].path, '/channels/bot/messages');
+});
+
 test('lệnh: cửa hàng, túi đồ, đột phá, báo tin và gán role', async () => {
   const { store, fill, quest, supply, run, press, roles } = make();
   assert.match(await run(U, 'cuahang'), /Trúc Cơ Đan/);

@@ -101,34 +101,16 @@ export function eventProblem({ kind, rate, ms, points, item }) {
  * Tu luyện: nhận linh khí, đột phá, hồ sơ và cơ duyên.
  * `syncRoles({ guildId, userId, realm, roles })` gán role mốc, do mỗi bản cung cấp và không ném lỗi.
  */
-export function createCultivation({ store, api, syncRoles }) {
+export function createCultivation({ store, api, syncRoles, channels }) {
+  const { noticeChannel, sendNear, sendEvent, broadcast } = channels;
   /** Có vừa đạt tầng đáng thông báo không. */
   function isMilestone({ before, after }) {
     if (after.full && !before.full) return true;
     return config.realm.announceTiers.some((tier) => before.tier < tier && after.tier >= tier);
   }
 
-  const announce = (guildId, userId, content, fallbackChannel) => {
-    const channelId = store.getChannel(guildId) ?? fallbackChannel;
-    return channelId ? api.send(channelId, { content, allowed_mentions: { users: [userId] } }) : null;
-  };
-
-  /**
-   * Gửi vào kênh đang chat, không gửi được ở đó thì gửi vào kênh bot.
-   * Trả về { channelId, messageId }, hoặc null nếu không có kênh nào.
-   */
-  async function sendNear(guildId, chatChannel, data) {
-    const channels = [...new Set([chatChannel, store.getChannel(guildId)])].filter(Boolean);
-    for (const [index, channelId] of channels.entries()) {
-      try {
-        const message = await api.send(channelId, data);
-        return { channelId, messageId: message?.id ?? null };
-      } catch (error) {
-        if (index === channels.length - 1) throw error;
-      }
-    }
-    return null;
-  }
+  const announce = (guildId, userId, content, chatChannel) =>
+    broadcast(guildId, chatChannel, { content, allowed_mentions: { users: [userId] } });
 
   const fortune = createFortune({ store, api, sendNear });
 
@@ -153,7 +135,7 @@ export function createCultivation({ store, api, syncRoles }) {
       : `${start} thua **${enemy.name}**, mất **${number(lost)}** linh khí.`;
   }
 
-  /** Báo lên tầng ở kênh bot, báo nhặt được đồ ngay ở kênh đang chat. */
+  /** Báo lên tầng ở kênh thông báo, báo nhặt được đồ ngay ở kênh đang chat. */
   async function report(guildId, userId, result, chatChannel) {
     if (isMilestone(result)) {
       const reward = result.reward ? ` và nhận **${number(result.reward)} linh thạch**` : '';
@@ -170,9 +152,9 @@ export function createCultivation({ store, api, syncRoles }) {
     }
   }
 
-  /** Mở sự kiện nhóm nếu đã đến giờ: ở kênh đang chat, hoặc kênh bot nếu chỉ có người treo voice. */
+  /** Mở sự kiện nhóm nếu đã đến giờ: ở kênh thông báo, chưa đặt thì kênh đang chat hoặc kênh bot. */
   async function drop(guildId, now, chatChannel) {
-    const wanted = chatChannel ?? store.getChannel(guildId);
+    const wanted = noticeChannel(guildId) ?? chatChannel ?? store.getChannel(guildId);
     const event = wanted && store.rollEvent(guildId, wanted, now);
     if (event) await postEvent(guildId, event, chatChannel);
   }
@@ -227,7 +209,7 @@ export function createCultivation({ store, api, syncRoles }) {
 
   async function postEvent(guildId, event, chatChannel) {
     try {
-      const sent = await sendNear(guildId, chatChannel, eventView(event));
+      const sent = await sendEvent(guildId, chatChannel, eventView(event));
       if (sent?.messageId) store.setEventMessage(event.id, sent.channelId, sent.messageId);
     } catch (error) {
       store.deleteEvent(event.id);
@@ -244,7 +226,7 @@ export function createCultivation({ store, api, syncRoles }) {
       await api.edit(channelId, messageId, data);
     } catch (error) {
       console.error('Không sửa được tin sự kiện:', error);
-      await sendNear(guildId, channelId, data).catch((failure) => console.error('Không báo được kết quả sự kiện:', failure));
+      await sendEvent(guildId, channelId, data).catch((failure) => console.error('Không báo được kết quả sự kiện:', failure));
     }
     for (const { userId, grant, offer } of result.shares ?? []) {
       await fortune.announce(guildId, userId, offer, channelId);
@@ -427,20 +409,20 @@ export function createCultivation({ store, api, syncRoles }) {
 
     /** Bắt đầu một sự kiện đã qua eventProblem. Trả về câu ghi nhật ký. */
     async startEvent(guildId, event, channelId, now) {
-      const home = store.getChannel(guildId) ?? channelId;
+      const home = noticeChannel(guildId) ?? store.getChannel(guildId) ?? channelId;
       if (event.kind !== 'boost' && event.kind !== 'stop') {
         await postEvent(guildId, store.addEvent(guildId, channelId, event, now), channelId);
         return event.kind === 'drop' ? `đã thả cơ duyên ${prize(event)}.` : `đã mở sự kiện ${EVENT_TEXT[event.kind].title}.`;
       }
       if (event.kind === 'stop') {
         if (!store.stopBoost(guildId)) return null;
-        await sendNear(guildId, home, { content: '🎊 Sự kiện nhân linh khí đã kết thúc sớm.' }).catch(console.error);
+        await broadcast(guildId, home, { content: '🎊 Sự kiện nhân linh khí đã kết thúc sớm.' }).catch(console.error);
         return 'đã kết thúc sớm sự kiện nhân linh khí.';
       }
       const endsAt = now + event.ms;
       store.startBoost(guildId, home, event.rate, endsAt);
       // Sự kiện đã chạy, nên không gửi được thông báo cũng không hủy.
-      await sendNear(guildId, home, {
+      await broadcast(guildId, home, {
         embeds: [
           {
             color: COLOR,
@@ -610,7 +592,7 @@ export function createCultivation({ store, api, syncRoles }) {
     /** Báo các sự kiện vừa kết thúc và chốt các sự kiện nhóm hết giờ. */
     async tick(now) {
       for (const { guild_id: guildId, channel_id: channelId, rate } of store.expireBoosts(now)) {
-        await sendNear(guildId, channelId, { content: `🎊 Sự kiện linh khí ${times(rate)} đã kết thúc.` }).catch((error) =>
+        await broadcast(guildId, channelId, { content: `🎊 Sự kiện linh khí ${times(rate)} đã kết thúc.` }).catch((error) =>
           console.error('Không báo được sự kiện kết thúc:', error),
         );
       }
