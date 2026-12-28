@@ -95,7 +95,7 @@ Có thể thất bại: mất đan và một phần linh khí, không tụt cả
 
 - Điểm danh 100, thêm 10 cho mỗi ngày liên tiếp (tối đa thêm 100). Lên tầng mới được 40 × thứ tự cảnh giới.
 - **Mốc chuỗi:** điểm danh liên tiếp 7, 30, 100 ngày được thưởng thêm 200, 1.000, 5.000 linh thạch.
-- **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 3) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 linh thạch, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
+- **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 2) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 linh thạch, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
 
 Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`, đan dược và giá trong `src/items.js`, tên cảnh giới trong `src/realms.js`.
 
