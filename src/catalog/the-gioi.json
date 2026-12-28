@@ -1,0 +1,22 @@
+{
+  "moTa": "Cấp độ thế giới. Linh khí mọi người nhận được cũng cộng vào linh khí của thế giới, đủ mốc thì cả máy chủ tu nhanh hơn và được thưởng.",
+  "chuThich": {
+    "levels": "Từ thấp đến cao. qi: tổng linh khí cả máy chủ đã tu được để đạt cấp. speed: % linh khí cộng thêm cho mọi người khi thế giới ở cấp này, không cộng dồn các cấp trước. points và items: thưởng cho mỗi người khi đạt cấp",
+    "settings.activeMs": "Người nhắn tin hoặc treo voice trong khoảng này được nhận thưởng, mili giây (3 ngày)"
+  },
+  "levels": [
+    { "name": "Phàm Trần", "qi": 0, "speed": 0, "points": 0, "items": {} },
+    { "name": "Linh Khí Sơ Khai", "qi": 1500000, "speed": 5, "points": 200, "items": { "tu_khi": 1 } },
+    { "name": "Linh Mạch Thức Tỉnh", "qi": 5000000, "speed": 10, "points": 300, "items": { "tu_linh": 1 } },
+    { "name": "Tông Môn Hưng Khởi", "qi": 15000000, "speed": 15, "points": 500, "items": { "ho_than": 1, "yeu_dan": 1 } },
+    { "name": "Bách Gia Tranh Minh", "qi": 40000000, "speed": 20, "points": 800, "items": { "boi_nguyen": 1 } },
+    { "name": "Linh Triều Dâng Trào", "qi": 100000000, "speed": 30, "points": 1200, "items": { "thien_linh_qua": 1, "yeu_dan": 2 } },
+    { "name": "Thiên Địa Cộng Minh", "qi": 250000000, "speed": 40, "points": 1800, "items": { "pha_chuong": 1, "ho_mach": 1 } },
+    { "name": "Vạn Pháp Hưng Thịnh", "qi": 600000000, "speed": 50, "points": 2500, "items": { "hon_nguyen_dich": 1, "thien_linh_qua": 1 } },
+    { "name": "Tiên Môn Rộng Mở", "qi": 1400000000, "speed": 70, "points": 3500, "items": { "ngu_sac_thach": 1, "thien_linh_qua": 2 } },
+    { "name": "Đại Đạo Viên Mãn", "qi": 3000000000, "speed": 100, "points": 5000, "items": { "boi_nguyen": 3, "thien_linh_qua": 3 } }
+  ],
+  "settings": {
+    "activeMs": 259200000
+  }
+}

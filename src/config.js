@@ -8,6 +8,7 @@ import roots from './catalog/linh-can.json' with { type: 'json' };
 import physiques from './catalog/the-chat.json' with { type: 'json' };
 import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
 import gear from './catalog/trang-bi.json' with { type: 'json' };
+import world from './catalog/the-gioi.json' with { type: 'json' };
 import items from './catalog/vat-pham.json' with { type: 'json' };
 
 // Mọi con số có thể chỉnh của bot. Phần tu tiên nằm trong các file JSON ở src/catalog, mỗi file có mục `chuThich` giải thích.
@@ -42,6 +43,7 @@ export const config = {
   pk: battle.pk,
   find: fortunes.find,
   world: fortunes.world,
+  worldLevel: world.settings,
   drop: fortunes.drop,
   secretRealm: fortunes.secretRealm,
   raid: fortunes.raid,

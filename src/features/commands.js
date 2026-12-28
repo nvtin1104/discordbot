@@ -34,6 +34,7 @@ export const commandData = [
     description: 'Xem hồ sơ tu tiên: cảnh giới, linh khí, linh thạch và chỉ số',
     options: [user('thanhvien', 'Thành viên muốn xem (mặc định là bạn)', false)],
   },
+  { name: 'thegioi', description: 'Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc' },
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
   { name: 'lichluyen', description: 'Chu du thiên hạ bằng nghị lực: nhặt đồ, gặp yêu thú, có thể bị tập kích' },
   { name: 'trangbi', description: 'Xem, thay, nâng cấp, sửa trang bị và ô trang bị' },

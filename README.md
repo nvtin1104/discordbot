@@ -31,6 +31,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/linhcan` | Xem linh căn, dùng phương thuốc để thay đổi |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
 | `/tuido` | Xem sức chứa, dùng đan dược, bán vật phẩm nhặt được |
+| `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
 | `/xidach cuoc` | Chơi xì dách với bot |
 | `/banxidach cuoc [moi1-3]` | Mở bàn xì dách 2-6 người, mời người khác cùng đấu với nhà cái |
@@ -91,6 +92,8 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 - Treo voice 500 mỗi phút. Ở một mình hoặc tắt tiếng được 250, kênh AFK không tính.
 - Tốc độ tăng theo cảnh giới, linh căn, thể chất, công pháp và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
+
+**Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp, từ Phàm Trần đến Đại Đạo Viên Mãn. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
 
 **Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/linhcan`:
 

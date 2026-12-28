@@ -22,20 +22,17 @@ import {
 import { RECIPES } from '../roots.js';
 import { skillLabel } from '../skills.js';
 import { TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
+import { WORLD_LEVELS, worldRate } from '../world.js';
 import { avatarUrl, button, option, row } from './api.js';
 import { createFortune } from './fortune.js';
 import { checkInLines } from './members.js';
+import { progressBar } from './progress.js';
 
 const EPHEMERAL = 64;
 const MEDALS = ['🥇', '🥈', '🥉'];
 const percent = (value) => `${Math.round(value * 100)}%`;
 const joinedAt = (member) => Date.parse(member.joined_at) || null;
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
-
-function progressBar(ratio, size = 12) {
-  const filled = Math.floor(ratio * size);
-  return '▰'.repeat(filled) + '▱'.repeat(size - filled);
-}
 
 function progressText(progress) {
   const { tier, current, needed, full, extra } = progress;
@@ -247,6 +244,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
     const paths = Object.entries(PATHS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[`dao_${key}`]}**`);
     const will = willOf(person, now);
     const boost = store.getBoost(guildId, now);
+    const { level } = store.getWorld(guildId);
     const buffs = activeBuffs(person, now).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
     const { yesterday } = attendanceDays(now);
     const streak = member.last_day >= yesterday ? member.streak : 0; // chuỗi đã đứt thì hiện 0
@@ -263,7 +261,8 @@ export function createCultivation({ store, api, syncRoles, channels }) {
         { name: 'Công pháp', value: `${techniqueLabel(person.technique)} cấp ${levelOf(person.technique_exp)}\nKỹ năng: ${person.skills.map(({ key, level }) => `${skillLabel(key)} ${level}`).join(', ')}`, inline: true },
         { name: 'Trang bị', value: person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`).join('\n') || 'Không mặc gì', inline: true },
         { name: 'Nghị lực', value: `${will.now}/${will.max}`, inline: true },
-        { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1)), inline: true },
+        { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1) * worldRate(level)), inline: true },
+        { name: 'Thế giới', value: `Cấp ${level}: ${WORLD_LEVELS[level - 1].name} (+${WORLD_LEVELS[level - 1].speed}% linh khí)`, inline: true },
         { name: 'Chuỗi điểm danh', value: `${number(streak)} ngày`, inline: true },
         { name: 'Điểm tiềm năng', value: number(person.potential), inline: true },
         { name: 'Tỉ thí', value: `${number(person.pk_wins)} thắng, ${number(person.pk_losses)} thua`, inline: true },

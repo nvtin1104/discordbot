@@ -7,6 +7,7 @@ import { physiqueLabel } from '../physiques.js';
 import { RECIPES } from '../roots.js';
 import { SKILLS } from '../skills.js';
 import { TECHNIQUES, levelOf } from '../techniques.js';
+import { WORLD_LEVELS } from '../world.js';
 import { button, row } from './api.js';
 import { commandData } from './commands.js';
 import { eventProblem } from './cultivation.js';
@@ -95,6 +96,7 @@ function rules() {
       .join('; ')}. Cấp cao khó hơn nhưng thưởng vĩnh viễn nhiều hơn.`,
     `Đột phá thất bại mất ${b.loss * 100}% linh khí của cảnh giới và viên đan, không tụt cảnh giới, chờ ${durationText(b.waitMs)}.`,
     `Linh khí: nhắn tin ${message.minQi}-${message.maxQi} (mỗi phút 1 lần), voice ${voice.qiPerMinute} mỗi phút (một mình hoặc tắt tiếng thì một nửa), điểm danh ${attendance.qi}. Nhân với tốc độ tu luyện.`,
+    `Cấp thế giới (/thegioi): linh khí ai nhận được cũng góp cho thế giới, đủ mốc thì lên cấp, cả máy chủ được thêm linh khí và người hoạt động trong ${durationText(config.worldLevel.activeMs)} gần nhất được thưởng linh thạch, vật phẩm. Các cấp: ${WORLD_LEVELS.map(({ name, qi, speed }, index) => `${index + 1}. ${name} (${number(qi)} linh khí, +${speed}%)`).join('; ')}.`,
     `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. /pk mỗi cặp tính 1 trận mỗi ngày.`,
     `Lịch luyện (/lichluyen): mỗi chuyến tốn ${journey.cost} nghị lực trên tối đa ${journey.will}, hồi 1 điểm mỗi ${durationText(journey.regenMs)}, hết thì phải nghỉ hoặc dùng ${ITEMS.hoi_luc.name} (${ITEMS.hoi_luc.price}, tối đa ${journey.pillsPerDay} viên mỗi ngày). Ngẫu nhiên gặp linh thạch, vật phẩm, trang bị, bị tập kích hoặc gặp yêu thú (chọn chiến đấu hay bỏ trốn). Hạ yêu thú được điểm săn yêu và Yêu Đan. Thua có thể chết: mất hết vật phẩm và trang bị, được thiên đạo cứu nên giữ cảnh giới, linh thạch, công pháp. ${ITEMS.ho_than.name} cứu một lần. Đan dụ yêu (${Object.values(journey.kinds).map(({ lure }) => `${ITEMS[lure].name} ${ITEMS[lure].price}`).join(', ')}) phải lắp vào ô đan ở /trangbi mới dùng được, chắc chắn gặp yêu thú loại đó.`,
     `Trang bị (/trangbi): các ô ${Object.values(SLOTS).map(({ name }) => name).join(', ')} và ô đan dụ yêu. Phẩm cấp ${GEAR_GRADES.map(({ name }) => name).join(', ')}, có độ bền, hỏng thì mất tác dụng đến khi sửa. Ai cũng có sẵn y phục và nhẫn trữ vật. Phàm phẩm mua ${gear.price} ở /cuahang, phẩm cao rơi khi lịch luyện. Nâng cấp đồ và ô tối đa ${gear.maxLevel} cấp bằng linh thạch và ${ITEMS.huyen_thiet.name}. Mọi vật phẩm có kích thước, nhẫn và túi trữ vật tăng sức chứa, đồ đang mặc không tính. Túi đầy thì đồ rơi bị bỏ lại.`,
@@ -126,12 +128,14 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
       ? 'đã ở cảnh giới cao nhất'
       : `điều kiện đã có/cần: săn yêu ${needs.has.kills}/${needs.need.kills}, tỉ thí ${needs.has.pk}/${needs.need.pk}, Yêu Đan ${needs.has.cores}/${needs.need.cores}, ngày ở máy chủ ${needs.has.days}/${needs.need.days}, ${ITEMS[needs.pill].name} ${needs.has.pill}/1, hoạt động ${needs.activities}/${needs.need.activities}`;
     const boost = store.getBoost(guildId, now);
+    const world = store.getWorld(guildId);
     const cultivators = store.topCultivators(guildId).slice(0, 5);
     const rich = store.topPoints(guildId).slice(0, 5);
     const pending = store.pendingPredictions(guildId);
     return [
       `Bây giờ: ${vietnamTime.format(now)} (giờ Việt Nam).`,
       `Người hỏi: ${oneLine(user.name, 40)}, ${realmName(person.realm, progress)}, ${progress.full ? 'đã viên mãn' : `còn ${number(progress.needed - progress.current)} linh khí để lên tầng`}, ${number(points)} linh thạch, linh căn ${rootLabel(person)}, thể chất ${physiqueLabel(person)}, công pháp chủ tu ${TECHNIQUES[person.technique].name} cấp ${levelOf(person.technique_exp)}, kỹ năng ${person.skills.map(({ key }) => SKILLS[key].name).join(', ')}, chuỗi điểm danh ${streak} ngày, ${Object.entries(STATS).map(([key, { name }]) => `${name} ${person[key]}`).join(', ')}, ${person.potential} điểm tiềm năng; ${missing}.`,
+      `Thế giới: cấp ${world.level} ${WORLD_LEVELS[world.level - 1].name}, đã có ${number(world.qi)} linh khí.`,
       `Sự kiện đang chạy: ${boost ? `linh khí ×${boost.rate}, còn ${durationText(boost.ends_at - now)}` : 'không có'}.`,
       `Dự đoán chưa có kết quả: ${pending.map(({ question, options, status }) => `${oneLine(question, 200)} [${options.map((name) => oneLine(name, 80)).join(' / ')}] (${status === 'open' ? 'đang mở' : 'đã đóng'})`).join('; ') || 'không có'}.`,
       `Top cảnh giới: ${cultivators.map((item, i) => `${i + 1}. <@${item.user_id}> ${realmName(item.realm, tierFromQi(item.realm, item.qi))}`).join('; ') || 'chưa có'}.`,

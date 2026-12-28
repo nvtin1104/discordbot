@@ -12,6 +12,7 @@ import { PHYSIQUES, luckOf, physiqueBonus } from '../src/physiques.js';
 import { PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, breakthroughLoss, quest, realmCost, speed, tierCost } from '../src/realms.js';
 import { RECIPES } from '../src/roots.js';
 import { SKILLS, SKILL_TYPES, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
+import { WORLD_LEVELS } from '../src/world.js';
 import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, expOf, fitOf } from '../src/techniques.js';
 
 const folder = new URL('../src/catalog/', import.meta.url);
@@ -64,6 +65,11 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
   for (const kind of Object.keys(config.journey.kinds)) known(kind, BEASTS, 'kinds');
   for (const slot of STARTER) known(slot, SLOTS, 'starter');
   for (const [slot, { names }] of Object.entries(SLOTS)) assert.equal(names.length, GEAR_GRADES.length, slot);
+  assert.deepEqual([WORLD_LEVELS[0].qi, WORLD_LEVELS[0].speed], [0, 0]);
+  for (const [index, { name, qi, speed: rate, items }] of WORLD_LEVELS.entries()) {
+    for (const item of Object.keys(items)) assert.ok(isItem(item), `${name}: ${item}`);
+    if (index) assert.ok(qi > WORLD_LEVELS[index - 1].qi && rate > WORLD_LEVELS[index - 1].speed, name);
+  }
   assert.equal(files['chien-dau'].monsters.length, REALMS.length);
   assert.equal(config.breakthrough.days.length, REALMS.length - 1);
   assert.equal(config.breakthrough.activities.length, REALMS.length - 1);

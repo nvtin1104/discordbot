@@ -25,6 +25,7 @@ import { split } from './share.js';
 import { EXOTICS } from './roots.js';
 import { createTalents } from './talentStore.js';
 import { DEFAULT_TECHNIQUE, ELEMENTS } from './techniques.js';
+import { WORLD_LEVELS, worldLevel, worldRate } from './world.js';
 
 // `qi` là linh khí trong cảnh giới hiện tại, không giới hạn trên nên tích trữ được khi chưa đột phá.
 // `best_tier` là tầng cao nhất đã nhận thưởng trong cảnh giới này.
@@ -51,6 +52,11 @@ const SCHEMA = `
     pills_today INTEGER NOT NULL DEFAULT 0,
     finds_today INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (guild_id, user_id)
+  );
+  CREATE TABLE IF NOT EXISTS worlds (
+    guild_id TEXT PRIMARY KEY,
+    qi INTEGER NOT NULL DEFAULT 0,
+    rewarded INTEGER NOT NULL DEFAULT 1
   );
   CREATE TABLE IF NOT EXISTS inventory (
     guild_id TEXT NOT NULL,
@@ -164,7 +170,13 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   /** Sự kiện nhân linh khí đang chạy của máy chủ: { rate, ends_at }, hoặc null. */
   const getBoost = (guildId, now) =>
     sql('SELECT rate, ends_at FROM boosts WHERE guild_id = ? AND ends_at > ?').get(guildId, now) ?? null;
-  const gainRate = (row, now, source) => speed(row, now, source) * (getBoost(row.guild_id, now)?.rate ?? 1);
+  /** Thế giới của máy chủ: { qi, level }. `qi` là tổng linh khí mọi người đã nhận, không giảm khi ai đó mất linh khí. */
+  function getWorld(guildId) {
+    const qi = sql('SELECT qi FROM worlds WHERE guild_id = ?').get(guildId)?.qi ?? 0;
+    return { qi, level: worldLevel(qi) };
+  }
+  const gainRate = (row, now, source) =>
+    speed(row, now, source) * (getBoost(row.guild_id, now)?.rate ?? 1) * worldRate(getWorld(row.guild_id).level);
 
   /** Trọng số chia cơ duyên. */
   const luckWeight = (row) => 1 + luckOf(row) * config.drop.luckWeight + row.realm * config.drop.realmWeight;
@@ -244,10 +256,13 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return reward;
   }
 
-  /** Cộng linh khí. Chỉ gọi bên trong transaction, sau ensure(). */
+  /** Cộng linh khí cho một người và cho thế giới. Chỉ gọi bên trong transaction, sau ensure(). */
   function grant(row, amount) {
     const before = tierFromQi(row.realm, row.qi);
     update(row, { qi: row.qi + amount });
+    sql(
+      'INSERT INTO worlds (guild_id, qi) VALUES (?, ?) ON CONFLICT (guild_id) DO UPDATE SET qi = qi + excluded.qi',
+    ).run(row.guild_id, amount);
     return { realm: row.realm, amount, before, after: tierFromQi(row.realm, row.qi), reward: rewardTiers(row) };
   }
 
@@ -640,6 +655,34 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       },
 
       getBoost,
+      getWorld,
+
+      /**
+       * Phát thưởng cho các thế giới vừa lên cấp, mỗi cấp một lần, cho những người hoạt động gần đây.
+       * Vật phẩm thưởng luôn vào túi, kể cả khi túi đầy. Trả về [{ guildId, level, reached, people }].
+       */
+      settleWorlds(now) {
+        return transaction(() => {
+          const risen = sql('SELECT guild_id, qi, rewarded FROM worlds')
+            .all()
+            .filter(({ qi, rewarded }) => worldLevel(qi) > rewarded);
+          return risen.map(({ guild_id: guildId, qi, rewarded }) => {
+            const level = worldLevel(qi);
+            const reached = Array.from({ length: level - rewarded }, (_, index) => rewarded + 1 + index);
+            const people = activePeople(guildId, now, config.worldLevel.activeMs).map((row) => row.user_id);
+            sql('UPDATE worlds SET rewarded = ? WHERE guild_id = ?').run(level, guildId);
+            for (const userId of people) {
+              ensure(guildId, userId);
+              for (const value of reached) {
+                const { points, items } = WORLD_LEVELS[value - 1];
+                addPoints(guildId, userId, points, `Thế giới lên cấp ${value}`);
+                for (const [item, count] of Object.entries(items)) addItem(guildId, userId, item, count);
+              }
+            }
+            return { guildId, level, reached, people };
+          });
+        });
+      },
 
       /** Bật sự kiện nhân linh khí, thay sự kiện đang chạy nếu có. */
       startBoost(guildId, channelId, rate, endsAt) {

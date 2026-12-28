@@ -12,6 +12,7 @@ import { createSetup, isAdmin } from './setup.js';
 import { createShop } from './shop.js';
 import { createSkills } from './skills.js';
 import { createTechniques } from './techniques.js';
+import { createWorld } from './world.js';
 
 export { createApi } from './api.js';
 export { commandData, realmChoices, settingsSubcommands } from './commands.js';
@@ -35,6 +36,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const games = createGames({ store, api, ...testing });
 
   const cultivation = createCultivation({ store, api, syncRoles, channels });
+  const world = createWorld({ store, api, broadcast: channels.broadcast });
   const combat = createCombat({ store, api, sleep });
   const journey = createJourney({ store, api, report: cultivation.report });
   const gear = createGear({ store, api });
@@ -58,6 +60,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     diemdanh: checkIn,
     hoso: cultivation.profile,
     top: cultivation.top,
+    thegioi: world.open,
     dotpha: cultivation.breakthroughInfo,
     lichluyen: journey.open,
     trangbi: gear.open,
@@ -151,12 +154,17 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     /** Gọi trước chatted với mỗi tin nhắn. Trả về true thì bỏ qua tin này, xem channels.js. */
     keepClean: channels.keepClean,
     /** Gọi khi thành viên nhắn tin. */
-    chatted: (guildId, userId, channelId, now = Date.now()) =>
-      quietly(cultivation.chatted(guildId, userId, channelId, now)),
+    async chatted(guildId, userId, channelId, now = Date.now()) {
+      await quietly(cultivation.chatted(guildId, userId, channelId, now));
+      await quietly(world.settle(now, channelId));
+    },
     /** Gọi khi thành viên tag bot, xem `ask` trong ai.js. */
     asked: (question, now) => quietly(assistant.ask(question, now)),
     /** Gọi mỗi phút với những người đang treo voice, dạng [{ id, rate, talk, live }]. */
-    idled: (guildId, people, now = Date.now()) => quietly(cultivation.idled(guildId, people, now)),
+    async idled(guildId, people, now = Date.now()) {
+      await quietly(cultivation.idled(guildId, people, now));
+      await quietly(world.settle(now));
+    },
     /** Gọi sau khi /caidat của mỗi bản đổi kênh hoặc role mốc. */
     settingsChanged: (guildId, userId) => setup.changed(guildId, userId, 'đã đổi cài đặt bằng lệnh `/caidat`.'),
 
@@ -164,6 +172,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       await games.tick(now);
       await predictions.tick(now);
       await cultivation.tick(now);
+      // Linh khí từ điểm danh, lịch luyện, đan dược và sự kiện cũng có thể làm thế giới lên cấp.
+      await quietly(world.settle(now));
     },
     nextDeadline: () => store.nextDeadline(),
   };
