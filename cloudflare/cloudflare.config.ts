@@ -8,7 +8,7 @@ export default defineConfig({
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint,
 		observability: { enabled: true, logs: { enabled: true } },
-		env: { DISCORD_TOKEN: bindings.secret() },
+		env: { DISCORD_TOKEN: bindings.secret(), AI: bindings.ai() },
 		triggers: [triggers.scheduled({ schedule: "*/5 * * * *" })],
 		exports: { DiscordBot: exports.durableObject({ storage: "sqlite" }) },
 	},

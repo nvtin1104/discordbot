@@ -1,5 +1,6 @@
 import { attendanceDays, attendancePoints, serverBonus } from './attendance.js';
 import { config } from './config.js';
+import { createAiStore } from './aiStore.js';
 import { createCultivation } from './cultivationStore.js';
 
 // Cột `xp` và bảng `level_roles` thuộc hệ level cũ, giữ lại để không mất dữ liệu nhưng không còn dùng.
@@ -85,7 +86,7 @@ const SCHEMA = `
 `;
 
 /**
- * Mọi câu SQL của bot chỉ nằm trong file này và cultivationStore.js, dùng chung cho Node và Cloudflare.
+ * Mọi câu SQL của bot chỉ nằm trong file này, cultivationStore.js và aiStore.js, dùng chung cho Node và Cloudflare.
  * `db` là driver: exec(text), prepare(text) -> { run, get, all }, transaction(work), close().
  */
 export function createStore(db, random = Math.random) {
@@ -216,6 +217,7 @@ export function createStore(db, random = Math.random) {
     },
 
     ...cultivation.methods,
+    ...createAiStore({ db, sql, transaction }),
 
     /** Trả về null nếu hôm nay đã điểm danh. */
     checkIn(guildId, userId, now) {
@@ -468,6 +470,7 @@ export function createStore(db, random = Math.random) {
           SELECT MIN(deadline) AS at FROM games
           UNION ALL SELECT MIN(closes_at) FROM predictions WHERE status = 'open'
           UNION ALL SELECT MIN(expires_at) FROM world_events
+          UNION ALL SELECT MIN(ends_at) FROM boosts
         )
       `).get();
       return at ?? Infinity;

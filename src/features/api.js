@@ -9,6 +9,7 @@ export function createApi(request) {
   return {
     send: (channelId, data) => request('POST', `/channels/${channelId}/messages`, data),
     edit: (channelId, messageId, data) => request('PATCH', `/channels/${channelId}/messages/${messageId}`, data),
+    typing: (channelId) => request('POST', `/channels/${channelId}/typing`),
     createChannel: (guildId, data) => request('POST', `/guilds/${guildId}/channels`, data),
 
     reply: (interaction, data) => callback(interaction, 4, data),

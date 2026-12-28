@@ -90,6 +90,23 @@ export const config = {
   },
   // Cơ duyên thả ở kênh đang chat, ai bấm trước thì nhận.
   drop: { minWaitMs: 2 * 3_600_000, maxWaitMs: 4 * 3_600_000, openMs: 600_000, minPoints: 100, maxPoints: 500 },
+  // Sự kiện quản trị tạo qua AI: nhân linh khí cả máy chủ, hoặc thả ngay một cơ duyên.
+  event: { maxRate: 3, minMs: 10 * 60_000, maxMs: 24 * 3_600_000, maxPoints: 1000 },
+  // Trợ lý AI, chỉ có trên bản Cloudflare.
+  ai: {
+    model: '@cf/google/gemma-4-26b-a4b-it',
+    questionsPerDay: 20, // mỗi người
+    // Cloudflare miễn phí 10.000 Neurons mỗi ngày cho cả tài khoản, dừng sớm để không vượt.
+    neuronsPerDay: 8000,
+    neuronsPerToken: { input: 9091 / 1e6, output: 27_273 / 1e6 }, // theo bảng giá của model
+    failedNeurons: 60, // tính cho lần gọi lỗi, vì không biết đã tốn bao nhiêu
+    maxTokens: 1500,
+    maxQuestion: 1000,
+    timeoutMs: 45_000,
+    draftMs: 10 * 60_000,
+    memoryMs: 15 * 60_000,
+    memoryTurns: 3,
+  },
   blackjack: { minBet: 10, maxBet: 1_000_000, timeoutMs: 120_000 },
   tieRefund: 0.5, // phần cược được trả lại khi hòa, từ 0 đến 1
   table: { maxPlayers: 6, timeoutMs: 120_000 },

@@ -63,6 +63,12 @@ const SCHEMA = `
     item TEXT,
     expires_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS boosts (
+    guild_id TEXT PRIMARY KEY,
+    channel_id TEXT NOT NULL,
+    rate REAL NOT NULL,
+    ends_at INTEGER NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS pk_pairs (
     guild_id TEXT NOT NULL,
     first_id TEXT NOT NULL,
@@ -115,6 +121,20 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         .filter(([, item]) => item.find)
         .map(([key, item]) => [key, item.find]),
     );
+
+  /** Sự kiện nhân linh khí đang chạy của máy chủ: { rate, ends_at }, hoặc null. */
+  const getBoost = (guildId, now) =>
+    sql('SELECT rate, ends_at FROM boosts WHERE guild_id = ? AND ends_at > ?').get(guildId, now) ?? null;
+  const gainRate = (row, now, source) => speed(row, now, source) * (getBoost(row.guild_id, now)?.rate ?? 1);
+
+  /** Lưu một cơ duyên chung, chờ người nhặt. */
+  function addDrop(guildId, channelId, { points = 0, item = null }, now) {
+    const event = { id: crypto.randomUUID(), points, item, expiresAt: now + config.drop.openMs };
+    sql(
+      'INSERT INTO world_events (id, guild_id, channel_id, points, item, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(event.id, guildId, channelId, points, item, event.expiresAt);
+    return event;
+  }
 
   const select = (guildId, userId) =>
     sql('SELECT * FROM cultivators WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
@@ -239,7 +259,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     /** Dùng trong transaction khác của store, ví dụ khi điểm danh. */
     grantCheckIn(guildId, userId, now) {
       const row = read(guildId, userId);
-      return grant(row, Math.round(config.attendance.qi * speed(row, now)));
+      return grant(row, Math.round(config.attendance.qi * gainRate(row, now)));
     },
 
     methods: {
@@ -254,7 +274,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           ).run(now, guildId, userId, now - config.message.cooldownMs);
           if (!changes) return null;
           const row = read(guildId, userId);
-          const amount = between(config.message.minQi, config.message.maxQi) * speed(row, now, 'chat');
+          const amount = between(config.message.minQi, config.message.maxQi) * gainRate(row, now, 'chat');
           const result = grant(row, Math.round(amount));
           // Nhiệm vụ chỉ tính từ sau khi viên mãn.
           if (result.before.full) update(row, { quest_messages: row.quest_messages + 1 });
@@ -267,7 +287,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         return transaction(() => {
           ensure(guildId, userId);
           const row = read(guildId, userId);
-          const result = grant(row, Math.round(config.voice.qiPerMinute * rate * speed(row, now, 'voice')));
+          const result = grant(row, Math.round(config.voice.qiPerMinute * rate * gainRate(row, now, 'voice')));
           if (result.before.full) {
             update(row, {
               quest_minutes: row.quest_minutes + 1,
@@ -351,7 +371,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           if (cores) addItem(guildId, userId, 'yeu_dan', cores);
           addPoints(guildId, userId, points, `Săn ${enemy.name}`);
           update(row, { quest_kills: row.quest_kills + prize.kills });
-          return { ...battle, points, cores, kills: prize.kills, grant: grant(row, Math.round(prize.qi * speed(row, now))) };
+          return { ...battle, points, cores, kills: prize.kills, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
         });
       },
 
@@ -468,22 +488,32 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         const next = Number(getOption(guildId, 'next_drop') ?? 0);
         if (next > now) return null;
         return transaction(() => {
-          const { minWaitMs, maxWaitMs, openMs, minPoints, maxPoints } = config.drop;
+          const { minWaitMs, maxWaitMs, minPoints, maxPoints } = config.drop;
           setOption(guildId, 'next_drop', now + between(minWaitMs, maxWaitMs));
           if (!next) return null;
           const item = random() < config.find.itemChance ? rollItem() : null;
-          const event = {
-            id: crypto.randomUUID(),
-            points: item ? 0 : between(minPoints, maxPoints),
-            item,
-            expiresAt: now + openMs,
-          };
-          sql(
-            'INSERT INTO world_events (id, guild_id, channel_id, points, item, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
-          ).run(event.id, guildId, channelId, event.points, item, event.expiresAt);
-          return event;
+          return addDrop(guildId, channelId, { points: item ? 0 : between(minPoints, maxPoints), item }, now);
         });
       },
+
+      /** Thả cơ duyên ngay, không đụng tới lịch thả tự động. */
+      addDrop,
+
+      getBoost,
+
+      /** Bật sự kiện nhân linh khí, thay sự kiện đang chạy nếu có. */
+      startBoost(guildId, channelId, rate, endsAt) {
+        sql(
+          'INSERT INTO boosts (guild_id, channel_id, rate, ends_at) VALUES (?, ?, ?, ?) ON CONFLICT (guild_id) DO UPDATE SET channel_id = excluded.channel_id, rate = excluded.rate, ends_at = excluded.ends_at',
+        ).run(guildId, channelId, rate, endsAt);
+      },
+
+      /** Kết thúc sớm. False nếu không có sự kiện nào. */
+      stopBoost: (guildId) => sql('DELETE FROM boosts WHERE guild_id = ?').run(guildId).changes > 0,
+
+      /** Xóa và trả về các sự kiện nhân linh khí vừa hết giờ. */
+      expireBoosts: (now) =>
+        sql('DELETE FROM boosts WHERE ends_at <= ? RETURNING guild_id, channel_id, rate').all(now),
 
       setDropMessage(id, channelId, messageId) {
         sql('UPDATE world_events SET channel_id = ?, message_id = ? WHERE id = ?').run(channelId, messageId, id);

@@ -24,7 +24,9 @@ export class DiscordBot extends DurableObject<Env> {
 	private readonly store = openStore(this.ctx.storage);
 	private readonly rest = new Rest(this.env.DISCORD_TOKEN);
 	private readonly xidach = new XiDach(this.store, this.ctx.storage.kv, this.rest);
-	private readonly bot = new Bot(this.store, this.rest, this.xidach);
+	private readonly bot = new Bot(this.store, this.rest, this.xidach, (model, input, options) =>
+		this.env.AI.run(model, input, options),
+	);
 	private readonly gateway = new Gateway(this.env.DISCORD_TOKEN, {
 		onDispatch: (type, data) => {
 			if (type === "READY" || type === "RESUMED") {

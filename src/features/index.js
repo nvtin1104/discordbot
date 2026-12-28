@@ -1,3 +1,4 @@
+import { createAssistant } from './ai.js';
 import { createCombat } from './combat.js';
 import { createCultivation } from './cultivation.js';
 import { createGames } from './games.js';
@@ -15,9 +16,11 @@ const SETTINGS = new Set(['setup', 'linhthach', 'xem']);
 /**
  * Tính năng dùng chung cho bản Node và Cloudflare. `interaction` luôn ở dạng JSON thô của Discord.
  * `syncRoles` gán role mốc theo cảnh giới, xem cultivation.js.
- * `guild` là { name, hasChannel(id), canSend(id) } do mỗi bản cung cấp.
+ * `guild` là { name, hasChannel(id), canSend(id) } do mỗi bản cung cấp. Trợ lý AI cần thêm
+ * findChannel(text), findRole(text) và roleProblem(id).
+ * `runAi(model, input, { signal })` gọi model AI. Không có thì trợ lý AI tắt.
  */
-export function createFeatures({ store, api, syncRoles = async (_target) => {}, ...testing }) {
+export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, ...testing }) {
   const members = createMembers({ store, api });
   const setup = createSetup({ store, api, memberWelcome: members.memberWelcome });
   const predictions = createPredictions({ store, api, setup });
@@ -26,6 +29,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const cultivation = createCultivation({ store, api, syncRoles });
   const combat = createCombat({ store, api, report: cultivation.report });
   const shop = createShop({ store, api, report: cultivation.report });
+
+  const assistant = createAssistant({ store, api, setup, predictions, cultivation, runAi });
 
   async function checkIn(interaction) {
     const done = await cultivation.checkIn(interaction);
@@ -81,10 +86,12 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     if (type === TYPE.component && area === 'predict' && action === 'pick') {
       return (interaction) => predictions.pick(interaction, rest[0], Number(rest[1]));
     }
-    if (area !== 'setup' && area !== 'predict') return null;
+    if (area !== 'setup' && area !== 'predict' && area !== 'ai') return null;
     return async (interaction, guild) => {
       if (!isAdmin(interaction)) {
         await api.whisper(interaction, 'Chỉ người có quyền Manage Server mới dùng được.');
+      } else if (area === 'ai') {
+        await assistant.answerDraft(interaction, guild, action, rest[0]);
       } else if (area === 'setup') {
         await (type === TYPE.modal ? setup.submit(interaction, action) : setup.component(interaction, guild, action));
       } else {
@@ -121,6 +128,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     /** Gọi khi thành viên nhắn tin. */
     chatted: (guildId, userId, channelId, now = Date.now()) =>
       quietly(cultivation.chatted(guildId, userId, channelId, now)),
+    /** Gọi khi thành viên tag bot, xem `ask` trong ai.js. */
+    asked: (question, now) => quietly(assistant.ask(question, now)),
     /** Gọi mỗi phút với những người đang treo voice, dạng [{ id, rate, talk, live }]. */
     idled: (guildId, people, now = Date.now()) => quietly(cultivation.idled(guildId, people, now)),
     /** Gọi sau khi /caidat của mỗi bản đổi kênh hoặc role mốc. */

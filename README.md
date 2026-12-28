@@ -59,6 +59,22 @@ Bot cũng báo ở đây khi có người đổi cài đặt hoặc khi dự đo
 
 **Dự đoán:** quản trị nhập câu hỏi, 2-10 phương án, linh thạch thưởng và thời gian đóng. Bot đăng vào kênh dự đoán, thành viên bấm chọn miễn phí và đổi được cho đến khi đóng. Khi quản trị chốt kết quả, người đoán đúng được cộng linh thạch. Không hoàn tác được sau khi chốt. Tối đa 5 dự đoán chờ kết quả cùng lúc.
 
+## Trợ lý AI (chỉ có trên bản Cloudflare)
+
+Tag bot kèm câu hỏi ở bất kỳ kênh nào bot gửi tin được, hoặc trả lời tin nhắn của bot. AI biết luật chơi, hồ sơ của người hỏi, bảng xếp hạng, dự đoán và sự kiện đang chạy, và nhớ 3 câu gần nhất trong 15 phút.
+
+Người có quyền Manage Server còn nhờ được AI:
+
+- tạo dự đoán: `@bot tạo dự đoán T1 hay GenG thắng, thưởng 200, đóng sau 2 tiếng`;
+- tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc thả ngay một cơ duyên;
+- đổi kênh bot, kênh chào mừng, kênh dự đoán, lời chào, mục tiêu chuỗi và role mốc.
+
+AI chỉ soạn bản nháp. Không có gì thay đổi cho đến khi quản trị bấm **Xác nhận** trong 10 phút. AI không cộng trừ linh thạch của thành viên và không chốt kết quả dự đoán.
+
+Mỗi người hỏi được 20 câu mỗi ngày. Cả bot dừng ở 8.000 Neurons mỗi ngày để nằm trong mức miễn phí 10.000 của Cloudflare Workers AI, đặt lại lúc 7h sáng giờ Việt Nam. Mức miễn phí này dùng chung cho cả tài khoản Cloudflare. Các con số và model nằm ở `ai` trong `src/config.js`.
+
+Nội dung tin tag bot, tên hiển thị và số liệu trong game được gửi tới Workers AI để trả lời. AI có thể trả lời sai.
+
 ## Tu luyện
 
 Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Kim Đan, Nguyên Anh, Hóa Thần, Luyện Hư, Hợp Thể, Đại Thừa, Độ Kiếp, Chân Tiên, Kim Tiên, Đại La, Đạo Tổ.

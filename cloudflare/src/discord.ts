@@ -23,6 +23,7 @@ export type Role = {
 export type Channel = {
 	id: string;
 	type: number;
+	name?: string;
 	parent_id?: string | null;
 	permission_overwrites?: Array<{ id: string; type: number; allow: string; deny: string }>;
 };
@@ -43,6 +44,7 @@ export type GuildCreate = {
 	id: string;
 	name: string;
 	afk_channel_id: string | null;
+	owner_id?: string;
 	roles: Array<Role>;
 	channels: Array<Channel>;
 	members: Array<Member>;
@@ -50,6 +52,11 @@ export type GuildCreate = {
 	unavailable?: boolean;
 };
 export type Message = {
+	id: string;
+	/** Discord chỉ gửi nội dung khi bot được tag, vì bot không xin Message Content Intent. */
+	content?: string;
+	mentions?: Array<User>;
+	referenced_message?: Message | null;
 	guild_id?: string;
 	channel_id: string;
 	author: User;
@@ -90,6 +97,7 @@ export type DiscordJson = { id?: string; flags?: number } | null;
 export const EPHEMERAL = 64;
 export const PERMISSION = {
 	Administrator: 1n << 3n,
+	ManageGuild: 1n << 5n,
 	ViewChannel: 1n << 10n,
 	SendMessages: 1n << 11n,
 	ManageRoles: 1n << 28n,

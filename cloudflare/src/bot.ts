@@ -21,6 +21,24 @@ import { REALMS } from "../../src/realms.js";
 const USER_MESSAGE_TYPES = new Set([0, 19, 20, 23]);
 const USER_JOIN = 7;
 
+export type AiInput = {
+	messages: Array<{ role: string; content: string }>;
+	max_completion_tokens: number;
+	chat_template_kwargs?: { enable_thinking: boolean };
+	tools?: Array<object>;
+	tool_choice?: "auto" | "required";
+};
+type AiCall = { function: { name: string; arguments: string } };
+export type AiResult = {
+	choices?: Array<{ message: { content?: string | null; tool_calls?: Array<AiCall> } }>;
+	usage?: { prompt_tokens: number; completion_tokens: number };
+};
+/** Gọi model Workers AI, trả về nguyên kết quả của model. */
+export type RunAi = (
+	model: string,
+	input: AiInput,
+	options: { signal: AbortSignal },
+) => Promise<AiResult>;
 type RoleTarget = { guildId: string; userId: string; realm: number; roles: Array<string> };
 
 /** Toàn bộ hành vi của bot, không phụ thuộc cách nhận sự kiện. */
@@ -36,6 +54,7 @@ export class Bot {
 		private readonly store: Store,
 		private readonly rest: Rest,
 		private readonly xidach: XiDach,
+		private readonly runAi: RunAi | null = null,
 		testing: { roll?: () => Array<number>; newDeck?: () => Array<unknown> } = {},
 	) {
 		const api = createApi((method: string, path: string, body?: unknown) =>
@@ -45,6 +64,7 @@ export class Bot {
 			store,
 			api,
 			syncRoles: (target: RoleTarget) => this.syncRoles(target),
+			runAi,
 			...testing,
 		});
 	}
@@ -115,8 +135,13 @@ export class Bot {
 		}
 		switch (type) {
 			case "GUILD_UPDATE": {
-				const updated = data as { name: string; afk_channel_id: string | null };
+				const updated = data as {
+					name: string;
+					afk_channel_id: string | null;
+					owner_id?: string;
+				};
 				guild.name = updated.name;
+				guild.ownerId = updated.owner_id ?? guild.ownerId;
 				guild.afkChannelId = updated.afk_channel_id;
 				break;
 			}
@@ -163,6 +188,29 @@ export class Bot {
 			return;
 		}
 		await this.features.chatted(guild.id, author.id, message.channel_id);
+		if (this.runAi && message.mentions?.some(({ id }) => id === this.userId)) {
+			await this.ask(guild, message);
+		}
+	}
+
+	/** Chuyển tin tag bot cho trợ lý AI. */
+	private async ask(guild: Guild, message: Message): Promise<void> {
+		const { author, member, mentions = [], referenced_message: quoted } = message;
+		const names = new Map(mentions.map((user) => [user.id, user.global_name ?? user.username]));
+		const text = (message.content ?? "").replaceAll(/<@!?(\d+)>/g, (tag, id: string) =>
+			id === this.userId ? "" : `@${names.get(id) ?? tag}`,
+		);
+		await this.features.asked({
+			guild,
+			guildId: guild.id,
+			channelId: message.channel_id,
+			messageId: message.id,
+			user: { id: author.id, name: author.global_name ?? author.username },
+			joinedAt: Date.parse(member?.joined_at ?? "") || null,
+			admin: guild.isAdmin(author.id, member?.roles ?? []),
+			text,
+			quoted: quoted?.author.id === this.userId ? quoted.content : undefined,
+		});
 	}
 
 	private async interaction(interaction: Interaction): Promise<void> {
