@@ -1,5 +1,5 @@
 /** Tăng số này rồi deploy để xóa sạch dữ liệu thêm một lần nữa. KHÔNG tăng nếu không muốn mất dữ liệu. */
-const DATA_VERSION = 2;
+const DATA_VERSION = 3;
 export const KEY = "dataVersion";
 // Giữ bộ đếm đăng nhập, để không vượt giới hạn của Discord sau khi reset.
 const KEEP = new Set([KEY, "health", "logins"]);

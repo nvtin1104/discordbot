@@ -4,8 +4,11 @@ import { createCultivation } from './cultivation.js';
 import { createGames } from './games.js';
 import { createMembers } from './members.js';
 import { createPredictions } from './predictions.js';
+import { createRoots } from './roots.js';
 import { createSetup, isAdmin } from './setup.js';
 import { createShop } from './shop.js';
+import { createSkills } from './skills.js';
+import { createTechniques } from './techniques.js';
 
 export { createApi } from './api.js';
 export { commandData, realmChoices, settingsSubcommands } from './commands.js';
@@ -18,16 +21,20 @@ const SETTINGS = new Set(['setup', 'linhthach', 'xem']);
  * `syncRoles` gán role mốc theo cảnh giới, xem cultivation.js.
  * `guild` là { name, hasChannel(id), canSend(id) } do mỗi bản cung cấp. Trợ lý AI cần thêm
  * findChannel(text), findRole(text) và roleProblem(id).
+ * `sleep(ms)` chờ giữa các lượt tỉ thí, chỉ thay khi test.
  * `runAi(model, input, { signal })` gọi model AI. Không có thì trợ lý AI tắt.
  */
-export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, ...testing }) {
+export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, sleep = undefined, ...testing }) {
   const members = createMembers({ store, api });
   const setup = createSetup({ store, api, memberWelcome: members.memberWelcome });
   const predictions = createPredictions({ store, api, setup });
   const games = createGames({ store, api, ...testing });
 
   const cultivation = createCultivation({ store, api, syncRoles });
-  const combat = createCombat({ store, api, report: cultivation.report });
+  const combat = createCombat({ store, api, report: cultivation.report, sleep });
+  const techniques = createTechniques({ store, api });
+  const roots = createRoots({ store, api });
+  const skills = createSkills({ store, api });
   const shop = createShop({ store, api, report: cultivation.report });
 
   const assistant = createAssistant({ store, api, setup, predictions, cultivation, runAi });
@@ -48,6 +55,9 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     dotpha: cultivation.breakthroughInfo,
     sanyeu: combat.hunt,
     pk: combat.challenge,
+    congphap: techniques.open,
+    kynang: skills.open,
+    linhcan: roots.open,
     cuahang: shop.open,
     tuido: shop.bag,
     banxidach: games.openTable,
@@ -58,7 +68,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   };
 
   /** Các nút dưới /hoso, luôn mở thông tin của người bấm. */
-  const profilePages = { chiso: cultivation.stats, canhgioi: cultivation.realms, lichsu: members.history };
+  const profilePages = { chiso: cultivation.stats, thechat: cultivation.fortunePage, linhcan: roots.open, canhgioi: cultivation.realms, lichsu: members.history };
 
   /** Các nút và menu ai cũng dùng được, theo phần đầu của custom_id. */
   const components = {
@@ -68,7 +78,11 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     pk: (interaction, [, action, ...rest]) => combat.answer(interaction, action, ...rest),
     hoso: (interaction, [, page]) => profilePages[page](interaction),
     stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
-    drop: (interaction, [, , id]) => cultivation.claimDrop(interaction, id),
+    drop: (interaction, [, , id]) => cultivation.joinEvent(interaction, id),
+    offer: (interaction, [, action, id]) => cultivation.answerOffer(interaction, action, id),
+    linhcan: (interaction, [, action, ...rest]) => roots.act(interaction, action, ...rest),
+    kynang: (interaction, [, action, slot]) => skills.act(interaction, action, slot),
+    congphap: (interaction, [, action]) => techniques.act(interaction, action),
     shop: (interaction, [, , item, count]) => shop.buy(interaction, item, Number(count)),
     bag: (interaction, [, action]) => shop.bagAction(interaction, action),
   };

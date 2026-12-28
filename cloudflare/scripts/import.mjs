@@ -28,6 +28,11 @@ const data = {
 	cultivators: all("cultivators", "SELECT * FROM cultivators"),
 	inventory: all("inventory", "SELECT * FROM inventory"),
 	realm_roles: all("realm_roles", "SELECT * FROM realm_roles"),
+	techniques: all("techniques", "SELECT * FROM techniques"),
+	skills: all("skills", "SELECT * FROM skills"),
+	loadouts: all("loadouts", "SELECT * FROM loadouts"),
+	recipes: all("recipes", "SELECT * FROM recipes"),
+	offers: all("offers", "SELECT * FROM offers"),
 };
 const response = await fetch(new URL("/import", url), {
 	method: "POST",

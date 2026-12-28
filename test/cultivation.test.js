@@ -9,7 +9,12 @@ import { openStore } from '../src/db.js';
 import { commandData, createApi, createFeatures, settingsSubcommands } from '../src/features/index.js';
 import { ITEMS } from '../src/items.js';
 import { fight, fighter } from '../src/combat.js';
-import { PATHS, REALMS, ROOTS, breakthroughChance, quest as questOf, realmCost, tierCost, tierFromQi } from '../src/realms.js';
+import { PHYSIQUES, physiqueBonus } from '../src/physiques.js';
+import { SKILLS, fitsTechnique, isPassive, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
+import { split } from '../src/share.js';
+import { applyChange, changesOf, costOf, fortuneChanges } from '../src/roots.js';
+import { TECHNIQUES, bonusOf, elementsOf, expOf, levelOf } from '../src/techniques.js';
+import { DEFAULT_ROOT, PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, quest as questOf, realmCost, tierCost, tierFromQi } from '../src/realms.js';
 
 const G = 'g';
 const U = 'u';
@@ -30,8 +35,13 @@ function make() {
     sent.push({ method, path, body: JSON.stringify(body) });
     return { id: `m${sent.length}` };
   });
-  const features = createFeatures({ store, api, syncRoles: async (target) => void roles.push(target) });
+  const features = createFeatures({ store, api, syncRoles: async (target) => void roles.push(target), sleep: async () => {} });
   let counter = 0;
+  /** Mua bùa mà không làm đổi số linh thạch. */
+  const charm = (user = U, item = 'phu_thuong', count = 1) => {
+    store.adjust(G, user, ITEMS[item].price * count);
+    store.buy(G, user, item, count);
+  };
   const act = async (user, type, data) => {
     counter += 1;
     const before = sent.length;
@@ -43,7 +53,7 @@ function make() {
     return sent.slice(before).map(({ path, body }) => `${path} ${body}`).join('\n');
   };
   return {
-    store, features, sent, roles, dice, blocked,
+    store, features, sent, roles, dice, blocked, charm,
     run: (user, name, options = {}) =>
       act(user, 2, { name, options: Object.entries(options).map(([key, value]) => ({ name: key, value })) }),
     press: (user, customId, values) => act(user, 3, { custom_id: customId, values }),
@@ -53,7 +63,7 @@ function make() {
       store.adjust(G, user, 0);
       let guard = 0;
       while (store.getCultivator(G, user).qi < realmCost(person.realm) + extra && guard < 100_000) {
-        store.idle(G, user, 5 * 2 ** person.realm, NOW); // cảnh giới cao cần nhiều hơn, tăng để test chạy nhanh
+        store.idle(G, user, 12.5 * 2 ** person.realm, NOW); // cảnh giới cao cần nhiều hơn, tăng để test chạy nhanh
         guard += 1;
       }
     },
@@ -68,6 +78,7 @@ function make() {
       dice.value = 0.2; // đánh trước, thắng yêu thú thường và luôn rơi Yêu Đan
       const need = questOf(realm);
       for (let i = 0; i < Math.max(need.kills, need.cores); i += 1) {
+        charm(user);
         assert.equal(store.hunt(G, user, 'thuong', NOW + (realm * 100 + i) * DAY).win, true);
       }
       for (let i = 0; i < need.pk; i += 1) store.spar(G, user, `ban${i}`, NOW + (realm * 100 + i) * DAY);
@@ -90,8 +101,12 @@ test('vượt nhiều tầng được thưởng đủ, máy chủ khác không �
   const { store } = make();
   store.adjust(G, U, 1200);
   store.buy(G, U, 'boi_nguyen', 1);
-  const { grant } = store.useItem(G, U, 'boi_nguyen', NOW); // 100.000: qua tầng 1 (50.000), chưa qua tầng 2 (57.500)
-  assert.deepEqual([grant.before.tier, grant.after.tier, grant.reward], [1, 2, config.realm.tierPoints]);
+  const { grant } = store.useItem(G, U, 'boi_nguyen', NOW);
+  assert.equal(grant.after.tier, 2); // 100.000: vừa qua tầng 1
+  store.adjust(G, U, 1200);
+  store.buy(G, U, 'boi_nguyen', 1);
+  const { grant: second } = store.useItem(G, U, 'boi_nguyen', NOW);
+  assert.deepEqual([second.before.tier, second.after.tier, second.reward], [2, 2, 0]);
   assert.equal(store.getMember(G, U).points, config.realm.tierPoints);
   assert.equal(store.getCultivator('khac', U).qi, 0);
 });
@@ -152,7 +167,7 @@ test('mỗi loại hoạt động đều dùng được, tính riêng nói chuy�
 });
 
 test('Địa đạo và Thiên đạo cần nhiều hơn, cộng chỉ số vĩnh viễn nhiều hơn', () => {
-  const { store, fill, quest, supply, needs, go } = make();
+  const { store, fill, quest, supply, needs, go, dice } = make();
   supply();
   fill();
   quest();
@@ -166,6 +181,7 @@ test('Địa đạo và Thiên đạo cần nhiều hơn, cộng chỉ số vĩn
   assert.equal(paths.thien.ready, true);
   assert.ok(paths.nhan.chance > paths.dia.chance && paths.dia.chance > paths.thien.chance);
   const before = store.getCultivator(G, U);
+  dice.next = [0];
   assert.equal(go('thien').status, 'success');
   const after = store.getCultivator(G, U);
   assert.equal(after.qi, before.qi - paths.thien.qi);
@@ -192,14 +208,14 @@ test('thất bại: mất đan và linh khí, giữ Yêu Đan, chờ rồi thử
   assert.equal(failed.lost, Math.round(realmCost(0) * config.breakthrough.loss * 0.5));
   const row = store.getCultivator(G, U);
   assert.deepEqual([row.realm, row.qi, row.fails, row.guard], [0, start.qi - failed.lost, 1, 0]);
-  assert.ok(Math.abs(breakthroughChance(row, 'nhan') - 0.85) < 1e-9);
+  assert.ok(Math.abs(breakthroughChance(row, 'nhan') - 0.75) < 1e-9);
   assert.deepEqual([needs().has.pill, needs().has.cores], [1, cores]);
   const { points } = store.getMember(G, U);
   fill();
   assert.equal(store.getMember(G, U).points, points); // lên lại tầng cũ không được thưởng nữa
   assert.equal(go('nhan', NOW + 1000).status, 'blocked');
   store.useItem(G, U, 'pha_chuong', NOW);
-  dice.next = [0.99]; // 80% + 5% + 15% = 100%
+  dice.next = [0.89]; // 70% + 5% + 15% = 90%
   assert.equal(go('nhan', NOW + config.breakthrough.waitMs).status, 'success');
 });
 
@@ -242,7 +258,11 @@ test('đan tăng tốc: đúng nguồn, cộng dồn thời gian, có giới h�
 });
 
 test('săn yêu: thưởng khi thắng, chờ giữa hai lần và giới hạn mỗi ngày', async () => {
-  const { store, run, dice } = make();
+  const { store, run, dice, charm } = make();
+  charm(U, 'phu_thuong', 20);
+  charm(U, 'phu_boss');
+  charm('khac', 'phu_thuong', 2);
+  store.adjust(G, U, -100_000);
   dice.value = 0.2;
   const won = store.hunt(G, U, 'thuong', NOW);
   assert.deepEqual([won.win, won.kills, won.cores], [true, 1, 1]);
@@ -251,6 +271,7 @@ test('săn yêu: thưởng khi thắng, chờ giữa hai lần và giới hạn 
   for (let i = 1; i < config.hunt.perDay; i += 1) assert.equal(store.hunt(G, U, 'thuong', NOW + i * config.hunt.waitMs).status, 'ok');
   assert.equal(store.hunt(G, U, 'thuong', NOW + 60 * config.hunt.waitMs).status, 'limit');
   const { quest_kills: kills } = store.getCultivator(G, U);
+  dice.next = [0.9]; // tìm thấy
   const lost = store.hunt(G, U, 'boss', NOW + DAY);
   assert.deepEqual([lost.win, lost.points], [false, undefined]);
   assert.equal(store.getCultivator(G, U).quest_kills, kills);
@@ -259,29 +280,44 @@ test('săn yêu: thưởng khi thắng, chờ giữa hai lần và giới hạn 
 });
 
 test('độ khó yêu thú: thường dễ, tinh anh ngang sức, boss khó', () => {
-  const store = openStore(':memory:');
   const rate = (kind) => {
+    const store = openStore(':memory:');
+    const { charm } = config.hunt.kinds[kind];
     let wins = 0;
-    for (let i = 0; i < 400; i += 1) wins += store.hunt(G, `u${i}`, kind, NOW).win ? 1 : 0;
-    return wins / 400;
+    let found = 0;
+    for (let i = 0; i < 800; i += 1) {
+      store.adjust(G, `u${i}`, ITEMS[charm].price);
+      store.buy(G, `u${i}`, charm, 1);
+      const { status, win } = store.hunt(G, `u${i}`, kind, NOW);
+      found += status === 'ok' ? 1 : 0;
+      wins += win ? 1 : 0;
+    }
+    return { win: wins / found, found: found / 800 };
   };
-  assert.ok(rate('thuong') > 0.8);
-  const elite = openStore(':memory:');
-  let wins = 0;
-  for (let i = 0; i < 400; i += 1) wins += elite.hunt(G, `u${i}`, 'tinhanh', NOW).win ? 1 : 0;
-  assert.ok(wins > 120 && wins < 280, `${wins}`);
+  const [normal, elite, boss] = ['thuong', 'tinhanh', 'boss'].map(rate);
+  assert.ok(normal.win > 0.95 && elite.win > 0.25 && elite.win < 0.75 && boss.win < 0.1, JSON.stringify({ normal, elite, boss }));
+  assert.ok(normal.found > elite.found && elite.found > boss.found && boss.found > 0.55);
   const strong = { hp: 5000, attack: 500, defense: 400, crit: 0 };
   assert.equal(fight(strong, { hp: 500, attack: 60, defense: 40, crit: 0 }, () => 0.9).win, true);
 });
 
 test('tỉ thí: chỉ người được mời nhận, mỗi cặp tính một trận mỗi ngày', async () => {
-  const { store, run, press } = make();
+  const { store, run, press, sent } = make();
   const invite = async (from, to) => /pk:yes:([\w:]+)/.exec(await run(from, 'pk', { doithu: to }))[1];
   assert.match(await run('a', 'pk', { doithu: 'a' }), /thành viên khác/);
   const id = await invite('a', 'b');
   assert.match(await press('c', `pk:yes:${id}`), /không dành cho bạn/);
   assert.match(await press('a', `pk:yes:${id}`), /không dành cho bạn/);
-  assert.match(await press('b', `pk:yes:${id}`), /chiến thắng.*2 điểm tỉ thí/);
+  await press('b', `pk:yes:${id}`);
+  await new Promise((resolve) => void setTimeout(resolve, 20)); // trận đấu chiếu nền
+  const shown = sent.filter(({ method }) => method === 'PATCH').map(({ body }) => body);
+  assert.ok(shown.length >= 2 && shown.length <= config.pk.frames + 1);
+  const turns = shown.join('').match(/\*\*(\d+)\.\*\*/g).map((text) => Number(/\d+/.exec(text)[0]));
+  assert.deepEqual(turns, turns.map((_, index) => index + 1)); // đủ mọi lượt, đúng thứ tự
+  assert.match(shown.at(-1), /chiến thắng.*2 điểm tỉ thí/);
+  assert.ok(shown.slice(0, -1).every((body) => !body.includes('chiến thắng')));
+  const winner = store.getCultivator(G, 'a').pk_wins ? 'a' : 'b';
+  assert.match(shown.at(-1), new RegExp(`<@${winner}> chiến thắng`));
   assert.match(await press('b', `pk:yes:${id}`), /vừa tỉ thí xong/);
   const scores = () => ['a', 'b'].map((user) => store.getCultivator(G, user).quest_pk).sort();
   assert.deepEqual(scores(), [1, 2]);
@@ -305,16 +341,110 @@ test('đan tăng linh khí có giới hạn mỗi ngày, mua cần đủ linh th
   assert.equal(store.useItem(G, U, 'truc_co', NOW).status, 'none');
 });
 
-test('Tẩy Tủy Đan luôn đổi sang linh căn khác', () => {
-  const { store } = make();
-  store.adjust(G, U, 50_000);
-  store.buy(G, U, 'tay_tuy', 10);
-  for (let i = 0; i < 10; i += 1) {
-    const { root } = store.getCultivator(G, U);
-    const changed = store.useItem(G, U, 'tay_tuy', NOW).row.root;
-    assert.notEqual(changed, root);
-    assert.ok(ROOTS[changed]);
+/** Cho một vật phẩm không bán, qua cơ duyên một người nhận. */
+function give(store, user, item, count = 1) {
+  for (let i = 0; i < count; i += 1) {
+    const event = store.addEvent(G, 'c', { item }, NOW);
+    store.joinEvent(event.id, G, user, NOW);
+    store.settleEvents(event.expiresAt);
   }
+}
+
+test('Tẩy Tủy Đan không bán, đổi hệ và giữ số hệ, phẩm cấp', () => {
+  const { store } = make();
+  assert.equal(ITEMS.tay_tuy.price, undefined);
+  give(store, U, 'tay_tuy', 5);
+  for (let i = 0; i < 5; i += 1) {
+    const { root, elements } = store.getCultivator(G, U);
+    const { row } = store.useItem(G, U, 'tay_tuy', NOW);
+    assert.deepEqual([row.root, row.root_grade], [root, 0]);
+    assert.notEqual(row.elements, elements);
+  }
+});
+
+test('ai cũng bắt đầu bằng Tứ linh căn sơ cấp, dữ liệu cũ được đưa về mức này đúng một lần', () => {
+  const { store } = make();
+  const size = (row) => elementsOf(row.elements).length;
+  for (const user of ['a', 'b', 'c']) {
+    const row = store.getCultivator(G, user);
+    assert.deepEqual([row.root, row.root_grade, size(row)], [DEFAULT_ROOT, 0, 4]);
+  }
+  const folder = mkdtempSync(join(tmpdir(), 'bot-'));
+  const file = join(folder, 'bot.db');
+  try {
+    let old = openStore(file);
+    old.getCultivator(G, 'thien');
+    old.getCultivator(G, 'tu');
+    old.close();
+    const db = new DatabaseSync(file);
+    db.exec("UPDATE cultivators SET root = 4, elements = 1, qi = 500 WHERE user_id = 'thien'");
+    db.exec("UPDATE cultivators SET elements = 30 WHERE user_id = 'tu'");
+    db.exec('ALTER TABLE cultivators DROP COLUMN root_grade');
+    db.exec("INSERT INTO offers VALUES ('x', 'g', 'tu', 'root', '{}', 9e15)");
+    db.close();
+    old = openStore(file);
+    const row = old.getCultivator(G, 'thien');
+    assert.deepEqual([row.root, size(row), row.qi], [DEFAULT_ROOT, 4, 500]);
+    assert.equal(old.getCultivator(G, 'tu').elements, 30);
+    assert.deepEqual(old.offers(G, 'tu', NOW), []);
+    old.close();
+    const later = new DatabaseSync(file);
+    later.exec("UPDATE cultivators SET root = 4, elements = 1 WHERE user_id = 'thien'");
+    later.close();
+    old = openStore(file);
+    assert.equal(old.getCultivator(G, 'thien').root, 4);
+    old.close();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('mọi thay đổi linh căn đều cho kết quả hợp lệ', () => {
+  for (let elements = 1; elements < 32; elements += 1) {
+    const size = elementsOf(elements).length;
+    for (let grade = 0; grade < ROOT_GRADES.length; grade += 1) {
+      const row = { elements, root: 5 - size, root_grade: grade, technique: 'kim_1' };
+      const changes = changesOf(row);
+      assert.ok(changes.length <= 25 && fortuneChanges(row).length > 0);
+      for (const change of changes) {
+        const next = applyChange(row, change);
+        assert.equal(elementsOf(next.elements).length, 5 - next.root);
+        assert.ok(next.root >= 0 && next.root < ROOTS.length && ROOT_GRADES[next.root_grade]);
+        assert.ok(costOf(row, change.split(':')[0]) > 0);
+      }
+      if (elements & 1) assert.ok(fortuneChanges(row).every(([change]) => applyChange(row, change).elements & 1));
+    }
+  }
+  assert.equal(applyChange({ elements: 1, root: 4, root_grade: 0 }, 'tru:kim'), null);
+  assert.equal(applyChange({ elements: 1, root: 4, root_grade: 1 }, 'nang:0'), null);
+});
+
+test('phương thuốc linh căn: phải học, đủ dị vật, hỏi lại trước khi luyện', async () => {
+  const { store, run, press, dice } = make();
+  const before = store.getCultivator(G, U);
+  assert.match(await run(U, 'linhcan'), /Tứ linh căn sơ cấp.*Chưa học/);
+  assert.equal(store.refineRoot(G, U, 'nang:0').status, 'recipe');
+  dice.value = 0; // học lần lượt theo thứ tự
+  give(store, U, 'dan_phuong', 4);
+  assert.deepEqual(store.roots(G, U).recipes.sort(), ['bo', 'hoan', 'nang', 'tru']);
+  give(store, U, 'dan_phuong');
+  assert.equal(store.roots(G, U).items.thien_linh_qua, 1);
+  dice.value = 0.5;
+  assert.equal(store.refineRoot(G, U, 'nang:0').status, 'poor');
+  give(store, U, 'thien_linh_qua', config.root.gradeCosts[0] - 1);
+  give(store, U, 'yeu_dan', 2);
+  assert.match(await run(U, 'linhcan'), /Nâng lên Trung cấp/);
+  assert.match(await press(U, 'linhcan:pick', ['nang:0']), /linhcan:do:nang:0/);
+  assert.equal(store.getCultivator(G, U).root_grade, 0);
+  assert.match(await press(U, 'linhcan:do:nang:0'), /Tứ linh căn trung cấp/);
+  assert.match(await press(U, 'linhcan:do:nang:0'), /đã thay đổi/);
+  assert.deepEqual([store.roots(G, U).items.thien_linh_qua, store.roots(G, U).items.yeu_dan], [0, 1]);
+
+  const [lost] = elementsOf(before.elements);
+  give(store, U, 'hoa_linh_hoa', config.root.removeCosts[1]);
+  assert.match(await press(U, `linhcan:do:tru:${lost}`), /Tam linh căn trung cấp/);
+  assert.ok(!elementsOf(store.getCultivator(G, U).elements).includes(lost));
+  assert.equal(store.refineRoot(G, U, 'constructor').status, 'none');
 });
 
 test('chỉ số: cộng đến khi hết điểm và làm tăng linh khí', async () => {
@@ -339,28 +469,39 @@ test('nhặt cơ duyên khi chat, tối đa mỗi ngày', () => {
   let found = 0;
   for (let i = 0; i < 20; i += 1) if (store.chat(G, U, NOW + i * MINUTE).find) found += 1;
   assert.equal(found, config.find.perDay);
-  assert.equal(store.bag(G, U).reduce((sum, { count }) => sum + count, 0), found);
+  assert.ok(store.bag(G, U).length > 0);
   assert.ok(store.chat(G, U, NOW + 86_400_000).find);
 });
 
-test('cơ duyên chung: thả ở kênh đang chat, chỉ một người nhận, hết hạn thì tan', async () => {
+test('cơ duyên chung: thả ở kênh đang chat, chia cho người tham gia, không ai vào thì tan', async () => {
   const { store, features, sent, press } = make();
   store.setChannel(G, 'bot');
   await features.chatted(G, U, 'chat', NOW); // chỉ hẹn giờ
   assert.equal(sent.length, 0);
-  const later = Date.now() + config.drop.maxWaitMs;
+  const later = Date.now() + config.world.maxWaitMs;
   await features.chatted(G, U, 'chat', later);
   const [message] = sent;
   assert.equal(message.path, '/channels/chat/messages');
-  const customId = /drop:claim:[\w-]+/.exec(message.body)[0];
-  assert.match(await press('a', customId), /nhanh tay nhận được/);
-  assert.match(await press('b', customId), /đã có chủ/);
-  assert.ok(store.getMember(G, 'a').points >= config.drop.minPoints);
-  assert.equal(store.getMember(G, 'b').points, 0);
+  const customId = /drop:join:[\w-]+/.exec(message.body)[0];
+  assert.match(await press('a', customId), /Đã tham gia \(1\): <@a>/);
+  assert.match(await press('a', customId), /đã tham gia rồi/);
+  assert.match(await press('b', customId), /Đã tham gia \(2\)/);
+  assert.equal(store.getMember(G, 'a').points, 0); // chưa hết giờ thì chưa chia
+  const end = features.nextDeadline();
+  await features.tick(end - 1);
+  assert.equal(store.getMember(G, 'a').points, 0);
+  await features.tick(end);
+  assert.deepEqual([sent.at(-1).method, sent.at(-1).path], ['PATCH', '/channels/chat/messages/m1']);
+  assert.match(sent.at(-1).body, /chia theo khí vận/);
+  const total = store.getMember(G, 'a').points + store.getMember(G, 'b').points;
+  assert.equal(total, 300); // xúc xắc 0,5 giữa 100 và 500
+  await features.tick(end + 1);
+  assert.equal(store.getMember(G, 'a').points + store.getMember(G, 'b').points, total);
+  assert.match(await press('c', customId), /đã kết thúc/);
 
-  await features.idled(G, [{ id: U, rate: 1 }], later + config.drop.maxWaitMs); // treo voice thì thả ở kênh bot
+  await features.idled(G, [{ id: U, rate: 1 }], later + config.world.maxWaitMs); // treo voice thì thả ở kênh bot
   await features.tick(features.nextDeadline());
-  assert.deepEqual([sent.at(-1).method, sent.at(-1).path], ['PATCH', `/channels/bot/messages/m${sent.length - 1}`]);
+  assert.match(sent.at(-1).path, /^\/channels\/bot\/messages\/m/);
   assert.match(sent.at(-1).body, /tan biến/);
   assert.equal(features.nextDeadline(), Infinity);
 });
@@ -369,6 +510,7 @@ test('nhặt đồ báo ở kênh đang chat, lên tầng báo ở kênh bot, ch
   const { store, features, sent, dice, blocked } = make();
   store.setChannel(G, 'bot');
   store.getCultivator(G, U);
+  store.setOption(G, 'next_drop', NOW + 1000 * DAY); // không để sự kiện nhóm chen vào
   const lucky = () => { dice.next = [0.5, 0, 0.5]; };
   lucky();
   await features.chatted(G, U, 'chat', NOW);
@@ -415,7 +557,8 @@ test('lệnh: cửa hàng, túi đồ, đột phá, báo tin và gán role', asy
 test('bán vật phẩm nhặt được, không bán được đan', async () => {
   const { store, press, dice } = make();
   // 0: nhặt được; 0: ra vật phẩm; 0,8 rơi vào nhóm linh thảo
-  dice.next = [0.5, 0.5, 0, 0, 0.7];
+  store.getCultivator(G, U);
+  dice.next = [0.5, 0, 0, 0.7];
   const { find } = store.chat(G, U, NOW);
   assert.equal(find.item, 'linh_thao');
   assert.match(await press(U, 'bag:sell', ['linh_thao']), /được \*\*80 linh thạch/);
@@ -465,13 +608,24 @@ test('bảng tu luyện của bản trước được thêm cột mới, giữ t
     const columns = old.prepare("SELECT name FROM pragma_table_info('cultivators')").all().map(({ name }) => name);
     for (const name of columns.slice(columns.indexOf('finds_today') + 1)) old.exec(`ALTER TABLE cultivators DROP COLUMN ${name}`);
     old.exec("INSERT INTO cultivators (guild_id, user_id, realm, qi, root) VALUES ('g', 'u', 2, 777, 1)");
+    const oldTier = (tier) => Math.round(50_000 * config.realm.growth ** 3 * (1 + config.realm.tierStep * (tier - 1)));
+    const oldFull = Array.from({ length: 12 }, (_, index) => oldTier(index + 1)).reduce((sum, cost) => sum + cost, 0);
+    const insert = old.prepare("INSERT INTO cultivators (guild_id, user_id, realm, qi, root) VALUES ('g', ?, 3, ?, 1)");
+    for (const [name, qi] of [['full', oldFull], ['edge', oldTier(1)], ['zero', 0]]) insert.run(name, qi);
     old.close();
     const store = openStore(path);
     const person = store.getCultivator(G, U);
-    assert.deepEqual([person.realm, person.qi, person.dao_hp, person.quest_pk], [2, 777, 0, 0]);
-    assert.equal(store.hunt(G, U, 'thuong', NOW).status, 'ok');
+    assert.deepEqual([person.realm, person.dao_hp, person.quest_pk, person.root, person.technique], [2, 0, 0, 1, 'dan_khi']);
+    assert.ok(person.qi >= 777 * config.realm.oldQiRate && person.qi < 777 * config.realm.oldQiRate + 30);
+    assert.ok(person.elements && person.physique);
+    // Viên mãn và đầu tầng theo thang cũ vẫn giữ nguyên.
+    assert.equal(tierFromQi(3, store.getCultivator(G, 'full').qi).full, true);
+    assert.equal(tierFromQi(3, store.getCultivator(G, 'edge').qi).tier, 2);
+    assert.equal(store.getCultivator(G, 'zero').qi, 0);
     store.close();
-    openStore(path).close(); // mở lần nữa không thêm cột trùng
+    const again = openStore(path); // mở lần nữa không thêm cột trùng, không nhân linh khí lần nữa
+    assert.equal(again.getCultivator(G, U).qi, person.qi);
+    again.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -490,4 +644,412 @@ test('dữ liệu lệnh nằm trong giới hạn của Discord', () => {
     options.forEach(check);
   };
   [...commandData, ...settingsSubcommands].forEach(check);
+});
+
+test('chia thưởng: tổng luôn khớp, trọng số cao được nhiều hơn', () => {
+  assert.deepEqual(split(100, [1, 1, 1]).reduce((sum, part) => sum + part), 100);
+  assert.deepEqual(split(1, [1, 5]), [0, 1]);
+  const parts = split(997, [1, 2, 3.7]);
+  assert.equal(parts.reduce((sum, part) => sum + part), 997);
+  assert.ok(parts[0] < parts[1] && parts[1] < parts[2]);
+  assert.ok(split(5, [1000, 1]).every((part) => part >= 1));
+});
+
+test('linh căn, công pháp: hợp hệ mạnh hơn, không hợp được một nửa, thuần thục tăng tác dụng', async () => {
+  const [kim, all, moc] = [1, 31, 2];
+  assert.equal(bonusOf('kim_1', all, 0).attack, 8);
+  assert.equal(bonusOf('kim_1', moc, 0).attack, 4);
+  assert.ok(bonusOf('kim_1', kim, 0).attack > 8);
+  assert.ok(bonusOf('kim_1', all, expOf(5)).attack > 8);
+  assert.deepEqual([levelOf(0), levelOf(expOf(5)), levelOf(1e9)], [1, 5, 10]);
+
+  const { store, press, run } = make();
+  assert.match(await run(U, 'congphap'), /Dẫn Khí Quyết/);
+  assert.match(await press(U, 'congphap:buy', ['thuy_1']), /Không đủ linh thạch/);
+  store.adjust(G, U, 5000);
+  assert.match(await press(U, 'congphap:buy', ['hong_mong']), /không bán/);
+  assert.match(await press(U, 'congphap:equip', ['thuy_1']), /chưa học/);
+  assert.match(await press(U, 'congphap:buy', ['thuy_1']), /Đã học/);
+  assert.equal(store.buyTechnique(G, U, 'thuy_1'), 'known');
+  const before = store.idle(G, U, 1, NOW).amount;
+  assert.match(await press(U, 'congphap:equip', ['thuy_1']), /Đang chủ tu/);
+  assert.match(await press(U, 'congphap:equip', ['dan_khi']), /Kinh mạch chưa ổn định/);
+  assert.ok(store.idle(G, U, 1, NOW).amount > before);
+  assert.equal(store.getCultivator(G, U).technique_exp, config.technique.voiceExp);
+  assert.equal(store.equip(G, U, 'constructor', Date.now()).status, 'none');
+  assert.equal(store.equip(G, U, 'dan_khi', Date.now() + config.technique.switchMs).status, 'ok');
+  assert.equal(store.equip(G, U, 'thuy_1', Date.now() + 2 * config.technique.switchMs).status, 'ok');
+  assert.match(await run(U, 'hoso'), /Thể chất.*Nhược Thủy Quyết/);
+});
+
+test('khắc hệ gây thêm sát thương, kỹ năng tung ra theo hồi chiêu', () => {
+  const body = { hp: 1000, attack: 60, defense: 40, crit: 0 };
+  const hit = (from, to) => fight({ ...body, element: from }, { ...body, element: to }, () => 0.2).log[0].damage;
+  assert.ok(hit('kim', 'moc') > hit('kim', 'hoa'));
+  const { log } = fight({ ...body, skills: [{ name: 'Thử', power: 2, cooldown: 3 }] }, body, () => 0.2);
+  const mine = log.filter(({ side }) => side === 0);
+  assert.deepEqual(mine.slice(0, 6).map(({ skill }) => skill), [null, null, 'Thử', null, null, 'Thử']);
+});
+
+test('bùa săn yêu: thiếu thì không mất lượt, không tìm thấy vẫn mất bùa và lượt', async () => {
+  const { store, run, dice, charm } = make();
+  assert.match(await run(U, 'sanyeu', { loai: 'thuong' }), /Chỉ Dẫn Phù.*shop:more:phu_thuong:1/);
+  assert.equal(store.getCultivator(G, U).hunts_today, 0);
+  charm(U, 'phu_thuong', 2);
+  assert.equal(store.hunt(G, U, 'boss', NOW).status, 'charm');
+  dice.next = [0.1];
+  assert.match(await run(U, 'sanyeu', { loai: 'thuong' }), /Không tìm thấy.*còn 9 lần săn/);
+  assert.equal(store.bag(G, U)[0].count, 1);
+});
+
+test('vật phẩm tự dùng khi nhận: Linh Khí Châu, Bí Tịch, Thanh Tâm Đan', async () => {
+  const { store, features, dice, press } = make();
+  const drop = async (item, user = U) => {
+    const event = store.addEvent(G, 'c', { item }, Date.now());
+    store.joinEvent(event.id, G, user, Date.now());
+    return store.settleEvents(event.expiresAt)[0].shares[0].items[0];
+  };
+  assert.equal((await drop('linh_chau')).grant.amount, 30_000);
+  const { learned } = await drop('bi_tich');
+  assert.ok(TECHNIQUES[learned.technique] && !learned.known);
+  assert.equal((await drop('bi_tich')).learned.known, true); // cùng xúc xắc nên trùng, thành thuần thục
+  assert.equal(store.techniques(G, U).known.find(({ key }) => key === learned.technique).exp, config.technique.bookExp);
+  assert.equal((await drop('thanh_tam')).used, false);
+  assert.match(await press(U, 'bag:use', ['thanh_tam']), /không có trạng thái xấu/);
+  assert.deepEqual(store.bag(G, U).map(({ item }) => item), ['thanh_tam']);
+  dice.next = [];
+  assert.equal(features.nextDeadline(), Infinity);
+});
+
+test('kiếp nạn: miễn cho người mới, có giới hạn mỗi ngày, Hộ Thân Phù chặn được, Thanh Tâm Đan giải', () => {
+  const { store, dice, fill } = make();
+  // xúc xắc của một tin nhắn: linh khí, cơ duyên, kiếp nạn, loại, mức mất
+  const chat = (at, ...next) => {
+    dice.next = [0.5, 0.9, 0, ...next];
+    const result = store.chat(G, U, at);
+    dice.next = [];
+    return result;
+  };
+  store.getCultivator(G, U);
+  assert.equal(chat(NOW).woe, null);
+  fill();
+  const full = store.getCultivator(G, U).qi;
+  store.adjust(G, U, 5000);
+  store.buy(G, U, 'ho_than', 1);
+  assert.deepEqual(chat(NOW + MINUTE, 0).woe, { kind: 'tau_hoa', blocked: true });
+  const hit = chat(NOW + 2 * MINUTE, 0, 0.99);
+  assert.ok(hit.woe.lost > realmCost(0) * 0.029);
+  assert.equal(hit.after.full, false);
+  const row = store.getCultivator(G, U);
+  assert.deepEqual([row.realm, row.qi < full], [0, true]);
+  assert.ok(chat(NOW + 3 * MINUTE, 0.5).woe.until > NOW); // tâm ma
+  const weak = store.getCultivator(G, U);
+  assert.ok(fighter(weak, NOW).attack < fighter({ ...weak, debuff_combat: 0 }, NOW).attack);
+  assert.equal(chat(NOW + 4 * MINUTE, 0, 0.99).woe, null); // đủ 3 lần trong ngày
+  const slow = store.idle(G, U, 1, NOW + 5 * MINUTE).amount;
+  store.buy(G, U, 'thanh_tam', 1);
+  assert.equal(store.useItem(G, U, 'thanh_tam', NOW + 5 * MINUTE).status, 'ok');
+  assert.ok(store.idle(G, U, 1, NOW + 5 * MINUTE).amount > slow);
+  assert.ok(chat(NOW + DAY, 0, 0.99).woe.lost > 0);
+  const { lost } = chat(NOW + DAY + MINUTE, 0, 0.99).woe;
+  assert.ok(lost < realmCost(0) * 0.029); // chạm giới hạn 5% mỗi ngày
+  assert.equal(store.getCultivator(G, U).lost_today, Math.round(realmCost(0) * config.woe.maxLostShare));
+});
+
+test('bí cảnh: người mạnh được nhiều hơn, tổng khớp, càng đông thưởng càng cao', () => {
+  const { store, dice, fill, supply, quest, go } = make();
+  supply();
+  fill();
+  quest();
+  go(); // U lên Trúc Cơ
+  const event = store.addEvent(G, 'c', { kind: 'secretRealm' }, NOW + DAY);
+  const before = store.getMember(G, U).points;
+  for (const user of [U, 'v', 'v']) store.joinEvent(event.id, G, user, NOW + DAY);
+  dice.value = 0.9;
+  const [result] = store.settleEvents(event.expiresAt);
+  assert.ok([0.5, 1, 1.5].includes(result.rate));
+  assert.equal(result.shares.reduce((sum, { points }) => sum + points, 0), Math.round(event.points * result.rate));
+  assert.ok(result.shares[0].points > result.shares[1].points);
+  assert.equal(store.getMember(G, U).points, before + result.shares[0].points + result.shares[0].grant.reward);
+  assert.deepEqual(store.settleEvents(event.expiresAt), []);
+
+  const alone = store.addEvent(G, 'c', { kind: 'secretRealm' }, NOW + 2 * DAY);
+  store.joinEvent(alone.id, G, 'v', NOW + 2 * DAY);
+  const crowded = store.addEvent(G, 'c', { kind: 'secretRealm' }, NOW + 2 * DAY);
+  for (let i = 0; i < 6; i += 1) store.joinEvent(crowded.id, G, `x${i}`, NOW + 2 * DAY);
+  const rates = Object.fromEntries(store.settleEvents(NOW + 3 * DAY).map(({ event: { id }, rate }) => [id, rate]));
+  assert.equal(rates[crowded.id], 1.5);
+  assert.ok(rates[alone.id] < 1.5);
+});
+
+test('yêu thú tập kích: thắng chia Yêu Đan, thua hoặc bỏ mặc thì mất linh khí, không tụt cảnh giới', async () => {
+  const { store, features, sent, fill } = make();
+  fill();
+  const at = NOW + DAY;
+  store.idle(G, U, 1, at);
+  const raid = () => store.addEvent(G, 'c', { kind: 'raid' }, at);
+  const qi = () => store.getCultivator(G, U).qi;
+  let before = qi();
+  const ignored = raid();
+  store.setEventMessage(ignored.id, 'c', 'm9');
+  await features.tick(ignored.expiresAt);
+  assert.match(sent.at(-1).body, /Không ai ra đánh.*<@u>: mất/);
+  assert.equal(before - qi(), Math.round(realmCost(0) * config.raid.ignoredShare));
+
+  const lost = raid();
+  store.joinEvent(lost.id, G, 'moi', at); // người mới, quá yếu so với bầy yêu thú
+  const [failed] = store.settleEvents(lost.expiresAt);
+  assert.deepEqual([failed.win, failed.victims], [false, [{ userId: 'moi', lost: 0 }]]);
+
+  const won = raid();
+  for (const user of [U, 'a', 'b', 'c']) store.joinEvent(won.id, G, user, at);
+  before = qi();
+  const [result] = store.settleEvents(won.expiresAt);
+  assert.equal(result.win, true);
+  assert.equal(result.shares.flatMap(({ items }) => items).length, 2);
+  assert.ok(qi() > before);
+  assert.equal(store.getCultivator(G, U).realm, 0);
+});
+
+test('cơ duyên khi chat: linh thạch chia cho người đang hoạt động, người gặp được nhiều nhất', () => {
+  const { store, dice } = make();
+  for (const user of ['a', 'b']) store.idle(G, user, 1, NOW - MINUTE);
+  store.idle(G, 'xa', 1, NOW - DAY);
+  store.getCultivator(G, U);
+  dice.next = [0.5, 0, 0.9, 0.5];
+  const { find } = store.chat(G, U, NOW);
+  assert.deepEqual(find.shares.map(({ userId }) => userId), [U, 'a', 'b']);
+  assert.equal(find.shares.reduce((sum, { points }) => sum + points, 0), find.points);
+  assert.ok(find.shares[0].points > find.shares[1].points);
+  assert.equal(store.getMember(G, 'a').points, find.shares[1].points);
+  assert.equal(store.getMember(G, 'xa').points, 0);
+});
+
+test('tốc đánh cho đúng tỉ lệ số đòn, cộng thêm có giới hạn', () => {
+  const body = { hp: 1e6, attack: 1, defense: 1, crit: 0 };
+  const { log } = fight({ ...body, haste: 120 }, body, () => 0.5);
+  const count = (side) => log.filter((turn) => turn.side === side).length;
+  assert.ok(Math.abs(count(0) / count(1) - 1.2) < 0.06, `${count(0)}/${count(1)}`);
+
+  const { store } = make();
+  const person = store.getCultivator(G, U);
+  assert.equal(fighter(person, NOW).haste, 100);
+  assert.equal(Math.round(fighter({ ...person, physique: 'loi_dinh' }, NOW).haste), 110);
+  assert.ok(fighter({ ...person, passives: Array(40).fill('hoa_tam') }, NOW).haste <= 100 + config.combat.maxHaste);
+});
+
+test('hiệu ứng kỹ năng: xuyên thủ, hồi máu, khiên, làm chậm, thiêu đốt cộng dồn', () => {
+  const body = { hp: 10_000, attack: 100, defense: 100, crit: 0 };
+  const cast = (effect, other = body) => fight({ ...body, skills: [{ name: 'Thử', power: 1, cooldown: 1, ...effect }] }, other, () => 0.5).log;
+  assert.ok(cast({ pierce: 0.5 })[0].damage > cast({})[0].damage);
+  assert.ok(cast({ heal: 0.001 }).some(({ healed }) => healed === 10));
+  const shielded = cast({ shield: 0.001 });
+  assert.equal(shielded[1].left[0], 10_000 - (shielded[1].damage - 10));
+  const turns = (log) => log.filter(({ side }) => side === 1).length;
+  assert.ok(turns(cast({ slow: 0.5 })) < turns(cast({})));
+  const burns = cast({ burn: 0.1 }).filter(({ side }) => side === 1).map(({ burned }) => burned);
+  assert.deepEqual(burns.slice(0, 4), [10, 20, 30, 30]);
+  const last = cast({ burn: 5 }, { ...body, hp: 200 }).at(-1);
+  assert.deepEqual([last.damage, last.left[1]], [0, 0]);
+});
+
+test('thể chất: ai cũng bắt đầu Phàm Thể, cộng hưởng theo linh căn và công pháp', () => {
+  const { store } = make();
+  for (const user of ['a', 'b', 'c']) assert.equal(store.getCultivator(G, user).physique, 'pham');
+  const attack = (elements, technique, physique = 'kim_thanh') =>
+    physiqueBonus({ elements, technique, physique }).attack.toFixed(1);
+  assert.deepEqual([attack(2, 'dan_khi'), attack(1, 'dan_khi'), attack(1, 'kim_1')], ['5.6', '8.0', '10.4']);
+  assert.equal(attack(2, 'dan_khi', 'hon_don'), attack(1, 'kim_1', 'hon_don'));
+});
+
+test('mọi công pháp kèm kỹ năng dùng được, cấp kỹ năng không vượt nửa cấp công pháp', () => {
+  for (const [key, { skill }] of Object.entries(TECHNIQUES)) assert.ok(SKILLS[skill] && fitsTechnique(skill, key), key);
+  assert.equal(skillLevel(1e9, 0), 1);
+  assert.equal(skillLevel(1e9, expOf(5)), 3);
+  assert.equal(skillLevel(1e9, 1e9), config.skill.maxLevel);
+  assert.equal(skillLevel(skillExpOf(2) - 1, 1e9), 1);
+});
+
+test('kỹ năng: đúng hệ mới lắp được, đổi công pháp thì đổi bộ, ô mở theo cấp', async () => {
+  const { store, run, press } = make();
+  store.adjust(G, U, 20_000);
+  assert.match(await run(U, 'kynang'), /Linh Khí Chưởng/);
+  assert.equal(store.buyTechnique(G, U, 'kim_1'), 'ok');
+  assert.equal(store.equipSkill(G, U, 1, 'kim_1'), 'element');
+  assert.match(await press(U, 'kynang:slot:1', ['kim_1']), /khác hệ/);
+  assert.equal(store.equip(G, U, 'kim_1', NOW).status, 'ok');
+  assert.deepEqual(store.getCultivator(G, U).skills.map(({ key }) => key), ['kim_1']);
+  assert.equal(store.equipSkill(G, U, 2, 'vo_1'), 'slot');
+  assert.equal(store.equipSkill(G, U, 1, 'hoa_1'), 'none');
+  assert.equal(store.buySkill(G, U, 'kim_3'), 'none');
+  assert.match(await press(U, 'kynang:buy', ['kim_tam']), /Đã học/);
+  assert.equal(store.buySkill(G, U, 'kim_tam'), 'known');
+  assert.deepEqual(store.getCultivator(G, U).passives, ['kim_tam']);
+  assert.equal(store.equipSkill(G, U, 1, 'kim_tam'), 'none');
+
+  // Đủ cấp 4 thì mở ô thứ hai, lắp lại kỹ năng đang có thì hoán đổi.
+  while (levelOf(store.getCultivator(G, U).technique_exp) < 4) store.idle(G, U, 1, NOW);
+  assert.equal(store.equipSkill(G, U, 2, 'vo_1'), 'ok');
+  assert.equal(store.equipSkill(G, U, 2, 'kim_1'), 'ok');
+  assert.deepEqual(store.skills(G, U).slots, ['vo_1', 'kim_1']);
+  assert.ok(store.skills(G, U).known.find(({ key }) => key === 'kim_1').exp > 0);
+
+  // Về công pháp vô hệ: chỉ còn kỹ năng vô hệ, quay lại Kim thì bộ cũ vẫn còn.
+  const later = NOW + config.technique.switchMs;
+  assert.equal(store.equip(G, U, 'dan_khi', later).status, 'ok');
+  assert.deepEqual(store.getCultivator(G, U).skills.map(({ key }) => key), ['vo_1']);
+  assert.deepEqual(store.getCultivator(G, U).passives, []);
+  assert.equal(store.equip(G, U, 'kim_1', later + config.technique.switchMs).status, 'ok');
+  assert.deepEqual(store.getCultivator(G, U).skills.map(({ key }) => key), ['vo_1', 'kim_1']);
+});
+
+test('Ngọc Giản dạy kỹ năng phụ hoặc tuyệt kỹ, học trùng thành thuần thục', () => {
+  const { store } = make();
+  const drop = () => {
+    const event = store.addEvent(G, 'c', { item: 'ngoc_gian' }, NOW);
+    store.joinEvent(event.id, G, U, NOW);
+    return store.settleEvents(event.expiresAt)[0].shares[0].items[0];
+  };
+  const first = drop();
+  assert.equal(first.used, true);
+  assert.ok(['sub', 'ultimate'].includes(SKILLS[first.skill.skill].type));
+  assert.deepEqual(drop().skill, { skill: first.skill.skill, known: true });
+  assert.equal(store.skills(G, U).known.find(({ key }) => key === first.skill.skill).exp, config.skill.bookExp);
+});
+
+test('học công pháp mới cùng hệ được kế thừa một nửa thuần thục', () => {
+  const { store } = make();
+  store.adjust(G, U, 5000);
+  for (let i = 0; i < 100; i += 1) store.idle(G, U, 1, NOW);
+  const { exp } = store.techniques(G, U).known[0];
+  assert.ok(exp > 0);
+  store.buyTechnique(G, U, 'tu_linh_quyet');
+  store.buyTechnique(G, U, 'moc_1');
+  const known = Object.fromEntries(store.techniques(G, U).known.map((one) => [one.key, one.exp]));
+  assert.equal(known.tu_linh_quyet, Math.floor(exp / 2));
+  assert.equal(known.moc_1, 0);
+});
+
+/** Đặt sẵn cơ duyên cho một người bằng cách vượt bí cảnh, với xúc xắc luôn trúng. */
+function offerFor({ store, dice }, user, now) {
+  dice.value = 0;
+  const event = store.addEvent(G, 'c', { kind: 'secretRealm' }, now);
+  store.joinEvent(event.id, G, user, now);
+  const { offer } = store.settleEvents(event.expiresAt)[0].shares[0];
+  dice.value = 0.5;
+  return { offer, at: event.expiresAt };
+}
+
+test('cơ duyên thể chất: chỉ chủ nhân chọn, đúng một lần, hết hạn thì thôi, giữ tối đa 3', async () => {
+  const bot = make();
+  const { store, press, run } = bot;
+  const { offer } = offerFor(bot, 'a', Date.now());
+  assert.equal(offer.kind, 'physique');
+  assert.ok(PHYSIQUES[offer.value]);
+  assert.match(await press('a', 'hoso:thechat'), new RegExp(`offer:yes:${offer.id}`));
+  assert.match(await press('b', `offer:yes:${offer.id}`), /không dành cho bạn/);
+  assert.equal(store.getCultivator(G, 'b').physique, 'pham');
+  assert.match(await press('a', `offer:yes:${offer.id}`), /dung hợp thành công/);
+  assert.equal(store.getCultivator(G, 'a').physique, offer.value);
+  assert.match(await press('a', `offer:no:${offer.id}`), /đã được chọn/);
+  assert.match(await run('a', 'hoso'), new RegExp(PHYSIQUES[offer.value].name));
+
+  const { offer: refused, at } = offerFor(bot, 'c', NOW);
+  assert.equal(store.answerOffer(refused.id, G, 'c', true, at + config.fortune.openMs).status, 'none');
+  assert.equal(store.answerOffer(refused.id, G, 'c', false, at).status, 'ok');
+  assert.equal(store.getCultivator(G, 'c').physique, 'pham');
+  for (let i = 0; i < 5; i += 1) offerFor(bot, 'c', NOW + i * MINUTE);
+  assert.equal(store.offers(G, 'c', NOW + 10 * MINUTE).length, config.fortune.maxOffers);
+});
+
+test('cơ duyên linh căn: chọn rồi mới đổi, luyện phương thuốc thì đề nghị cũ tan biến', () => {
+  const bot = make();
+  const { store, dice } = bot;
+  const share = config.fortune.physiqueShare;
+  config.fortune.physiqueShare = 0;
+  try {
+    const { offer } = offerFor(bot, U, NOW);
+    assert.equal(offer.kind, 'root');
+    assert.equal(store.getCultivator(G, U).root_grade, 0);
+    const { row } = store.answerOffer(offer.id, G, U, true, NOW);
+    assert.equal(row.root_grade, 1); // xúc xắc 0 ra thay đổi đầu tiên là nâng cấp
+    offerFor(bot, U, NOW);
+    assert.equal(store.offers(G, U, NOW).length, 1);
+    dice.value = 0;
+    give(store, U, 'dan_phuong', 4);
+    give(store, U, 'thien_linh_qua', config.root.gradeCosts[1]);
+    give(store, U, 'yeu_dan');
+    dice.value = 0.5;
+    assert.equal(store.refineRoot(G, U, 'nang:1').status, 'ok');
+    assert.deepEqual(store.offers(G, U, NOW), []);
+  } finally {
+    config.fortune.physiqueShare = share;
+  }
+});
+
+test('bảo hiểm: 30 cơ duyên không trúng thì lần sau chắc chắn trúng', () => {
+  const { store, dice } = make();
+  let finds = 0;
+  let hit = 0;
+  const { find } = config.fortune;
+  config.fortune.find = -1; // chỉ còn bảo hiểm mới trúng được
+  try {
+    for (let i = 0; i < 40 && !hit; i += 1) {
+      dice.value = 0; // luôn gặp cơ duyên
+      const result = store.chat(G, U, NOW + i * DAY);
+      if (!result?.find) continue;
+      finds += 1;
+      if (result.find.offer) hit = finds;
+    }
+  } finally {
+    config.fortune.find = find;
+  }
+  assert.equal(hit, config.fortune.pity + 1);
+  assert.equal(store.getCultivator(G, U).pity, 0);
+});
+
+test('Hoán Cốt Đan: Phàm Thể không dùng được, thể chất khác đổi trong cùng phẩm', async () => {
+  const bot = make();
+  const { store, press } = bot;
+  store.adjust(G, 'a', 50_000);
+  store.buy(G, 'a', 'hoan_cot', 2);
+  assert.match(await press('a', 'bag:use', ['hoan_cot']), /không có thể chất khác/);
+  const { offer, at } = offerFor(bot, 'a', NOW);
+  store.answerOffer(offer.id, G, 'a', true, at);
+  const { row } = store.useItem(G, 'a', 'hoan_cot', NOW);
+  assert.notEqual(row.physique, offer.value);
+  assert.equal(PHYSIQUES[row.physique].grade, PHYSIQUES[offer.value].grade);
+});
+
+test('cân bằng: mọi cặp hệ thắng nhau trong khoảng 40-60%', () => {
+  let seed = 7;
+  const random = () => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed / 2_147_483_647;
+  };
+  const { store } = make();
+  const person = store.getCultivator(G, U);
+  const kits = Object.fromEntries(
+    ['kim', 'moc', 'thuy', 'hoa', 'tho', null].map((element) => {
+      const keys = Object.keys(SKILLS).filter((key) => SKILLS[key].element === element);
+      const pickType = (type) => keys.filter((key) => SKILLS[key].type === type).at(-1);
+      return [element ?? 'vo', { main: [pickType('main')], full: ['main', 'sub', 'ultimate'].map(pickType), passives: keys.filter(isPassive) }];
+    }),
+  );
+  const build = (kit, full) => ({
+    ...fighter({ ...person, passives: full ? kit.passives : [] }, NOW),
+    element: null, // khắc hệ được đo riêng
+    skills: (full ? kit.full : kit.main).map((key) => skillAt(key, 1)),
+  });
+  for (const full of [false, true]) {
+    for (const [a, first] of Object.entries(kits)) {
+      for (const [b, second] of Object.entries(kits)) {
+        if (a >= b) continue;
+        let wins = 0;
+        for (let i = 0; i < 3000; i += 1) wins += Number(fight(build(first, full), build(second, full), random).win);
+        const rate = wins / 3000;
+        assert.ok(rate > 0.39 && rate < 0.61, `${a} - ${b} (${full ? 'đủ bộ' : 'chính'}): ${rate}`);
+      }
+    }
+  }
 });

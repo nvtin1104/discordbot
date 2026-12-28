@@ -1,7 +1,8 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { ITEMS, itemLabel } from '../items.js';
-import { ROOTS, realmName } from '../realms.js';
+import { physiqueLabel, physiqueText } from '../physiques.js';
+import { realmName, rootLabel } from '../realms.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
@@ -73,17 +74,17 @@ export function createShop({ store, api, report }) {
         embeds: [
           {
             color: COLOR,
-            title: '🏪 Cửa hàng đan dược',
+            title: '🏪 Cửa hàng đan dược và bùa chú',
             description: [
               balance(interaction.guild_id, interaction.member.user.id),
               '',
               ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(item.price)}** linh thạch. ${item.note}`),
-              `\nĐan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều viên.`,
+              `\nĐan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`.`,
             ].join('\n'),
           },
         ],
         components: [
-          select('shop:buy', 'Mua 1 viên', sellable.map(([key, item]) => choice(key, `${number(item.price)} linh thạch`))),
+          select('shop:buy', 'Mua 1 món', sellable.map(([key, item]) => choice(key, `${number(item.price)} linh thạch`))),
         ],
         flags: EPHEMERAL,
       });
@@ -115,6 +116,11 @@ export function createShop({ store, api, report }) {
         none: 'Bạn không còn món này.',
         limit: `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
         active: `${label} đang có tác dụng, chưa dùng thêm được.`,
+        useless: {
+          thanh_tam: 'Bạn không có trạng thái xấu nào, chưa cần dùng.',
+          hoan_cot: 'Phẩm này không có thể chất khác để đổi. Thể chất phẩm khác chỉ đến từ cơ duyên.',
+          tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được, hãy dùng phương thuốc ở `/linhcan`.',
+        }[item],
       };
       let note = notes[result.status];
       if (result.grant) {
@@ -125,7 +131,11 @@ export function createShop({ store, api, report }) {
         note = use.buff
           ? `Đã dùng ${label}, ${ITEMS[item].note}. Hết tác dụng <t:${Math.ceil(result.until / 1000)}:R>.`
           : use.root
-          ? `Đã dùng ${label}, linh căn mới: **${ROOTS[result.row.root].name}**.`
+          ? `Đã dùng ${label}, linh căn mới: **${rootLabel(result.row)}**.`
+          : use.physique
+          ? `Đã dùng ${label}, thể chất mới: **${physiqueLabel(result.row)}**, ${physiqueText(result.row)}.`
+          : use.cleanse
+          ? `Đã dùng ${label}, mọi trạng thái xấu đã tan.`
           : `Đã dùng ${label}, có tác dụng ở lần đột phá tới.`;
       }
       await api.update(interaction, bagView(guildId, userId, note));

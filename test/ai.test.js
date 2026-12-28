@@ -219,14 +219,23 @@ test('sự kiện nhân linh khí: cộng đúng, hiện ở hồ sơ, tự hế
   assert.equal(store.expireBoosts(later).length, 1);
 });
 
-test('thả cơ duyên qua AI: một người nhận, lịch thả tự động giữ nguyên', async () => {
+test('thả cơ duyên qua AI: chia cho người tham gia, lịch thả tự động giữ nguyên', async () => {
   const { ask, press, store } = setup([call('tao_su_kien', { loai: 'co_duyen', linh_thach: 300 })]);
   store.setOption(G, 'next_drop', 123);
   const posted = await press(okButton(await ask('thả cơ duyên 300')));
-  const id = /drop:claim:([\w-]+)/.exec(posted)[1];
-  assert.equal(store.claimDrop(id, G, 'u', Date.now()).points, 300);
-  assert.equal(store.claimDrop(id, G, 'v', Date.now()), null);
+  const id = /drop:join:([\w-]+)/.exec(posted)[1];
+  for (const user of ['u', 'v']) assert.equal(store.joinEvent(id, G, user, Date.now()).status, 'ok');
+  assert.equal(store.joinEvent(id, G, 'u', Date.now()).status, 'joined');
+  const [{ shares }] = store.settleEvents(Date.now() + config.drop.openMs + 1000);
+  assert.equal(shares.reduce((sum, { points }) => sum + points, 0), 300);
   assert.equal(store.getOption(G, 'next_drop'), '123');
+});
+
+test('mở bí cảnh và yêu thú tập kích qua AI', async () => {
+  for (const [loai, title] of [['bi_canh', /Bí cảnh xuất hiện/], ['yeu_thu_tap_kich', /Yêu thú tập kích xuất hiện/]]) {
+    const { ask, press } = setup([call('tao_su_kien', { loai })]);
+    assert.match(await press(okButton(await ask('mở đi'))), title);
+  }
 });
 
 test('đọc thời gian viết bằng tiếng Việt', () => {

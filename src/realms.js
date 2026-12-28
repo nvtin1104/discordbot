@@ -1,5 +1,7 @@
 import { config } from './config.js';
 import { BUFFS, ITEMS } from './items.js';
+import { physiqueBonus } from './physiques.js';
+import { ELEMENTS, elementsOf, techniqueBonus } from './techniques.js';
 
 /** Các cảnh giới từ thấp đến cao. `pill` là đan bắt buộc để đột phá LÊN cảnh giới đó. */
 export const REALMS = [
@@ -19,14 +21,31 @@ export const REALMS = [
 ];
 export const TIERS = 12;
 
-/** Linh căn, `weight` là phần trăm gặp được. */
+/** Linh căn theo số hệ. Bậc đầu có đủ 5 hệ, mỗi bậc sau ít đi một hệ. */
 export const ROOTS = [
-  { name: 'Ngũ linh căn', speed: 1, weight: 35 },
-  { name: 'Tứ linh căn', speed: 1.1, weight: 30 },
-  { name: 'Tam linh căn', speed: 1.2, weight: 20 },
-  { name: 'Song linh căn', speed: 1.3, weight: 12 },
-  { name: 'Thiên linh căn', speed: 1.4, weight: 3 },
+  { name: 'Ngũ linh căn', speed: 1 },
+  { name: 'Tứ linh căn', speed: 1.1 },
+  { name: 'Tam linh căn', speed: 1.2 },
+  { name: 'Song linh căn', speed: 1.3 },
+  { name: 'Đơn linh căn', speed: 1.4 },
 ];
+/** Ai cũng bắt đầu bằng Tứ linh căn sơ cấp. */
+export const DEFAULT_ROOT = 1;
+/** Phẩm cấp linh căn, `speed` nhân với tốc độ theo số hệ. */
+export const ROOT_GRADES = [
+  { name: 'Sơ cấp', speed: 1 },
+  { name: 'Trung cấp', speed: 1.1 },
+  { name: 'Cao cấp', speed: 1.25 },
+  { name: 'Thiên cấp', speed: 1.5 },
+];
+export const rootSpeed = ({ root, root_grade: grade }) => ROOTS[root].speed * ROOT_GRADES[grade].speed;
+
+/** Số hệ của một bậc linh căn. */
+export const rootSize = (root) => ROOTS.length - root;
+export const rootLabel = ({ root, root_grade: grade, elements }) =>
+  `${ROOTS[root].name} ${ROOT_GRADES[grade].name.toLowerCase()} (${elementsOf(elements)
+    .map((key) => `${ELEMENTS[key].emoji} ${ELEMENTS[key].name}`)
+    .join(', ')})`;
 
 /** Chỉ số cộng bằng điểm tiềm năng. Khóa cũng là tên cột trong cơ sở dữ liệu. */
 export const STATS = {
@@ -85,14 +104,15 @@ export const activeBuffs = (row, now) =>
     .map(([kind, buff]) => ({ kind, ...buff, until: row[`buff_${kind}`] }))
     .filter(({ until }) => until > now);
 
-/** Tốc độ tu luyện theo cảnh giới, linh căn, cấp đột phá và đan. `source` là 'chat', 'voice' hoặc bỏ trống. */
+/** Tốc độ tu luyện theo cảnh giới, linh căn, thể chất, công pháp, cấp đột phá, đan và trạng thái xấu. `source` là 'chat', 'voice' hoặc bỏ trống. */
 export function speed(row, now, source = null) {
   const stat = source ? row[SOURCES[source]] * config.stats.speed : 0;
   const buff = activeBuffs(row, now)
     .filter(({ kind }) => kind === 'all' || kind === source)
     .reduce((sum, { rate }) => sum + rate, 0);
-  const natural = (1 + row.realm * config.realm.speedStep) * ROOTS[row.root].speed * (1 + row.dao_speed / 100);
-  return natural * (1 + stat) * (1 + buff);
+  const natural = (1 + row.realm * config.realm.speedStep) * rootSpeed(row) * (1 + row.dao_speed / 100);
+  const talent = 1 + (techniqueBonus(row).speed + physiqueBonus(row).speed) / 100;
+  return natural * talent * (1 + stat) * (1 + buff) * (row.debuff_speed > now ? config.woe.speed : 1);
 }
 
 /** Các yêu cầu để rời cảnh giới này, ngoài linh khí và đan. */

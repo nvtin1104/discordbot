@@ -1,7 +1,13 @@
 import { createStore } from "../../src/store.js";
 
 export type MemberRow = { points: number; streak: number; last_day: string };
-export type Cultivator = { realm: number; qi: number; root: number };
+export type Cultivator = {
+	realm: number;
+	qi: number;
+	root: number;
+	physique: string;
+	skills: Array<{ key: string; level: number }>;
+};
 
 /** Phần của createStore mà bản Cloudflare gọi trực tiếp, vì file gốc là JavaScript dùng chung với bản Node. */
 export type Store = {
