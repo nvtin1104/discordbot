@@ -100,6 +100,17 @@ export const config = {
     book: { sub: 75, ultimate: 25 }, // trọng số loại kỹ năng trong Ngọc Giản
     ownElement: 0.7, // tỉ lệ ra đúng hệ linh căn
   },
+  // Phương thuốc linh căn: số dị vật cần, theo phẩm cấp hoặc số hệ hiện tại (từ 5 hệ xuống).
+  root: {
+    gradeCosts: [3, 8, 20],
+    removeCosts: [1, 3, 8, 20],
+    addCost: 2,
+    changeCost: 2,
+    cores: 1, // Yêu Đan mỗi lần luyện
+    // Đan Phương hoặc dị vật rơi thêm, tính riêng cho mỗi người.
+    secretRealmChance: 0.35,
+    bossChance: 0.3,
+  },
   // Cộng hưởng theo số thứ trùng hệ với thể chất trong linh căn và công pháp.
   physique: { resonance: [0.7, 1, 1.3] },
   // Cơ duyên nhận thể chất hoặc linh căn.
@@ -110,7 +121,8 @@ export const config = {
     breakthrough: { nhan: 0, dia: 0.1, thien: 0.2 },
     physiqueShare: 0.5, // còn lại là linh căn
     grades: { linh: 80, thanh: 18.5, than: 1.5 },
-    purify: 0.7, // linh căn lên một bậc, còn lại là đổi hệ
+// Trọng số loại thay đổi linh căn, xem roots.js. Nâng cấp và loại bỏ hiếm dần theo phẩm cấp và số hệ.
+    rootWeights: { nang: [40, 15, 3], tru: [25, 25, 10, 3], hoan: 20, bo: 15 },
     openMs: 24 * 3_600_000,
     maxOffers: 3,
   },

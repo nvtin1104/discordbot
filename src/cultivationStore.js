@@ -7,6 +7,7 @@ import { DEFAULT_PHYSIQUE, luckOf } from './physiques.js';
 import {
   PATHS,
   REALMS,
+  DEFAULT_ROOT,
   ROOTS,
   STATS,
   breakthroughChance,
@@ -18,6 +19,7 @@ import {
   tierFromQi,
 } from './realms.js';
 import { split } from './share.js';
+import { EXOTICS } from './roots.js';
 import { createTalents } from './talentStore.js';
 import { DEFAULT_TECHNIQUE, ELEMENTS } from './techniques.js';
 
@@ -88,6 +90,8 @@ const ADDED_COLUMNS = [
   'elements',
   // Số cơ duyên liên tiếp không ra thể chất hay linh căn, thời điểm được đổi công pháp tiếp.
   'pity', 'technique_at',
+  // Phẩm cấp linh căn, 0 là sơ cấp.
+  'root_grade',
   // Lần hoạt động gần nhất, thời điểm hết trạng thái xấu, số kiếp nạn và linh khí đã mất trong ngày.
   'active_at', 'debuff_speed', 'debuff_combat', 'woes_today', 'lost_today',
 ];
@@ -106,6 +110,10 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   transaction(() => {
     for (const name of ADDED_COLUMNS) {
       if (!existing.has(name)) db.exec(`ALTER TABLE cultivators ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+    }
+    // Bản trước bốc linh căn ngẫu nhiên: đưa mọi người về Tứ linh căn sơ cấp, ai đang có Tứ linh căn thì giữ hệ.
+    if (!existing.has('root_grade')) {
+      sql('UPDATE cultivators SET root = ?, elements = 0 WHERE root <> ?').run(DEFAULT_ROOT, DEFAULT_ROOT);
     }
     if (existing.has('technique')) return;
     db.exec(`ALTER TABLE cultivators ADD COLUMN technique TEXT NOT NULL DEFAULT '${DEFAULT_TECHNIQUE}'`);
@@ -128,7 +136,6 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     }
     return entries.at(-1)[0];
   }
-  const rollRoot = () => pick(ROOTS.map((root, index) => [index, root.weight]));
   /** Bốc các hệ của một bậc linh căn, dạng bitmask, khác với `except`. */
   function rollElements(root, except = 0) {
     const size = rootSize(root);
@@ -144,6 +151,9 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         .map(([key, item]) => [key, item.find]),
     );
 
+  /** Đan Phương hoặc một dị vật linh căn. */
+  const rollExotic = () => pick(['dan_phuong', ...EXOTICS].map((key) => [key, ITEMS[key].find]));
+
   /** Sự kiện nhân linh khí đang chạy của máy chủ: { rate, ends_at }, hoặc null. */
   const getBoost = (guildId, now) =>
     sql('SELECT rate, ends_at FROM boosts WHERE guild_id = ? AND ends_at > ?').get(guildId, now) ?? null;
@@ -155,11 +165,11 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   const select = (guildId, userId) =>
     sql('SELECT * FROM cultivators WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
 
-  /** Đọc người tu luyện, tạo mới kèm linh căn ngẫu nhiên nếu chưa có. */
+  /** Đọc người tu luyện, tạo mới với Tứ linh căn sơ cấp nếu chưa có. */
   function read(guildId, userId) {
     let row = select(guildId, userId);
     if (!row) {
-      sql('INSERT INTO cultivators (guild_id, user_id, root) VALUES (?, ?, ?)').run(guildId, userId, rollRoot());
+      sql('INSERT INTO cultivators (guild_id, user_id, root) VALUES (?, ?, ?)').run(guildId, userId, DEFAULT_ROOT);
       row = select(guildId, userId);
     }
     // Người chơi có từ trước cũng được bốc ở đây.
@@ -167,7 +177,13 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return talents.attach(row);
   }
 
-  const talents = createTalents({ db, sql, transaction, ensure, takePoints, random, pick, read, update });
+  const talents = createTalents({
+    db, sql, transaction, ensure, takePoints, random, pick, read, update, addItem,
+    countItem: (...item) => countItem(...item),
+    takeItem: (...item) => takeItem(...item),
+  });
+  // Đề nghị của bản trước không có phẩm cấp nên không dùng được nữa.
+  if (!existing.has('root_grade')) sql("DELETE FROM offers WHERE kind = 'root'").run();
   const { tryFortune } = talents;
 
   /** `changes` chỉ dùng tên cột viết sẵn trong mã, không bao giờ từ người dùng. */
@@ -226,13 +242,14 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   /**
    * Nhận một vật phẩm rơi được, tự dùng nếu là loại tự dùng.
-   * Trả về { item, used, grant?, learned?, skill? }, `used` là đã tự dùng nên không vào túi.
+   * Trả về { item, used, grant?, learned?, skill?, recipe?, exotic? }, `used` là đã tự dùng nên không vào túi.
    */
   function receive(row, item, now, grades = config.technique.find) {
     const { auto, use } = ITEMS[item];
     if (auto && use.qi) return { item, used: true, grant: grant(row, use.qi) };
     if (auto && use.book) return { item, used: true, learned: talents.readBook(row, grades) };
     if (auto && use.jade) return { item, used: true, skill: talents.readJade(row) };
+    if (auto && use.recipe) return { item, used: true, ...talents.readRecipe(row) };
     if (auto && use.cleanse && debuffed(row, now)) {
       update(row, { debuff_speed: 0, debuff_combat: 0 });
       return { item, used: true };
@@ -372,7 +389,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   const events = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
-    grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, luckWeight, addItem,
+    grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight, addItem,
   });
 
   return {
@@ -504,7 +521,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           addPoints(guildId, userId, points, `Săn ${enemy.name}`);
           update(row, { quest_kills: row.quest_kills + prize.kills });
           const loot = kind === 'boss' && random() < config.hunt.bossBook ? receive(row, 'ngoc_gian', now) : null;
-          return { ...battle, points, cores, loot, kills: prize.kills, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
+          const exotic = kind === 'boss' && random() < config.root.bossChance ? receive(row, rollExotic(), now) : null;
+          return { ...battle, points, cores, loot, exotic, kills: prize.kills, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
         });
       },
 

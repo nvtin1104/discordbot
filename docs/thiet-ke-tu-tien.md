@@ -62,14 +62,13 @@ Thể chất vô hệ và Hỗn Độn Thể luôn là ×1.
 
 ## 3. Linh căn
 
-Người mới vẫn được bốc linh căn như hiện nay. Người cũ giữ nguyên linh căn.
+Cập nhật sau khi dùng thử, thay cho cách bốc ngẫu nhiên ban đầu:
 
-Cơ duyên linh căn cho một trong hai đề nghị:
-
-- **Tẩy linh (70%)**: lên một bậc, tức bỏ bớt một hệ. Bot nêu sẵn hệ bị bỏ; không bỏ hệ của công pháp đang tu.
-- **Chuyển linh (30%)**: giữ bậc, đổi một hệ sang hệ khác.
-
-Đã là Thiên linh căn thì chỉ còn Chuyển linh.
+- Ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên. Người chơi cũ cũng được đưa về mức này.
+- Phẩm cấp tách khỏi số hệ: Sơ, Trung, Cao, Thiên cấp, nhân với tốc độ tu luyện.
+- Có thể nâng phẩm cấp, bổ sung, đổi hoặc loại bỏ một hệ, chỉ nhờ cơ duyên hoặc phương thuốc. Không bán bằng linh thạch, nên Tẩy Tủy Đan cũng rời cửa hàng.
+- Cơ duyên linh căn chọn một trong bốn thay đổi (nâng cấp và loại bỏ hiếm dần ở bậc cao), không động tới hệ của công pháp chủ tu.
+- Phương thuốc học từ Đan Phương, luyện bằng dị vật và Yêu Đan ở `/linhcan`. Số lượng nằm ở mục `root` trong `src/config.js`.
 
 ## 4. Cơ duyên nhận thể chất và linh căn
 
@@ -196,6 +195,6 @@ Nếu không có ý kiến, mình làm theo cột đề xuất.
 
 | Câu hỏi | Đề xuất |
 |---|---|
-| Linh căn của người mới vẫn ngẫu nhiên, hay ai cũng bắt đầu bằng Ngũ linh căn? | Vẫn ngẫu nhiên |
+| Linh căn của người mới vẫn ngẫu nhiên, hay ai cũng bắt đầu bằng Ngũ linh căn? | Đã đổi: ai cũng bắt đầu bằng Tứ linh căn sơ cấp |
 | Nhận thể chất mới thì thay cái cũ, hay sưu tầm rồi đổi qua lại? | Thay cái cũ |
 | Đổi công pháp chờ bao lâu? | 6 giờ |

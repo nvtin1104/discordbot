@@ -7,7 +7,7 @@ import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
 import {
   PATHS,
   REALMS,
-  ROOTS,
+  rootSpeed,
   STATS,
   TIERS,
   activeBuffs,
@@ -17,6 +17,7 @@ import {
   speed,
   tierFromQi,
 } from '../realms.js';
+import { RECIPES } from '../roots.js';
 import { skillLabel } from '../skills.js';
 import { TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
 import { avatarUrl, button, option, row } from './api.js';
@@ -53,7 +54,7 @@ const EVENT_TEXT = {
 const WOES = { tau_hoa: '🔥 Tẩu hỏa nhập ma', tam_ma: '👁️ Tâm ma quấy nhiễu', danh_len: '🐾 Yêu thú đánh lén' };
 
 /** Một vật phẩm vừa nhận, ghi rõ nếu đã tự dùng. */
-export function lootText({ item, used, grant, learned, skill }) {
+export function lootText({ item, used, grant, learned, skill, recipe, exotic }) {
   if (grant) return `1 ${itemLabel(item)} (tự hấp thu, +${number(grant.amount)} linh khí)`;
   if (learned) {
     const what = learned.known ? `thêm ${config.technique.bookExp} thuần thục` : 'lĩnh ngộ';
@@ -63,6 +64,8 @@ export function lootText({ item, used, grant, learned, skill }) {
     const what = skill.known ? `thêm ${config.skill.bookExp} thuần thục` : 'lĩnh ngộ';
     return `1 ${itemLabel(item)} (tự học, ${what} ${skillLabel(skill.skill)})`;
   }
+  if (recipe) return `1 ${itemLabel(item)} (tự học ${RECIPES[recipe].name}, xem \`/linhcan\`)`;
+  if (exotic) return `1 ${itemLabel(item)} (đã biết hết, đổi thành 1 ${itemLabel(exotic)})`;
   return `1 ${itemLabel(item)}${used ? ' (tự dùng, hết trạng thái xấu)' : ''}`;
 }
 
@@ -306,7 +309,7 @@ export function createCultivation({ store, api, syncRoles }) {
           color: COLOR,
           title: '📊 Chỉ số cá nhân',
           description: [
-            `Linh căn: **${rootLabel(person)}** (tốc độ ×${number(ROOTS[person.root].speed)})`,
+            `Linh căn: **${rootLabel(person)}** (tốc độ ×${number(rootSpeed(person))})`,
             `Thể chất: **${physiqueLabel(person)}** (${physiqueText(person)})`,
             `Công pháp: **${TECHNIQUES[person.technique].name}** (đổi ở \`/congphap\`)`,
             ...Object.entries(STATS).map(

@@ -4,6 +4,7 @@ import { createCultivation } from './cultivation.js';
 import { createGames } from './games.js';
 import { createMembers } from './members.js';
 import { createPredictions } from './predictions.js';
+import { createRoots } from './roots.js';
 import { createSetup, isAdmin } from './setup.js';
 import { createShop } from './shop.js';
 import { createSkills } from './skills.js';
@@ -32,6 +33,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const cultivation = createCultivation({ store, api, syncRoles });
   const combat = createCombat({ store, api, report: cultivation.report, sleep });
   const techniques = createTechniques({ store, api });
+  const roots = createRoots({ store, api });
   const skills = createSkills({ store, api });
   const shop = createShop({ store, api, report: cultivation.report });
 
@@ -55,6 +57,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     pk: combat.challenge,
     congphap: techniques.open,
     kynang: skills.open,
+    linhcan: roots.open,
     cuahang: shop.open,
     tuido: shop.bag,
     banxidach: games.openTable,
@@ -65,7 +68,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   };
 
   /** Các nút dưới /hoso, luôn mở thông tin của người bấm. */
-  const profilePages = { chiso: cultivation.stats, thechat: cultivation.fortunePage, canhgioi: cultivation.realms, lichsu: members.history };
+  const profilePages = { chiso: cultivation.stats, thechat: cultivation.fortunePage, linhcan: roots.open, canhgioi: cultivation.realms, lichsu: members.history };
 
   /** Các nút và menu ai cũng dùng được, theo phần đầu của custom_id. */
   const components = {
@@ -77,6 +80,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
     drop: (interaction, [, , id]) => cultivation.joinEvent(interaction, id),
     offer: (interaction, [, action, id]) => cultivation.answerOffer(interaction, action, id),
+    linhcan: (interaction, [, action, ...rest]) => roots.act(interaction, action, ...rest),
     kynang: (interaction, [, action, slot]) => skills.act(interaction, action, slot),
     congphap: (interaction, [, action]) => techniques.act(interaction, action),
     shop: (interaction, [, , item, count]) => shop.buy(interaction, item, Number(count)),

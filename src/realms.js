@@ -21,19 +21,29 @@ export const REALMS = [
 ];
 export const TIERS = 12;
 
-/** Linh căn, `weight` là phần trăm gặp được. Bậc đầu có đủ 5 hệ, mỗi bậc sau ít đi một hệ. */
+/** Linh căn theo số hệ. Bậc đầu có đủ 5 hệ, mỗi bậc sau ít đi một hệ. */
 export const ROOTS = [
-  { name: 'Ngũ linh căn', speed: 1, weight: 35 },
-  { name: 'Tứ linh căn', speed: 1.1, weight: 30 },
-  { name: 'Tam linh căn', speed: 1.2, weight: 20 },
-  { name: 'Song linh căn', speed: 1.3, weight: 12 },
-  { name: 'Thiên linh căn', speed: 1.4, weight: 3 },
+  { name: 'Ngũ linh căn', speed: 1 },
+  { name: 'Tứ linh căn', speed: 1.1 },
+  { name: 'Tam linh căn', speed: 1.2 },
+  { name: 'Song linh căn', speed: 1.3 },
+  { name: 'Đơn linh căn', speed: 1.4 },
 ];
+/** Ai cũng bắt đầu bằng Tứ linh căn sơ cấp. */
+export const DEFAULT_ROOT = 1;
+/** Phẩm cấp linh căn, `speed` nhân với tốc độ theo số hệ. */
+export const ROOT_GRADES = [
+  { name: 'Sơ cấp', speed: 1 },
+  { name: 'Trung cấp', speed: 1.1 },
+  { name: 'Cao cấp', speed: 1.25 },
+  { name: 'Thiên cấp', speed: 1.5 },
+];
+export const rootSpeed = ({ root, root_grade: grade }) => ROOTS[root].speed * ROOT_GRADES[grade].speed;
 
 /** Số hệ của một bậc linh căn. */
 export const rootSize = (root) => ROOTS.length - root;
-export const rootLabel = ({ root, elements }) =>
-  `${ROOTS[root].name} (${elementsOf(elements)
+export const rootLabel = ({ root, root_grade: grade, elements }) =>
+  `${ROOTS[root].name} ${ROOT_GRADES[grade].name.toLowerCase()} (${elementsOf(elements)
     .map((key) => `${ELEMENTS[key].emoji} ${ELEMENTS[key].name}`)
     .join(', ')})`;
 
@@ -100,7 +110,7 @@ export function speed(row, now, source = null) {
   const buff = activeBuffs(row, now)
     .filter(({ kind }) => kind === 'all' || kind === source)
     .reduce((sum, { rate }) => sum + rate, 0);
-  const natural = (1 + row.realm * config.realm.speedStep) * ROOTS[row.root].speed * (1 + row.dao_speed / 100);
+  const natural = (1 + row.realm * config.realm.speedStep) * rootSpeed(row) * (1 + row.dao_speed / 100);
   const talent = 1 + (techniqueBonus(row).speed + physiqueBonus(row).speed) / 100;
   return natural * talent * (1 + stat) * (1 + buff) * (row.debuff_speed > now ? config.woe.speed : 1);
 }

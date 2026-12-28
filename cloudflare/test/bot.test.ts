@@ -450,6 +450,7 @@ describe("nhập dữ liệu", () => {
 			expect(store.getCultivator("1", "5").qi).toBe(2024);
 			expect(store.getCultivator("1", "6").qi).toBe(1000);
 			expect(store.getCultivator("1", "5").physique).toBe("pham");
+			expect(store.getCultivator("1", "5").root).toBe(1); // Tứ linh căn
 			expect(store.getCultivator("1", "6").skills).toEqual([{ key: "kim_1", level: 1 }]);
 			expect(store.getChannel("1")).toBe("10");
 			expect(store.getRealmRoles("1")).toHaveLength(1);

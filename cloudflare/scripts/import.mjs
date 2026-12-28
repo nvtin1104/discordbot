@@ -31,6 +31,7 @@ const data = {
 	techniques: all("techniques", "SELECT * FROM techniques"),
 	skills: all("skills", "SELECT * FROM skills"),
 	loadouts: all("loadouts", "SELECT * FROM loadouts"),
+	recipes: all("recipes", "SELECT * FROM recipes"),
 	offers: all("offers", "SELECT * FROM offers"),
 };
 const response = await fetch(new URL("/import", url), {

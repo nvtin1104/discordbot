@@ -27,6 +27,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/pk doithu` | Mời một người tỉ thí, trận đấu hiện dần từng lượt, không mất linh thạch |
 | `/congphap` | Xem, đổi và mua công pháp |
 | `/kynang` | Xem, lắp và mua kỹ năng |
+| `/linhcan` | Xem linh căn, dùng phương thuốc để thay đổi |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
 | `/tuido` | Dùng đan dược, bán vật phẩm nhặt được |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
@@ -88,7 +89,16 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 - Tốc độ tăng theo cảnh giới, linh căn, thể chất, công pháp và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
 
-**Linh căn** ngẫu nhiên lúc đầu, có 5 bậc, từ Ngũ linh căn (đủ Kim, Mộc, Thủy, Hỏa, Thổ) đến Thiên linh căn (một hệ, tu nhanh nhất). Tẩy Tủy Đan đổi các hệ và giữ nguyên bậc.
+**Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/linhcan`:
+
+| Phương thuốc | Tác dụng | Dị vật |
+|---|---|---|
+| Thăng Linh Phương | Nâng một phẩm cấp | Thiên Linh Quả (3, 8, 20) |
+| Trừ Linh Phương | Loại bỏ một hệ, còn ít nhất một | Hóa Linh Hoa (3 khi đang có 4 hệ, rồi 8, 20) |
+| Hoán Linh Phương | Đổi một hệ | Hỗn Nguyên Linh Dịch (2) |
+| Bổ Linh Phương | Bổ sung một hệ | Ngũ Sắc Thạch (2) |
+
+Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Đan Phương. Đan Phương và dị vật rơi ở cơ duyên, bí cảnh và Yêu Vương. Tẩy Tủy Đan cũng chỉ nhặt được, đổi ngẫu nhiên các hệ và giữ nguyên số hệ, phẩm cấp.
 
 **Thể chất:** ai cũng bắt đầu bằng Phàm Thể. Thể chất phẩm Linh, Thánh, Thần tăng tốc đánh, chiến đấu, tu luyện hoặc khí vận khi gặp cơ duyên. Thể chất theo hệ mạnh ×1,3 khi trùng hệ với cả linh căn và công pháp, ×0,7 khi không trùng thứ nào. Hoán Cốt Đan đổi sang thể chất khác cùng phẩm, Phàm Thể không dùng được.
 

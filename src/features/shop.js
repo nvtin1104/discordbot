@@ -119,7 +119,7 @@ export function createShop({ store, api, report }) {
         useless: {
           thanh_tam: 'Bạn không có trạng thái xấu nào, chưa cần dùng.',
           hoan_cot: 'Phẩm này không có thể chất khác để đổi. Thể chất phẩm khác chỉ đến từ cơ duyên.',
-          tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được.',
+          tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được, hãy dùng phương thuốc ở `/linhcan`.',
         }[item],
       };
       let note = notes[result.status];

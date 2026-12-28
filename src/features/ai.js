@@ -1,8 +1,9 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { ITEMS } from '../items.js';
-import { PATHS, REALMS, STATS, TIERS, quest, realmName, rootLabel, tierFromQi } from '../realms.js';
+import { PATHS, REALMS, ROOT_GRADES, STATS, TIERS, quest, realmName, rootLabel, tierFromQi } from '../realms.js';
 import { physiqueLabel } from '../physiques.js';
+import { RECIPES } from '../roots.js';
 import { SKILLS } from '../skills.js';
 import { TECHNIQUES, levelOf } from '../techniques.js';
 import { button, row } from './api.js';
@@ -97,7 +98,8 @@ function rules() {
     `Kiếp nạn ngẫu nhiên khi chat hoặc treo voice: tẩu hỏa nhập ma (mất linh khí, giảm tốc độ), tâm ma (giảm công thủ), yêu thú đánh lén. Có thể tụt tầng, không tụt cảnh giới, mất tối đa ${woe.maxLostShare * 100}% linh khí cảnh giới mỗi ngày. ${ITEMS.ho_than.name} (${ITEMS.ho_than.price}) trong túi tự chặn một lần.`,
     `Công pháp (/congphap): ai cũng có ${TECHNIQUES.dan_khi.name}. Có phẩm Hoàng, Huyền, Địa, Thiên và hệ Kim, Mộc, Thủy, Hỏa, Thổ; hợp hệ linh căn thì mạnh hơn, không hợp chỉ được một nửa. Hoàng phẩm mua ${technique.price} linh thạch, phẩm cao học từ Bí Tịch rơi ra ở cơ duyên và bí cảnh. Mỗi lúc chỉ chủ tu một công pháp, đổi lại phải chờ ${durationText(technique.switchMs)}; học công pháp cùng hệ được kế thừa một nửa thuần thục.`,
     `Kỹ năng (/kynang): lắp tối đa ${skill.slotLevels.length} ô, mở ở cấp công pháp ${skill.slotLevels.join(', ')}. Phải cùng hệ với công pháp chủ tu hoặc vô hệ. Kim xuyên thủ, Mộc hồi máu, Thủy làm chậm, Hỏa thiêu đốt, Thổ tạo khiên. Kỹ năng chính (${skill.prices.main}) và bị động (${skill.prices.passive}) mua bằng linh thạch, kỹ năng phụ và tuyệt kỹ học từ Ngọc Giản.`,
-    `Thể chất: ai cũng bắt đầu bằng Phàm Thể. Cơ duyên khi chat, bí cảnh, đột phá Địa đạo hoặc Thiên đạo có thể cho đổi thể chất (Linh, Thánh, Thần phẩm) hoặc linh căn, được chọn dung hợp hay từ bỏ trong ${durationText(fortune.openMs)}, xem ở /hoso. Có thể chất tăng tốc đánh, chiến đấu, tu luyện hoặc cơ duyên. Trùng hệ với linh căn và công pháp thì cộng hưởng mạnh hơn. Linh căn ngẫu nhiên lúc đầu.`,
+    `Thể chất: ai cũng bắt đầu bằng Phàm Thể. Cơ duyên khi chat, bí cảnh, đột phá Địa đạo hoặc Thiên đạo có thể cho đổi thể chất (Linh, Thánh, Thần phẩm) hoặc linh căn, được chọn dung hợp hay từ bỏ trong ${durationText(fortune.openMs)}, xem ở /hoso. Có thể chất tăng tốc đánh, chiến đấu, tu luyện hoặc cơ duyên. Trùng hệ với linh căn và công pháp thì cộng hưởng mạnh hơn. `,
+    `Linh căn (/linhcan): ai cũng bắt đầu bằng Tứ linh căn sơ cấp với 4 hệ ngẫu nhiên. Càng ít hệ tu càng nhanh, phẩm cấp ${ROOT_GRADES.map(({ name, speed }) => `${name} ×${speed}`).join(', ')}. Không mua được, chỉ đổi nhờ cơ duyên hoặc phương thuốc: ${Object.values(RECIPES).map(({ name, item, note }) => `${name} (${note}, cần ${ITEMS[item].name})`).join('; ')}. Phương thuốc học từ Đan Phương; Đan Phương và dị vật rơi ở cơ duyên, bí cảnh, Yêu Vương.`,
     `Đan khác: ${goods.map(({ name, price, note }) => `${name} (${price}): ${note}`).join('; ')}.`,
     `Lệnh: ${commandData.map(({ name, description }) => `/${name}: ${description}`).join('; ')}; /xidach: Chơi xì dách với nhà cái.`,
   ].join('\n');

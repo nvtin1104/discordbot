@@ -92,6 +92,7 @@ export function createCombat({ store, api, report, sleep = pause }) {
         lines.push(
           `🎉 Thắng! Nhận **${number(result.points)} linh thạch**, **${number(result.grant.amount)} linh khí**${cores} và **${result.kills} điểm săn yêu**.`,
           ...(result.loot ? [`🎁 Yêu Vương rơi ra ${lootText(result.loot)}.`] : []),
+          ...(result.exotic ? [`🎁 Yêu Vương rơi ra ${lootText(result.exotic)}.`] : []),
         );
       } else {
         lines.push('😵 Bạn thua và phải rút lui. Hãy tăng chỉ số ở `/hoso` hoặc chọn yêu thú yếu hơn.');

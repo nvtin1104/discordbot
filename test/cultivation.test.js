@@ -12,8 +12,9 @@ import { fight, fighter } from '../src/combat.js';
 import { PHYSIQUES, physiqueBonus } from '../src/physiques.js';
 import { SKILLS, fitsTechnique, isPassive, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
 import { split } from '../src/share.js';
-import { TECHNIQUES, bonusOf, expOf, levelOf } from '../src/techniques.js';
-import { PATHS, REALMS, ROOTS, breakthroughChance, quest as questOf, realmCost, tierCost, tierFromQi } from '../src/realms.js';
+import { applyChange, changesOf, costOf, fortuneChanges } from '../src/roots.js';
+import { TECHNIQUES, bonusOf, elementsOf, expOf, levelOf } from '../src/techniques.js';
+import { DEFAULT_ROOT, PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, quest as questOf, realmCost, tierCost, tierFromQi } from '../src/realms.js';
 
 const G = 'g';
 const U = 'u';
@@ -340,24 +341,110 @@ test('đan tăng linh khí có giới hạn mỗi ngày, mua cần đủ linh th
   assert.equal(store.useItem(G, U, 'truc_co', NOW).status, 'none');
 });
 
-test('Tẩy Tủy Đan đổi hệ và giữ bậc, Ngũ linh căn không dùng được', () => {
-  const { store, dice } = make();
-  store.adjust(G, 'ngu', 50_000);
-  store.buy(G, 'ngu', 'tay_tuy', 1);
-  dice.next = [0];
-  assert.equal(store.getCultivator(G, 'ngu').root, 0);
-  assert.equal(store.useItem(G, 'ngu', 'tay_tuy', NOW).status, 'useless');
-  assert.equal(store.bag(G, 'ngu')[0].count, 1);
-  dice.next = [0.99];
-  store.adjust(G, U, 50_000);
-  store.buy(G, U, 'tay_tuy', 10);
-  for (let i = 0; i < 10; i += 1) {
-    const { root, elements } = store.getCultivator(G, U);
-    const changed = store.useItem(G, U, 'tay_tuy', NOW).row;
-    assert.equal(root, ROOTS.length - 1);
-    assert.equal(changed.root, root);
-    assert.notEqual(changed.elements, elements);
+/** Cho một vật phẩm không bán, qua cơ duyên một người nhận. */
+function give(store, user, item, count = 1) {
+  for (let i = 0; i < count; i += 1) {
+    const event = store.addEvent(G, 'c', { item }, NOW);
+    store.joinEvent(event.id, G, user, NOW);
+    store.settleEvents(event.expiresAt);
   }
+}
+
+test('Tẩy Tủy Đan không bán, đổi hệ và giữ số hệ, phẩm cấp', () => {
+  const { store } = make();
+  assert.equal(ITEMS.tay_tuy.price, undefined);
+  give(store, U, 'tay_tuy', 5);
+  for (let i = 0; i < 5; i += 1) {
+    const { root, elements } = store.getCultivator(G, U);
+    const { row } = store.useItem(G, U, 'tay_tuy', NOW);
+    assert.deepEqual([row.root, row.root_grade], [root, 0]);
+    assert.notEqual(row.elements, elements);
+  }
+});
+
+test('ai cũng bắt đầu bằng Tứ linh căn sơ cấp, dữ liệu cũ được đưa về mức này đúng một lần', () => {
+  const { store } = make();
+  const size = (row) => elementsOf(row.elements).length;
+  for (const user of ['a', 'b', 'c']) {
+    const row = store.getCultivator(G, user);
+    assert.deepEqual([row.root, row.root_grade, size(row)], [DEFAULT_ROOT, 0, 4]);
+  }
+  const folder = mkdtempSync(join(tmpdir(), 'bot-'));
+  const file = join(folder, 'bot.db');
+  try {
+    let old = openStore(file);
+    old.getCultivator(G, 'thien');
+    old.getCultivator(G, 'tu');
+    old.close();
+    const db = new DatabaseSync(file);
+    db.exec("UPDATE cultivators SET root = 4, elements = 1, qi = 500 WHERE user_id = 'thien'");
+    db.exec("UPDATE cultivators SET elements = 30 WHERE user_id = 'tu'");
+    db.exec('ALTER TABLE cultivators DROP COLUMN root_grade');
+    db.exec("INSERT INTO offers VALUES ('x', 'g', 'tu', 'root', '{}', 9e15)");
+    db.close();
+    old = openStore(file);
+    const row = old.getCultivator(G, 'thien');
+    assert.deepEqual([row.root, size(row), row.qi], [DEFAULT_ROOT, 4, 500]);
+    assert.equal(old.getCultivator(G, 'tu').elements, 30);
+    assert.deepEqual(old.offers(G, 'tu', NOW), []);
+    old.close();
+    const later = new DatabaseSync(file);
+    later.exec("UPDATE cultivators SET root = 4, elements = 1 WHERE user_id = 'thien'");
+    later.close();
+    old = openStore(file);
+    assert.equal(old.getCultivator(G, 'thien').root, 4);
+    old.close();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('mọi thay đổi linh căn đều cho kết quả hợp lệ', () => {
+  for (let elements = 1; elements < 32; elements += 1) {
+    const size = elementsOf(elements).length;
+    for (let grade = 0; grade < ROOT_GRADES.length; grade += 1) {
+      const row = { elements, root: 5 - size, root_grade: grade, technique: 'kim_1' };
+      const changes = changesOf(row);
+      assert.ok(changes.length <= 25 && fortuneChanges(row).length > 0);
+      for (const change of changes) {
+        const next = applyChange(row, change);
+        assert.equal(elementsOf(next.elements).length, 5 - next.root);
+        assert.ok(next.root >= 0 && next.root < ROOTS.length && ROOT_GRADES[next.root_grade]);
+        assert.ok(costOf(row, change.split(':')[0]) > 0);
+      }
+      if (elements & 1) assert.ok(fortuneChanges(row).every(([change]) => applyChange(row, change).elements & 1));
+    }
+  }
+  assert.equal(applyChange({ elements: 1, root: 4, root_grade: 0 }, 'tru:kim'), null);
+  assert.equal(applyChange({ elements: 1, root: 4, root_grade: 1 }, 'nang:0'), null);
+});
+
+test('phương thuốc linh căn: phải học, đủ dị vật, hỏi lại trước khi luyện', async () => {
+  const { store, run, press, dice } = make();
+  const before = store.getCultivator(G, U);
+  assert.match(await run(U, 'linhcan'), /Tứ linh căn sơ cấp.*Chưa học/);
+  assert.equal(store.refineRoot(G, U, 'nang:0').status, 'recipe');
+  dice.value = 0; // học lần lượt theo thứ tự
+  give(store, U, 'dan_phuong', 4);
+  assert.deepEqual(store.roots(G, U).recipes.sort(), ['bo', 'hoan', 'nang', 'tru']);
+  give(store, U, 'dan_phuong');
+  assert.equal(store.roots(G, U).items.thien_linh_qua, 1);
+  dice.value = 0.5;
+  assert.equal(store.refineRoot(G, U, 'nang:0').status, 'poor');
+  give(store, U, 'thien_linh_qua', config.root.gradeCosts[0] - 1);
+  give(store, U, 'yeu_dan', 2);
+  assert.match(await run(U, 'linhcan'), /Nâng lên Trung cấp/);
+  assert.match(await press(U, 'linhcan:pick', ['nang:0']), /linhcan:do:nang:0/);
+  assert.equal(store.getCultivator(G, U).root_grade, 0);
+  assert.match(await press(U, 'linhcan:do:nang:0'), /Tứ linh căn trung cấp/);
+  assert.match(await press(U, 'linhcan:do:nang:0'), /đã thay đổi/);
+  assert.deepEqual([store.roots(G, U).items.thien_linh_qua, store.roots(G, U).items.yeu_dan], [0, 1]);
+
+  const [lost] = elementsOf(before.elements);
+  give(store, U, 'hoa_linh_hoa', config.root.removeCosts[1]);
+  assert.match(await press(U, `linhcan:do:tru:${lost}`), /Tam linh căn trung cấp/);
+  assert.ok(!elementsOf(store.getCultivator(G, U).elements).includes(lost));
+  assert.equal(store.refineRoot(G, U, 'constructor').status, 'none');
 });
 
 test('chỉ số: cộng đến khi hết điểm và làm tăng linh khí', async () => {
@@ -875,32 +962,29 @@ test('cơ duyên thể chất: chỉ chủ nhân chọn, đúng một lần, h�
   assert.equal(store.offers(G, 'c', NOW + 10 * MINUTE).length, config.fortune.maxOffers);
 });
 
-test('cơ duyên linh căn: lên bậc nhưng giữ hệ của công pháp chủ tu', () => {
-  const { store, dice } = make();
-  dice.next = [0];
-  assert.equal(store.getCultivator(G, U).root, 0);
-  store.adjust(G, U, 5000);
-  store.buyTechnique(G, U, 'kim_1');
-  store.equip(G, U, 'kim_1', NOW);
-  for (let step = 1; step < ROOTS.length; step += 1) {
-    const event = store.addEvent(G, 'c', { kind: 'secretRealm' }, NOW);
-    store.joinEvent(event.id, G, U, NOW);
-    let offer = null;
-    // Dò xúc xắc đến khi ra đề nghị linh căn.
-    dice.value = 0;
-    const original = config.fortune.physiqueShare;
-    config.fortune.physiqueShare = 0;
-    try {
-      [{ shares: [{ offer }] }] = store.settleEvents(event.expiresAt);
-    } finally {
-      config.fortune.physiqueShare = original;
-    }
+test('cơ duyên linh căn: chọn rồi mới đổi, luyện phương thuốc thì đề nghị cũ tan biến', () => {
+  const bot = make();
+  const { store, dice } = bot;
+  const share = config.fortune.physiqueShare;
+  config.fortune.physiqueShare = 0;
+  try {
+    const { offer } = offerFor(bot, U, NOW);
     assert.equal(offer.kind, 'root');
+    assert.equal(store.getCultivator(G, U).root_grade, 0);
     const { row } = store.answerOffer(offer.id, G, U, true, NOW);
-    assert.equal(row.root, step);
-    assert.ok(row.elements & 1, 'mất hệ Kim');
+    assert.equal(row.root_grade, 1); // xúc xắc 0 ra thay đổi đầu tiên là nâng cấp
+    offerFor(bot, U, NOW);
+    assert.equal(store.offers(G, U, NOW).length, 1);
+    dice.value = 0;
+    give(store, U, 'dan_phuong', 4);
+    give(store, U, 'thien_linh_qua', config.root.gradeCosts[1]);
+    give(store, U, 'yeu_dan');
+    dice.value = 0.5;
+    assert.equal(store.refineRoot(G, U, 'nang:1').status, 'ok');
+    assert.deepEqual(store.offers(G, U, NOW), []);
+  } finally {
+    config.fortune.physiqueShare = share;
   }
-  assert.equal(store.getCultivator(G, U).elements, 1);
 });
 
 test('bảo hiểm: 30 cơ duyên không trúng thì lần sau chắc chắn trúng', () => {

@@ -30,7 +30,7 @@ export const EVENT_KINDS = ['drop', 'secretRealm', 'raid'];
 /** Sự kiện nhóm của store: cơ duyên, bí cảnh và yêu thú tập kích. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
-  const { read, update, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, luckWeight, addItem } = tools;
+  const { read, update, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight, addItem } = tools;
 
   db.exec(SCHEMA);
   const existing = sql("SELECT name FROM pragma_table_info('world_events')").all().map(({ name }) => name);
@@ -118,6 +118,7 @@ export function createEvents(tools) {
           const item = random() < bookChance ? pick([['bi_tich', 1], ['ngoc_gian', 1]]) : rollItem();
           shares[index].items.push(receive(row, item, now, config.technique.secretRealm));
         }
+        if (random() < config.root.secretRealmChance) shares[index].items.push(receive(row, rollExotic(), now));
         shares[index].offer = tryFortune(row, config.fortune.secretRealm, now);
       }
       return { rate, shares };

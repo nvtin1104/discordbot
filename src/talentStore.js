@@ -1,6 +1,6 @@
 import { config } from './config.js';
 import { PHYSIQUES } from './physiques.js';
-import { ROOTS } from './realms.js';
+import { EXOTICS, RECIPES, applyChange, costOf, fortuneChanges } from './roots.js';
 import {
   DEFAULT_SKILL,
   SKILLS,
@@ -37,6 +37,12 @@ const SCHEMA = `
     skill TEXT NOT NULL,
     PRIMARY KEY (guild_id, user_id, element, slot)
   );
+  CREATE TABLE IF NOT EXISTS recipes (
+    guild_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    recipe TEXT NOT NULL,
+    PRIMARY KEY (guild_id, user_id, recipe)
+  );
   CREATE TABLE IF NOT EXISTS offers (
     id TEXT PRIMARY KEY,
     guild_id TEXT NOT NULL,
@@ -47,10 +53,9 @@ const SCHEMA = `
   );
 `;
 const KEYS = Object.keys(ELEMENTS);
-const bit = (element) => 1 << KEYS.indexOf(element);
 
 /** Công pháp, kỹ năng và cơ duyên nhận thể chất, linh căn. Nhận các hàm chung từ cultivationStore.js. */
-export function createTalents({ db, sql, transaction, ensure, takePoints, random, pick, read, update }) {
+export function createTalents({ db, sql, transaction, ensure, takePoints, random, pick, read, update, addItem, countItem, takeItem }) {
   db.exec(SCHEMA);
   const choose = (items) => items[Math.floor(random() * items.length)];
   const owner = (row) => [row.guild_id, row.user_id];
@@ -162,16 +167,23 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     return others.length ? choose(others) : null;
   }
 
-  /** Linh căn tốt hơn một bậc, hoặc cùng bậc nhưng đổi một hệ: { root, elements }. */
-  function betterRoot(row) {
-    const have = elementsOf(row.elements);
-    const missing = KEYS.filter((key) => !have.includes(key));
-    const top = row.root === ROOTS.length - 1;
-    const purify = !missing.length || (!top && random() < config.fortune.purify);
-    // Không bỏ hệ của công pháp chủ tu, trừ khi chỉ còn đúng hệ đó.
-    const loose = have.filter((key) => key !== TECHNIQUES[row.technique].element);
-    const without = row.elements & ~bit(choose(loose.length ? loose : have));
-    return purify ? { root: row.root + 1, elements: without } : { root: row.root, elements: without | bit(choose(missing)) };
+  const recipesOf = (row) =>
+    sql('SELECT recipe FROM recipes WHERE guild_id = ? AND user_id = ?')
+      .all(...owner(row))
+      .map(({ recipe }) => recipe);
+
+  /** Đan Phương: học một phương thuốc chưa biết, biết hết rồi thì được một dị vật. */
+  function readRecipe(row) {
+    const known = recipesOf(row);
+    const unknown = Object.keys(RECIPES).filter((key) => !known.includes(key));
+    if (!unknown.length) {
+      const exotic = choose(EXOTICS);
+      addItem(...owner(row), exotic, 1);
+      return { exotic };
+    }
+    const recipe = choose(unknown);
+    sql('INSERT INTO recipes (guild_id, user_id, recipe) VALUES (?, ?, ?)').run(...owner(row), recipe);
+    return { recipe };
   }
 
   /** Tạo một cơ duyên thể chất hoặc linh căn, chờ chủ nhân chọn: { id, kind, value, expires_at }. */
@@ -185,7 +197,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
       // Thần phẩm chỉ có một: đã có rồi thì nhận Thánh phẩm.
       value = choose(others.length ? others : Object.keys(PHYSIQUES).filter((key) => PHYSIQUES[key].grade === 'thanh'));
     } else {
-      value = JSON.stringify(betterRoot(row));
+      value = JSON.stringify(applyChange(row, pick(fortuneChanges(row))));
     }
     sql('DELETE FROM offers WHERE expires_at <= ?').run(now);
     const offer = { id: crypto.randomUUID(), kind, value, expires_at: now + openMs };
@@ -218,6 +230,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     train,
     readBook,
     readJade,
+    readRecipe,
     siblingPhysique,
     tryFortune,
     dropRootOffers,
@@ -300,6 +313,37 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
           if (!takePoints(guildId, userId, price, `Mua ${SKILLS[key].name}`)) return 'poor';
           gainSkill(row, key);
           return 'ok';
+        }),
+
+      /** Linh căn, phương thuốc đã học và nguyên liệu đang có: { row, recipes, items: { món: số } }. */
+      roots: (guildId, userId) =>
+        transaction(() => {
+          const row = read(guildId, userId);
+          const items = Object.fromEntries([...EXOTICS, 'yeu_dan'].map((item) => [item, countItem(guildId, userId, item)]));
+          return { row, recipes: recipesOf(row), items };
+        }),
+
+      /**
+       * Luyện phương thuốc để đổi linh căn: { status, row }, status là 'ok', 'none' (thay đổi không còn hợp lệ),
+       * 'recipe' (chưa học) hoặc 'poor' (thiếu nguyên liệu).
+       */
+      refineRoot: (guildId, userId, change) =>
+        transaction(() => {
+          const row = read(guildId, userId);
+          const next = applyChange(row, change);
+          if (!next) return { status: 'none', row };
+          const recipe = change.split(':')[0];
+          if (!recipesOf(row).includes(recipe)) return { status: 'recipe', row };
+          const { item } = RECIPES[recipe];
+          const cost = costOf(row, recipe);
+          if (countItem(guildId, userId, item) < cost || countItem(guildId, userId, 'yeu_dan') < config.root.cores) {
+            return { status: 'poor', row };
+          }
+          takeItem(guildId, userId, item, cost);
+          takeItem(guildId, userId, 'yeu_dan', config.root.cores);
+          update(row, next);
+          dropRootOffers(row);
+          return { status: 'ok', row };
         }),
 
       /** Các cơ duyên đang chờ một người chọn, cũ nhất trước. */

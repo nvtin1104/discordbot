@@ -1,6 +1,6 @@
-import { COLOR } from '../format.js';
+import { COLOR, number } from '../format.js';
 import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
-import { ROOTS, rootLabel } from '../realms.js';
+import { rootLabel, rootSpeed } from '../realms.js';
 import { TECHNIQUES, fitOf } from '../techniques.js';
 import { button, row } from './api.js';
 
@@ -15,7 +15,7 @@ const physiqueLine = (person) =>
 const rootLine = (person) => {
   const fit = Math.round(fitOf(person.technique, person.elements) * 100);
   return [
-    `**${rootLabel(person)}**: tốc độ gốc ×${ROOTS[person.root].speed.toLocaleString('vi-VN')}`,
+    `**${rootLabel(person)}**: tốc độ gốc ×${number(rootSpeed(person))}`,
     `${TECHNIQUES[person.technique].name} phát huy ${fit}%`,
     `thể chất ${physiqueText(person)}`,
   ].join(', ');
@@ -56,12 +56,12 @@ export function createFortune({ store, api, sendNear }) {
           description: describe(guildId, userId, offer),
         })),
       ],
-      components: offers.map((offer, index) =>
+      components: [...offers.map((offer, index) =>
         row(
           button(`offer:yes:${offer.id}`, `Dung hợp ${index + 1}`, 'success'),
           button(`offer:no:${offer.id}`, `Từ bỏ ${index + 1}`, 'secondary'),
         ),
-      ),
+      ), row(button('hoso:linhcan', 'Phương thuốc linh căn'))],
     };
   }
 

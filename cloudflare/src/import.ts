@@ -1,5 +1,6 @@
 import { QI_ROUNDING } from "../../src/cultivationStore.js";
 import { config } from "../../src/config.js";
+import { DEFAULT_ROOT } from "../../src/realms.js";
 
 type Row = Record<string, string | number | null>;
 export type ImportData = {
@@ -15,6 +16,7 @@ export type ImportData = {
 	skills?: Array<Row>;
 	loadouts?: Array<Row>;
 	offers?: Array<Row>;
+	recipes?: Array<Row>;
 };
 
 const COLUMNS = {
@@ -73,12 +75,14 @@ const COLUMNS = {
 		"technique",
 		"pity",
 		"technique_at",
+		"root_grade",
 	],
 	inventory: ["guild_id", "user_id", "item", "count"],
 	realm_roles: ["guild_id", "realm", "role_id"],
 	techniques: ["guild_id", "user_id", "technique", "exp"],
 	skills: ["guild_id", "user_id", "skill", "exp"],
 	loadouts: ["guild_id", "user_id", "element", "slot", "skill"],
+	recipes: ["guild_id", "user_id", "recipe"],
 	offers: ["id", "guild_id", "user_id", "kind", "value", "expires_at"],
 } as const;
 const TABLES = [
@@ -94,14 +98,23 @@ const TABLES = [
 	"skills",
 	"loadouts",
 	"offers",
+	"recipes",
 ] as const;
 
-/** File từ trước khi tăng độ khó chưa có cột `technique`: đổi linh khí sang thang mới như khi nâng cấp tại chỗ. */
-function upgrade(row: Row): Row {
+/** Đổi người chơi trong file cũ sang luật mới, như khi nâng cấp tại chỗ. */
+function upgrade(source: Row): Row {
+	const row = { ...source };
+	// Trước khi có phẩm cấp, linh căn được bốc ngẫu nhiên: đưa về Tứ linh căn, bot tự bốc lại hệ.
+	if (row["root_grade"] === undefined && row["root"] !== DEFAULT_ROOT) {
+		row["root"] = DEFAULT_ROOT;
+		row["elements"] = 0;
+	}
+	// Trước khi tăng độ khó chưa có công pháp: đổi linh khí sang thang mới.
 	const qi = Number(row["qi"] ?? 0);
-	return row["technique"] !== undefined || qi <= 0
-		? row
-		: { ...row, qi: Math.trunc(qi * config.realm.oldQiRate) + QI_ROUNDING };
+	if (row["technique"] === undefined && qi > 0) {
+		row["qi"] = Math.trunc(qi * config.realm.oldQiRate) + QI_ROUNDING;
+	}
+	return row;
 }
 
 /** Nhận dữ liệu từ bot cũ, chỉ khi nơi này chưa có thành viên nào để không ghi đè dữ liệu. */
@@ -114,6 +127,10 @@ export function importData(storage: DurableObjectStorage, data: ImportData): str
 		}
 		for (const table of TABLES) {
 			for (const source of data[table] ?? []) {
+				// Đề nghị linh căn từ trước khi có phẩm cấp không dùng được nữa.
+				if (table === "offers" && source["kind"] === "root" && !String(source["value"]).includes("root_grade")) {
+					continue;
+				}
 				const row = table === "cultivators" ? upgrade(source) : source;
 				// File cũ có thể thiếu cột mới, khi đó dùng giá trị mặc định của bảng.
 				const columns = COLUMNS[table].filter((column) => row[column] !== undefined);
