@@ -114,14 +114,17 @@ export function createShop({ store, api, report }) {
       const notes = {
         none: 'Bạn không còn món này.',
         limit: `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
-        active: `${label} vẫn đang có tác dụng, chưa cần dùng thêm.`,
+        active: `${label} đang có tác dụng, chưa dùng thêm được.`,
       };
       let note = notes[result.status];
       if (result.grant) {
         const { amount, realm, after } = result.grant;
         note = `Đã dùng ${label}, nhận **${number(amount)} linh khí**. Hiện tại: **${realmName(realm, after)}**.`;
       } else if (result.status === 'ok') {
-        note = ITEMS[item].use.root
+        const { use } = ITEMS[item];
+        note = use.buff
+          ? `Đã dùng ${label}, ${ITEMS[item].note}. Hết tác dụng <t:${Math.ceil(result.until / 1000)}:R>.`
+          : use.root
           ? `Đã dùng ${label}, linh căn mới: **${ROOTS[result.row.root].name}**.`
           : `Đã dùng ${label}, có tác dụng ở lần đột phá tới.`;
       }

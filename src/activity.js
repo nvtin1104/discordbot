@@ -5,17 +5,22 @@ export async function onMessage(features, message, now = Date.now()) {
   await features.chatted(message.guildId, message.author.id, message.channelId, now);
 }
 
-/** Những người đang treo voice: [{ id, rate }]. Ở một mình hoặc tắt tiếng thì `rate` thấp hơn. */
+/** Những người đang treo voice: [{ id, rate, talk, live }]. Ở một mình hoặc tắt tiếng thì `rate` thấp hơn. */
 export function idlePeople(guild) {
   const { minPeople, idleRate } = config.voice;
   const states = [...guild.voiceStates.cache.values()].filter(
     ({ channelId, member }) => channelId && channelId !== guild.afkChannelId && member && !member.user.bot,
   );
   const active = (channelId) => states.filter((state) => state.channelId === channelId && !state.deaf).length;
-  return states.map(({ channelId, deaf, member }) => ({
-    id: member.id,
-    rate: !deaf && active(channelId) >= minPeople ? 1 : idleRate,
-  }));
+  return states.map(({ channelId, deaf, mute, streaming, selfVideo, member }) => {
+    const together = !deaf && active(channelId) >= minPeople;
+    return {
+      id: member.id,
+      rate: together ? 1 : idleRate,
+      talk: together && !mute,
+      live: Boolean(streaming || selfVideo),
+    };
+  });
 }
 
 export async function tickVoice(features, guilds) {

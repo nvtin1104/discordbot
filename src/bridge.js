@@ -17,6 +17,7 @@ export function toRaw(interaction) {
     channel_id: interaction.channelId,
     member: {
       user: rawUser(user),
+      joined_at: interaction.member?.joinedAt?.toISOString(),
       permissions: String(interaction.memberPermissions?.bitfield ?? 0),
     },
     data: {

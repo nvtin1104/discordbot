@@ -22,7 +22,9 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 |---|---|
 | `/diemdanh` | Điểm danh mỗi ngày, đổi ngày lúc 0h giờ Việt Nam |
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
-| `/dotpha` | Xem điều kiện và đột phá lên cảnh giới mới |
+| `/dotpha` | Xem yêu cầu và chọn cấp đột phá: Nhân đạo, Địa đạo, Thiên đạo |
+| `/sanyeu loai` | Đánh yêu thú lấy linh thạch, linh khí, Yêu Đan (10 lần mỗi ngày) |
+| `/pk doithu` | Mời một người tỉ thí, không mất linh thạch |
 | `/cuahang` | Xem cửa hàng và mua đan dược |
 | `/tuido` | Dùng đan dược, bán vật phẩm nhặt được |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
@@ -68,7 +70,24 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 - Tốc độ tăng theo cảnh giới, linh căn (ngẫu nhiên lúc đầu) và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
 
-**Đột phá** cần viên mãn, làm xong nhiệm vụ (nhắn đủ tin **hoặc** treo voice đủ phút, tính từ lúc viên mãn) và có đan dược ở một số cảnh giới. Có thể thất bại: mất đan và một phần linh khí, không tụt cảnh giới, chờ 2 giờ rồi thử lại với tỉ lệ cao hơn. Thành công được linh thạch và 3 điểm tiềm năng.
+**Đột phá** cần đủ các yêu cầu sau, số lượng tăng theo cảnh giới (xem ở `/dotpha`):
+
+- viên mãn tầng 12, có đan dược của cảnh giới đó và đủ Yêu Đan;
+- ở máy chủ đủ số ngày (từ 1 đến 240);
+- đủ điểm săn yêu, và từ Trúc Cơ trở lên đủ điểm tỉ thí (thắng 2, thua 1, mỗi cặp tính một trận mỗi ngày);
+- làm xong 1 đến 3 loại hoạt động, tính từ lúc viên mãn: nhắn tin, treo voice, mở mic nói chuyện khi có từ 2 người, hoặc live stream / bật camera trong voice.
+
+| Cấp | Linh khí cần | Hoạt động | Tỉ lệ | Thưởng vĩnh viễn mỗi lần |
+|---|---|---|---|---|
+| Nhân đạo | ×1 | như trên | gốc | +5% HP, +3% công và thủ, 3 tiềm năng |
+| Địa đạo | ×1,5 | như trên | -10% | +5% tốc độ, +12% HP, +8% công và thủ, 5 tiềm năng |
+| Thiên đạo | ×2,2 | thêm 1 loại | -20% | +12% tốc độ, +25% HP, +15% công và thủ, 8 tiềm năng |
+
+Có thể thất bại: mất đan và một phần linh khí, không tụt cảnh giới, chờ 2 giờ rồi thử lại với tỉ lệ cao hơn.
+
+**Đan tăng tốc** có tác dụng 2 giờ, dùng nối tiếp được tối đa 12 giờ: Tụ Linh Đan (+50% mọi linh khí), An Thần Đan (+100% khi treo voice), Ngộ Đạo Đan (+100% khi nhắn tin).
+
+**Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, chỉ số và cấp đột phá. Trận đấu tự diễn ra theo lượt.
 
 **Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Mỗi 2–4 giờ lúc có người hoạt động, bot thả một cơ duyên chung, ai bấm trước thì được. Cơ duyên hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
 

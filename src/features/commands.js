@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { HUNTS } from '../combat.js';
 import { REALMS } from '../realms.js';
 
 const TYPE = { sub: 1, string: 3, integer: 4, user: 6, channel: 7 };
@@ -35,6 +36,14 @@ export const commandData = [
     options: [user('thanhvien', 'Thành viên muốn xem (mặc định là bạn)', false)],
   },
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
+  {
+    name: 'sanyeu',
+    description: 'Đánh yêu thú để lấy linh thạch, linh khí, Yêu Đan và điểm săn yêu',
+    options: [
+      choices('loai', 'Loại yêu thú', Object.fromEntries(Object.entries(HUNTS).map(([key, { label }]) => [key, label]))),
+    ],
+  },
+  { name: 'pk', description: 'Mời một thành viên tỉ thí, không mất linh thạch', options: [user('doithu', 'Đối thủ')] },
   { name: 'cuahang', description: 'Mở cửa hàng đan dược' },
   { name: 'tuido', description: 'Xem túi đồ, dùng đan dược và bán vật phẩm nhặt được' },
   {

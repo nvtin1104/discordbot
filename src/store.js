@@ -235,7 +235,7 @@ export function createStore(db, random = Math.random) {
         const milestone = config.attendance.milestones[streak] ?? 0;
         addPoints(guildId, userId, milestone, `Mốc chuỗi ${streak} ngày`);
         const server = serverCheckIn(guildId, userId, now);
-        return { streak, points, milestone, server, grant: cultivation.grantCheckIn(guildId, userId) };
+        return { streak, points, milestone, server, grant: cultivation.grantCheckIn(guildId, userId, now) };
       });
     },
 

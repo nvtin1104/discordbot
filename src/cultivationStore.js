@@ -1,7 +1,9 @@
 import { vietnamDay } from './attendance.js';
+import { fight, fighter, monster } from './combat.js';
 import { config } from './config.js';
 import { ITEMS, itemLabel } from './items.js';
 import {
+  PATHS,
   REALMS,
   ROOTS,
   STATS,
@@ -61,11 +63,38 @@ const SCHEMA = `
     item TEXT,
     expires_at INTEGER NOT NULL
   );
+  CREATE TABLE IF NOT EXISTS pk_pairs (
+    guild_id TEXT NOT NULL,
+    first_id TEXT NOT NULL,
+    second_id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    PRIMARY KEY (guild_id, first_id, second_id)
+  );
 `;
+
+// Cột thêm sau khi bảng đã chạy thật, nên phải bổ sung vào bảng đang có. Tất cả đều là số, mặc định 0.
+const ADDED_COLUMNS = [
+  // Nhiệm vụ đột phá: phút nói chuyện, phút live, điểm săn yêu, điểm tỉ thí.
+  'quest_talk', 'quest_live', 'quest_kills', 'quest_pk',
+  // Thời điểm hết tác dụng của đan tăng tốc.
+  'buff_all', 'buff_voice', 'buff_chat',
+  // Phần trăm cộng dồn và số lần đột phá theo từng cấp.
+  'dao_speed', 'dao_hp', 'dao_attack', 'dao_defense', 'dao_nhan', 'dao_dia', 'dao_thien',
+  'hunt_at', 'hunts_today', 'pk_at', 'pk_wins', 'pk_losses',
+];
+const DAY_MS = 86_400_000;
 
 /** Phần tu luyện của store. Nhận các hàm chung từ createStore. */
 export function createCultivation({ db, sql, transaction, ensure, addPoints, takePoints, getOption, setOption, random }) {
   db.exec(SCHEMA);
+  const existing = new Set(
+    sql("SELECT name FROM pragma_table_info('cultivators')")
+      .all()
+      .map(({ name }) => name),
+  );
+  for (const name of ADDED_COLUMNS) {
+    if (!existing.has(name)) db.exec(`ALTER TABLE cultivators ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+  }
 
   const between = (min, max) => min + Math.floor(random() * (max - min + 1));
 
@@ -111,7 +140,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   function resetDay(row, now) {
     const day = vietnamDay(now);
-    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0 });
+    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, hunts_today: 0 });
   }
 
   const countItem = (guildId, userId, item) =>
@@ -167,35 +196,50 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return { item: null, points };
   }
 
-  /** Mọi điều kiện đột phá của một người, dùng cho cả hiển thị lẫn kiểm tra. */
-  function requirements(row, now) {
+  /** Mọi điều kiện đột phá của một người, dùng cho cả hiển thị lẫn kiểm tra. `joinedAt` là lúc vào máy chủ. */
+  function requirements(row, now, joinedAt) {
     const progress = tierFromQi(row.realm, row.qi);
-    if (row.realm === REALMS.length - 1) return { max: true, ready: false, progress, row };
+    if (row.realm === REALMS.length - 1) return { max: true, progress, row };
     const need = quest(row.realm);
-    const questDone = row.quest_messages >= need.messages || row.quest_minutes >= need.minutes;
-    const pill = REALMS[row.realm + 1].pill ?? null;
-    const hasPill = !pill || countItem(row.guild_id, row.user_id, pill) > 0;
-    const waiting = row.retry_at > now;
-    return {
-      max: false,
-      row,
-      progress,
-      need,
-      questDone,
-      pill,
-      hasPill,
-      waiting,
-      chance: breakthroughChance(row),
-      loss: breakthroughLoss(row),
-      ready: progress.full && questDone && hasPill && !waiting,
+    const pill = REALMS[row.realm + 1].pill;
+    const has = {
+      messages: row.quest_messages,
+      minutes: row.quest_minutes,
+      talk: row.quest_talk,
+      live: row.quest_live,
+      days: joinedAt ? Math.max(0, Math.floor((now - joinedAt) / DAY_MS)) : 0,
+      kills: row.quest_kills,
+      pk: row.quest_pk,
+      cores: countItem(row.guild_id, row.user_id, 'yeu_dan'),
+      pill: countItem(row.guild_id, row.user_id, pill),
     };
+    const activities = ['messages', 'minutes', 'talk', 'live'].filter((key) => has[key] >= need[key]).length;
+    const waiting = row.retry_at > now;
+    const common =
+      progress.full && !waiting && has.pill > 0 && ['days', 'kills', 'pk', 'cores'].every((key) => has[key] >= need[key]);
+    const paths = Object.fromEntries(
+      Object.entries(PATHS).map(([key, path]) => {
+        const qi = Math.round(realmCost(row.realm) * path.qi);
+        const wanted = need.activities + path.activities;
+        return [
+          key,
+          {
+            qi,
+            activities: wanted,
+            chance: breakthroughChance(row, key),
+            ready: common && row.qi >= qi && activities >= wanted,
+          },
+        ];
+      }),
+    );
+    return { max: false, row, progress, need, has, pill, activities, waiting, paths, loss: breakthroughLoss(row) };
   }
 
   return {
     /** Dùng trong transaction khác của store, ví dụ khi điểm danh. */
-    grantCheckIn(guildId, userId) {
+    grantCheckIn(guildId, userId, now) {
       const row = read(guildId, userId);
-      return grant(row, Math.round(config.attendance.qi * speed(row)));
+      return grant(row, Math.round(config.attendance.qi * speed(row, now)));
     },
 
     methods: {
@@ -210,7 +254,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           ).run(now, guildId, userId, now - config.message.cooldownMs);
           if (!changes) return null;
           const row = read(guildId, userId);
-          const amount = between(config.message.minQi, config.message.maxQi) * speed(row, 'ngo_tinh');
+          const amount = between(config.message.minQi, config.message.maxQi) * speed(row, now, 'chat');
           const result = grant(row, Math.round(amount));
           // Nhiệm vụ chỉ tính từ sau khi viên mãn.
           if (result.before.full) update(row, { quest_messages: row.quest_messages + 1 });
@@ -218,28 +262,35 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         });
       },
 
-      /** Linh khí cho một phút treo voice. */
-      idle(guildId, userId, rate, now) {
+      /** Linh khí cho một phút treo voice. `talk`: đang mở mic với người khác, `live`: đang live stream. */
+      idle(guildId, userId, rate, now, { talk = false, live = false } = {}) {
         return transaction(() => {
           ensure(guildId, userId);
           const row = read(guildId, userId);
-          const result = grant(row, Math.round(config.voice.qiPerMinute * rate * speed(row, 'can_cot')));
-          if (result.before.full) update(row, { quest_minutes: row.quest_minutes + 1 });
+          const result = grant(row, Math.round(config.voice.qiPerMinute * rate * speed(row, now, 'voice')));
+          if (result.before.full) {
+            update(row, {
+              quest_minutes: row.quest_minutes + 1,
+              quest_talk: row.quest_talk + Number(talk),
+              quest_live: row.quest_live + Number(live),
+            });
+          }
           return { ...result, find: find(row, config.find.voice, now) };
         });
       },
 
-      requirements: (guildId, userId, now) => transaction(() => requirements(read(guildId, userId), now)),
+      requirements: (guildId, userId, now, joinedAt) =>
+        transaction(() => requirements(read(guildId, userId), now, joinedAt)),
 
-      /** Thử đột phá. Trả về { status: 'blocked' | 'fail' | 'success', ... }. */
-      breakthrough(guildId, userId, now) {
+      /** Thử đột phá theo một cấp trong PATHS. Trả về { status: 'blocked' | 'fail' | 'success', ... }. */
+      breakthrough(guildId, userId, path, now, joinedAt) {
         return transaction(() => {
           ensure(guildId, userId);
           const row = read(guildId, userId);
-          const needs = requirements(row, now);
-          if (!needs.ready) return { status: 'blocked', needs };
-          if (needs.pill) takeItem(guildId, userId, needs.pill);
-          if (random() >= needs.chance) {
+          const needs = requirements(row, now, joinedAt);
+          if (needs.max || !Object.hasOwn(PATHS, path) || !needs.paths[path].ready) return { status: 'blocked' };
+          takeItem(guildId, userId, needs.pill);
+          if (random() >= needs.paths[path].chance) {
             const lost = Math.min(needs.loss, row.qi);
             update(row, {
               qi: row.qi - lost,
@@ -248,23 +299,95 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
               boost: 0,
               guard: 0,
             });
-            return { status: 'fail', lost, realm: row.realm, retryAt: row.retry_at, chance: breakthroughChance(row) };
+            return { status: 'fail', lost, realm: row.realm, chance: breakthroughChance(row, path) };
           }
+          takeItem(guildId, userId, 'yeu_dan', needs.need.cores);
           const realm = row.realm + 1;
+          const gain = PATHS[path];
           update(row, {
             realm,
-            qi: row.qi - realmCost(row.realm),
+            qi: row.qi - needs.paths[path].qi,
             best_tier: 1,
             quest_messages: 0,
             quest_minutes: 0,
+            quest_talk: 0,
+            quest_live: 0,
+            quest_kills: 0,
+            quest_pk: 0,
             fails: 0,
             boost: 0,
-            potential: row.potential + config.breakthrough.potential,
+            potential: row.potential + gain.potential,
+            dao_speed: row.dao_speed + gain.speed,
+            dao_hp: row.dao_hp + gain.hp,
+            dao_attack: row.dao_attack + gain.attack,
+            dao_defense: row.dao_defense + gain.defense,
+            [`dao_${path}`]: row[`dao_${path}`] + 1,
           });
           const points = config.breakthrough.points * realm;
           addPoints(guildId, userId, points, `Đột phá ${REALMS[realm].name}`);
           const reward = points + rewardTiers(row);
           return { status: 'success', realm, reward, progress: tierFromQi(realm, row.qi) };
+        });
+      },
+
+      /** Săn một yêu thú: { status: 'wait' | 'limit' | 'ok', ... }. */
+      hunt(guildId, userId, kind, now) {
+        return transaction(() => {
+          ensure(guildId, userId);
+          const row = read(guildId, userId);
+          resetDay(row, now);
+          if (row.hunts_today >= config.hunt.perDay) return { status: 'limit' };
+          if (row.hunt_at > now) return { status: 'wait', at: row.hunt_at };
+          update(row, { hunts_today: row.hunts_today + 1, hunt_at: now + config.hunt.waitMs });
+          const me = fighter(row);
+          const enemy = monster(row, kind, random);
+          const battle = { status: 'ok', me, enemy, ...fight(me, enemy, random), huntsLeft: config.hunt.perDay - row.hunts_today };
+          if (!battle.win) return battle;
+          const prize = config.hunt.kinds[kind];
+          const points = Math.round(
+            between(prize.minPoints, prize.maxPoints) * (1 + row.realm * config.find.realmBonus),
+          );
+          const cores = random() < prize.chance ? prize.cores : 0;
+          if (cores) addItem(guildId, userId, 'yeu_dan', cores);
+          addPoints(guildId, userId, points, `Săn ${enemy.name}`);
+          update(row, { quest_kills: row.quest_kills + prize.kills });
+          return { ...battle, points, cores, kills: prize.kills, grant: grant(row, Math.round(prize.qi * speed(row, now))) };
+        });
+      },
+
+      /** Tỉ thí giữa hai người đã đồng ý: { status: 'wait' | 'ok', ... }. `win` là người thứ nhất thắng. */
+      spar(guildId, firstId, secondId, now) {
+        return transaction(() => {
+          const people = [firstId, secondId].map((id) => {
+            ensure(guildId, id);
+            return read(guildId, id);
+          });
+          const busy = people.find((row) => row.pk_at > now);
+          if (busy) return { status: 'wait', userId: busy.user_id, at: busy.pk_at };
+          const [first, second] = people.map(fighter);
+          const battle = { status: 'ok', first, second, ...fight(first, second, random) };
+          const day = vietnamDay(now);
+          const { changes } = sql(`
+            INSERT INTO pk_pairs (guild_id, first_id, second_id, day) VALUES (?, ?, ?, ?)
+            ON CONFLICT (guild_id, first_id, second_id) DO UPDATE SET day = excluded.day WHERE day <> excluded.day
+          `).run(guildId, ...[firstId, secondId].sort(), day);
+          const counted = changes > 0;
+          const { waitMs, winScore, loseScore, points } = config.pk;
+          let reward = 0;
+          for (const [index, row] of people.entries()) {
+            const won = battle.win === (index === 0);
+            update(row, {
+              pk_at: now + waitMs,
+              pk_wins: row.pk_wins + Number(won),
+              pk_losses: row.pk_losses + Number(!won),
+              quest_pk: row.quest_pk + (counted ? (won ? winScore : loseScore) : 0),
+            });
+            if (won && counted) {
+              reward = points * (row.realm + 1);
+              addPoints(guildId, row.user_id, reward, 'Thắng tỉ thí');
+            }
+          }
+          return { ...battle, counted, reward };
         });
       },
 
@@ -322,6 +445,14 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           resetDay(row, now);
           if (use.qi && row.pills_today >= config.pillsPerDay) return { status: 'limit' };
           if (use.flag && row[use.flag]) return { status: 'active' };
+          if (use.buff) {
+            const column = `buff_${use.buff}`;
+            const until = Math.max(row[column], now) + use.ms;
+            if (until > now + config.maxBuffMs) return { status: 'active' };
+            takeItem(guildId, userId, item);
+            update(row, { [column]: until });
+            return { status: 'ok', until };
+          }
           takeItem(guildId, userId, item);
           if (use.qi) {
             update(row, { pills_today: row.pills_today + 1 });

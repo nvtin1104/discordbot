@@ -1,14 +1,16 @@
 import { attendanceDays } from '../attendance.js';
+import { fighter } from '../combat.js';
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { itemLabel } from '../items.js';
-import { REALMS, ROOTS, STATS, TIERS, realmCost, realmName, speed, tierFromQi } from '../realms.js';
+import { PATHS, REALMS, ROOTS, STATS, TIERS, activeBuffs, realmCost, realmName, speed, tierFromQi } from '../realms.js';
 import { avatarUrl, button, option, row } from './api.js';
 import { checkInLines } from './members.js';
 
 const EPHEMERAL = 64;
 const MEDALS = ['🥇', '🥈', '🥉'];
 const percent = (value) => `${Math.round(value * 100)}%`;
+const joinedAt = (member) => Date.parse(member.joined_at) || null;
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
 
 function progressBar(ratio, size = 12) {
@@ -102,7 +104,11 @@ export function createCultivation({ store, api, syncRoles }) {
     const person = store.getCultivator(guildId, user.id);
     const member = store.getMember(guildId, user.id);
     const progress = tierFromQi(person.realm, person.qi);
-    const { yesterday } = attendanceDays(Date.now());
+    const now = Date.now();
+    const { hp, attack, defense, crit } = fighter(person);
+    const paths = Object.entries(PATHS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[`dao_${key}`]}**`);
+    const buffs = activeBuffs(person, now).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
+    const { yesterday } = attendanceDays(now);
     const streak = member.last_day >= yesterday ? member.streak : 0; // chuỗi đã đứt thì hiện 0
     const stats = Object.entries(STATS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[key]}**`);
     return {
@@ -113,10 +119,18 @@ export function createCultivation({ store, api, syncRoles }) {
       fields: [
         { name: 'Linh thạch', value: number(member.points), inline: true },
         { name: 'Linh căn', value: ROOTS[person.root].name, inline: true },
-        { name: 'Tốc độ tu luyện', value: percent(speed(person)), inline: true },
+        { name: 'Tốc độ tu luyện', value: percent(speed(person, now)), inline: true },
         { name: 'Chuỗi điểm danh', value: `${number(streak)} ngày`, inline: true },
         { name: 'Điểm tiềm năng', value: number(person.potential), inline: true },
-        { name: 'Chỉ số', value: stats.join('\n') },
+        { name: 'Tỉ thí', value: `${number(person.pk_wins)} thắng, ${number(person.pk_losses)} thua`, inline: true },
+        {
+          name: 'Chiến đấu',
+          value: `❤️ HP: **${number(hp)}**\n⚔️ Công: **${number(attack)}**\n🛡️ Thủ: **${number(defense)}**\n💥 Chí mạng: **${percent(crit)}**`,
+          inline: true,
+        },
+        { name: 'Chỉ số', value: stats.join('\n'), inline: true },
+        { name: 'Số lần đột phá', value: paths.join('\n'), inline: true },
+        ...(buffs.length ? [{ name: 'Đan đang có tác dụng', value: buffs.join('\n') }] : []),
       ],
     };
   }
@@ -124,11 +138,12 @@ export function createCultivation({ store, api, syncRoles }) {
   function statsView(guildId, userId) {
     const person = store.getCultivator(guildId, userId);
     const { speed: perSpeed, luckChance, luckFind, guard } = config.stats;
+    const { stat, luckCrit } = config.combat;
     const effects = {
-      ngo_tinh: `+${percent(person.ngo_tinh * perSpeed)}`,
-      can_cot: `+${percent(person.can_cot * perSpeed)}`,
-      khi_van: `+${percent(person.khi_van * luckFind)} gặp cơ duyên, +${percent(person.khi_van * luckChance)} đột phá`,
-      the_phach: `-${percent(Math.min(person.the_phach * guard, config.stats.maxGuard))}`,
+      ngo_tinh: `+${percent(person.ngo_tinh * perSpeed)} linh khí, +${percent(person.ngo_tinh * stat)} công`,
+      can_cot: `+${percent(person.can_cot * perSpeed)} linh khí, +${percent(person.can_cot * stat)} thủ`,
+      khi_van: `+${percent(person.khi_van * luckFind)} gặp cơ duyên, +${percent(person.khi_van * luckChance)} đột phá, +${percent(person.khi_van * luckCrit)} chí mạng`,
+      the_phach: `+${percent(person.the_phach * stat)} HP, -${percent(Math.min(person.the_phach * guard, config.stats.maxGuard))} linh khí mất`,
     };
     return {
       embeds: [
@@ -140,7 +155,7 @@ export function createCultivation({ store, api, syncRoles }) {
             ...Object.entries(STATS).map(
               ([key, { name, emoji, note }]) => `${emoji} **${name} ${person[key]}**: ${note} (${effects[key]})`,
             ),
-            `\nĐiểm tiềm năng còn lại: **${person.potential}**. Mỗi lần đột phá được thêm ${config.breakthrough.potential} điểm.`,
+            `\nĐiểm tiềm năng còn lại: **${person.potential}**. Mỗi lần đột phá được thêm ${PATHS.nhan.potential}-${PATHS.thien.potential} điểm tùy cấp.`,
           ].join('\n'),
         },
       ],
@@ -154,8 +169,8 @@ export function createCultivation({ store, api, syncRoles }) {
     };
   }
 
-  function breakthroughView(guildId, userId, now, note = '') {
-    const needs = store.requirements(guildId, userId, now);
+  function breakthroughView(guildId, member, now, note = '') {
+    const needs = store.requirements(guildId, member.user.id, now, joinedAt(member));
     const { row: person, progress } = needs;
     const lines = note ? [`${note}\n`] : [];
     lines.push(`Cảnh giới: **${realmName(person.realm, progress)}**`, progressText(progress));
@@ -164,24 +179,46 @@ export function createCultivation({ store, api, syncRoles }) {
       return { embeds: [{ color: COLOR, title: '⛰️ Đại đạo tận cùng', description: lines.join('\n') }], components: [] };
     }
     const mark = (done) => (done ? '✅' : '❌');
-    const { need } = needs;
+    const { need, has } = needs;
+    const line = (key, label) =>
+      `${mark(has[key] >= need[key])} ${label}: **${number(Math.min(has[key], need[key]))}/${number(need[key])}**`;
     lines.push(
-      `\n${mark(progress.full)} Viên mãn tầng ${TIERS}`,
-      `${mark(needs.questDone)} Nhắn **${Math.min(person.quest_messages, need.messages)}/${need.messages}** tin hoặc treo voice **${Math.min(person.quest_minutes, need.minutes)}/${need.minutes}** phút (tính từ lúc viên mãn, tối đa 1 tin mỗi phút)`,
+      '\n__Yêu cầu bắt buộc__',
+      `${mark(progress.full)} Viên mãn tầng ${TIERS}`,
+      line('days', 'Số ngày đã ở máy chủ'),
+      line('kills', 'Điểm săn yêu (`/sanyeu`)'),
+      ...(need.pk ? [line('pk', 'Điểm tỉ thí (`/pk`, mỗi đối thủ tính 1 trận/ngày)')] : []),
+      line('cores', itemLabel('yeu_dan')),
+      `${mark(has.pill > 0)} 1 ${itemLabel(needs.pill)} (mua ở \`/cuahang\`)`,
+      `\n__Hoạt động, làm xong ít nhất ${need.activities} loại__${progress.full ? '' : ' (bắt đầu tính khi viên mãn)'}`,
+      line('messages', '💬 Nhắn tin (tối đa 1 tin mỗi phút)'),
+      line('minutes', '🎧 Phút treo voice'),
+      line('talk', '🎙️ Phút mở mic nói chuyện, có từ 2 người'),
+      line('live', '📺 Phút live stream hoặc bật camera trong voice'),
+      '\n__Chọn cấp đột phá__',
     );
-    if (needs.pill) lines.push(`${mark(needs.hasPill)} 1 ${itemLabel(needs.pill)} (mua ở \`/cuahang\`)`);
+    for (const [key, path] of Object.entries(PATHS)) {
+      const { qi, activities, chance } = needs.paths[key];
+      lines.push(
+        `${path.emoji} **${path.name}**: ${mark(person.qi >= qi)} ${number(qi)} linh khí, ${mark(needs.activities >= activities)} ${activities} hoạt động, tỉ lệ **${percent(chance)}**`,
+        `  Vĩnh viễn: +${path.speed}% tốc độ, +${path.hp}% HP, +${path.attack}% công, +${path.defense}% thủ, ${path.potential} tiềm năng`,
+      );
+    }
+    lines.push(`\n💥 Thất bại: mất **${number(needs.loss)}** linh khí và viên đan, không tụt cảnh giới`);
     if (needs.waiting) lines.push(`⏳ Đang dưỡng thương, thử lại được ${time(person.retry_at)}`);
-    lines.push(
-      `\n🎲 Tỉ lệ thành công: **${percent(needs.chance)}**`,
-      `💥 Thất bại: mất **${number(needs.loss)}** linh khí${needs.pill ? ' và viên đan' : ''}, không tụt cảnh giới`,
-    );
     if (person.boost) lines.push(`${itemLabel('pha_chuong')} đang có tác dụng`);
     if (person.guard) lines.push(`${itemLabel('ho_mach')} đang có tác dụng`);
     return {
       embeds: [
         { color: COLOR, title: `⚡ Đột phá ${REALMS[person.realm + 1].name}`, description: lines.join('\n') },
       ],
-      components: [row(button('dotpha:go', 'Đột phá', 'danger', !needs.ready))],
+      components: [
+        row(
+          ...Object.entries(PATHS).map(([key, { name }]) =>
+            button(`dotpha:go:${key}`, name, key === 'thien' ? 'danger' : 'primary', !needs.paths[key].ready),
+          ),
+        ),
+      ],
     };
   }
 
@@ -194,11 +231,11 @@ export function createCultivation({ store, api, syncRoles }) {
       await drop(guildId, now, channelId);
     },
 
-    /** Một phút treo voice của những người { id, rate } trong máy chủ. Lỗi của một người không ảnh hưởng người khác. */
+    /** Một phút treo voice của những người { id, rate, talk, live } trong máy chủ. Lỗi của một người không ảnh hưởng người khác. */
     async idled(guildId, people, now) {
-      for (const { id, rate } of people) {
+      for (const { id, rate, talk, live } of people) {
         try {
-          await report(guildId, id, store.idle(guildId, id, rate, now));
+          await report(guildId, id, store.idle(guildId, id, rate, now, { talk, live }));
         } catch (error) {
           console.error('Lỗi khi cộng linh khí treo voice:', error);
         }
@@ -313,32 +350,32 @@ export function createCultivation({ store, api, syncRoles }) {
     },
 
     async breakthroughInfo(interaction) {
-      const view = breakthroughView(interaction.guild_id, interaction.member.user.id, Date.now());
+      const view = breakthroughView(interaction.guild_id, interaction.member, Date.now());
       await api.reply(interaction, { ...view, flags: EPHEMERAL });
     },
 
-    async breakthrough(interaction) {
+    async breakthrough(interaction, path) {
       const { guild_id: guildId, channel_id: channelId, member } = interaction;
       const userId = member.user.id;
       const now = Date.now();
-      const result = store.breakthrough(guildId, userId, now);
+      const result = store.breakthrough(guildId, userId, path, now, joinedAt(member));
       if (result.status === 'blocked') {
-        await api.update(interaction, breakthroughView(guildId, userId, now, 'Bạn chưa đủ điều kiện đột phá.'));
+        await api.update(interaction, breakthroughView(guildId, member, now, 'Bạn chưa đủ điều kiện đột phá.'));
         return;
       }
       const success = result.status === 'success';
       const note = success
-        ? `🎉 Thành công! Bạn đã bước vào **${REALMS[result.realm].name}**, nhận **${number(result.reward)} linh thạch** và ${config.breakthrough.potential} điểm tiềm năng (cộng ở \`/hoso\`).`
+        ? `🎉 Thành công! Bạn đã bước vào **${REALMS[result.realm].name}** bằng **${PATHS[path].name}**, nhận **${number(result.reward)} linh thạch** và ${PATHS[path].potential} điểm tiềm năng (cộng ở \`/hoso\`).`
         : `💥 Thất bại, mất **${number(result.lost)}** linh khí. Tỉ lệ lần sau: **${percent(result.chance)}**.`;
       try {
-        await api.update(interaction, breakthroughView(guildId, userId, now, note));
+        await api.update(interaction, breakthroughView(guildId, member, now, note));
       } finally {
         if (success) await syncRoles({ guildId, userId, realm: result.realm, roles: member.roles ?? [] });
         await announce(
           guildId,
           userId,
           success
-            ? `⚡🎉 Thiên địa dị tượng! <@${userId}> đột phá thành công, bước vào **${realmName(result.realm, result.progress)}**!`
+            ? `⚡🎉 Thiên địa dị tượng! <@${userId}> đột phá thành công bằng **${PATHS[path].name}**, bước vào **${realmName(result.realm, result.progress)}**!`
             : `⚡💥 <@${userId}> đột phá **${REALMS[result.realm + 1].name}** thất bại, cần dưỡng thương một thời gian.`,
           channelId,
         );

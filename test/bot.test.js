@@ -56,13 +56,13 @@ test('dữ liệu lệnh hợp lệ', () => {
 
 test('voice: bỏ bot và kênh AFK, một mình hoặc tắt tiếng được một nửa', async () => {
   const guild = makeGuild();
-  const join = (id, channelId, { bot = false, deaf = false } = {}) =>
-    guild.voiceStates.cache.set(id, { channelId, deaf, member: makeMember(guild, id, bot) });
-  join('a', '1'); join('b', '1'); join('c', '1', { deaf: true });
+  const join = (id, channelId, { bot = false, deaf = false, ...state } = {}) =>
+    guild.voiceStates.cache.set(id, { channelId, deaf, ...state, member: makeMember(guild, id, bot) });
+  join('a', '1'); join('b', '1', { mute: true, streaming: true }); join('c', '1', { deaf: true });
   join('d', '2'); join('bot', '2', { bot: true });
   join('e', 'afk'); join('f', 'afk');
-  const expected = [['a', 1], ['b', 1], ['c', 0.5], ['d', 0.5]];
-  assert.deepEqual(idlePeople(guild).map(({ id, rate }) => [id, rate]), expected);
+  const expected = [['a', 1, true, false], ['b', 1, false, true], ['c', 0.5, false, false], ['d', 0.5, false, false]];
+  assert.deepEqual(idlePeople(guild).map(({ id, rate, talk, live }) => [id, rate, talk, live]), expected);
   const calls = [];
   await tickVoice({ idled: async (...args) => calls.push(args) }, [guild]);
   assert.deepEqual(calls, [['g', idlePeople(guild)]]);

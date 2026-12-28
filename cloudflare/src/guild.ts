@@ -2,7 +2,7 @@ import { PERMISSION } from "./discord.ts";
 import type { Channel, GuildCreate, Member, Role, VoiceState } from "./discord.ts";
 import { config } from "../../src/config.js";
 
-type Voice = { channelId: string; deaf: boolean; bot: boolean };
+type Voice = { channelId: string; deaf: boolean; bot: boolean; mute: boolean; live: boolean };
 
 const ALL = ~0n;
 
@@ -51,21 +51,23 @@ export class Guild {
 			channelId: state.channel_id,
 			deaf: state.deaf || state.self_deaf,
 			bot: member.user?.bot ?? false,
+			mute: Boolean(state.mute || state.self_mute || state.suppress),
+			live: Boolean(state.self_stream || state.self_video),
 		});
 	}
 
 	/** Những người đang treo voice. Ở một mình hoặc tắt tiếng thì `rate` thấp hơn. */
-	idlePeople(): Array<{ id: string; rate: number }> {
+	idlePeople(): Array<{ id: string; rate: number; talk: boolean; live: boolean }> {
 		const { minPeople, idleRate } = config.voice;
 		const people = [...this.voice].filter(
 			([, { bot, channelId }]) => !bot && channelId !== this.afkChannelId,
 		);
 		const active = (id: string): number =>
 			people.filter(([, { channelId, deaf }]) => channelId === id && !deaf).length;
-		return people.map(([id, { channelId, deaf }]) => ({
-			id,
-			rate: !deaf && active(channelId) >= minPeople ? 1 : idleRate,
-		}));
+		return people.map(([id, { channelId, deaf, mute, live }]) => {
+			const together = !deaf && active(channelId) >= minPeople;
+			return { id, rate: together ? 1 : idleRate, talk: together && !mute, live };
+		});
 	}
 
 	/** Quyền của bot, tính cả quyền riêng của kênh nếu có. */

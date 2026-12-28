@@ -222,7 +222,7 @@ describe("linh khí", () => {
 			expect(store.getCultivator("1", "101").qi).toBe(qi);
 			await say("103", true);
 			expect(store.getCultivator("1", "103").qi).toBe(0);
-			for (let i = 0; i < 60 && rest.sent.length === 2; i += 1) {
+			for (let i = 0; i < 300 && rest.sent.length === 2; i += 1) {
 				await bot.features.chatted("1", "101", "10", Date.now() + (i + 1) * 60_000);
 			}
 			expect(rest.last?.to).toBe("/channels/10/messages");
@@ -265,6 +265,20 @@ describe("linh khí", () => {
 			await bot.tickVoice();
 			expect(qi("101")).toBe(half * 3);
 			expect(qi("201")).toBe(half * 3);
+			await bot.dispatch("VOICE_STATE_UPDATE", {
+				guild_id: "1",
+				user_id: "201",
+				channel_id: "80",
+				deaf: false,
+				self_deaf: false,
+				self_mute: true,
+				self_stream: true,
+				member: { user: { id: "201", username: "201" }, roles: [] },
+			});
+			expect(bot.guilds.get("1")?.idlePeople()).toEqual([
+				{ id: "101", rate: 1, talk: true, live: false },
+				{ id: "201", rate: 1, talk: false, live: true },
+			]);
 			await join("201", null);
 			await bot.tickVoice();
 			expect(qi("201")).toBe(half * 3);

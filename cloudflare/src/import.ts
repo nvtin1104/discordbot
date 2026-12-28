@@ -37,6 +37,25 @@ const COLUMNS = {
 		"day",
 		"pills_today",
 		"finds_today",
+		"quest_talk",
+		"quest_live",
+		"quest_kills",
+		"quest_pk",
+		"buff_all",
+		"buff_voice",
+		"buff_chat",
+		"dao_speed",
+		"dao_hp",
+		"dao_attack",
+		"dao_defense",
+		"dao_nhan",
+		"dao_dia",
+		"dao_thien",
+		"hunt_at",
+		"hunts_today",
+		"pk_at",
+		"pk_wins",
+		"pk_losses",
 	],
 	inventory: ["guild_id", "user_id", "item", "count"],
 	realm_roles: ["guild_id", "realm", "role_id"],
@@ -61,9 +80,10 @@ export function importData(storage: DurableObjectStorage, data: ImportData): str
 			return `Không nhập: đã có sẵn ${count} thành viên.`;
 		}
 		for (const table of TABLES) {
-			const columns = COLUMNS[table];
-			const marks = columns.map(() => "?").join(", ");
 			for (const row of data[table] ?? []) {
+				// File cũ có thể thiếu cột mới, khi đó dùng giá trị mặc định của bảng.
+				const columns = COLUMNS[table].filter((column) => row[column] !== undefined);
+				const marks = columns.map(() => "?").join(", ");
 				sql.exec(
 					`INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES (${marks})`,
 					...columns.map((column) => row[column] ?? null),

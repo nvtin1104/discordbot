@@ -7,7 +7,12 @@ export type User = {
 	global_name?: string | null;
 	avatar?: string | null;
 };
-export type Member = { user?: User; roles: Array<string>; permissions?: string };
+export type Member = {
+	user?: User;
+	roles: Array<string>;
+	permissions?: string;
+	joined_at?: string;
+};
 export type Role = {
 	id: string;
 	name: string;
@@ -27,6 +32,11 @@ export type VoiceState = {
 	user_id: string;
 	deaf: boolean;
 	self_deaf: boolean;
+	mute?: boolean;
+	self_mute?: boolean;
+	suppress?: boolean;
+	self_stream?: boolean;
+	self_video?: boolean;
 	member?: Member;
 };
 export type GuildCreate = {

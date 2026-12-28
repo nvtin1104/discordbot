@@ -1,3 +1,4 @@
+import { createCombat } from './combat.js';
 import { createCultivation } from './cultivation.js';
 import { createGames } from './games.js';
 import { createMembers } from './members.js';
@@ -23,6 +24,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const games = createGames({ store, api, ...testing });
 
   const cultivation = createCultivation({ store, api, syncRoles });
+  const combat = createCombat({ store, api, report: cultivation.report });
   const shop = createShop({ store, api, report: cultivation.report });
 
   async function checkIn(interaction) {
@@ -39,6 +41,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     hoso: cultivation.profile,
     top: cultivation.top,
     dotpha: cultivation.breakthroughInfo,
+    sanyeu: combat.hunt,
+    pk: combat.challenge,
     cuahang: shop.open,
     tuido: shop.bag,
     banxidach: games.openTable,
@@ -55,7 +59,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const components = {
     duel: games.press,
     table: games.press,
-    dotpha: cultivation.breakthrough,
+    dotpha: (interaction, [, , path]) => cultivation.breakthrough(interaction, path),
+    pk: (interaction, [, action, ...rest]) => combat.answer(interaction, action, ...rest),
     hoso: (interaction, [, page]) => profilePages[page](interaction),
     stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
     drop: (interaction, [, , id]) => cultivation.claimDrop(interaction, id),
@@ -116,7 +121,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     /** Gọi khi thành viên nhắn tin. */
     chatted: (guildId, userId, channelId, now = Date.now()) =>
       quietly(cultivation.chatted(guildId, userId, channelId, now)),
-    /** Gọi mỗi phút với những người đang treo voice, dạng [{ id, rate }]. */
+    /** Gọi mỗi phút với những người đang treo voice, dạng [{ id, rate, talk, live }]. */
     idled: (guildId, people, now = Date.now()) => quietly(cultivation.idled(guildId, people, now)),
     /** Gọi sau khi /caidat của mỗi bản đổi kênh hoặc role mốc. */
     settingsChanged: (guildId, userId) => setup.changed(guildId, userId, 'đã đổi cài đặt bằng lệnh `/caidat`.'),
