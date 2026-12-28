@@ -6,8 +6,14 @@ export const config = {
   voice: { qiPerMinute: 500, minPeople: 2, idleRate: 0.5 },
   attendance: { qi: 5000, points: 100, streakBonus: 10, maxStreakBonus: 100, milestones: { 7: 200, 30: 1000, 100: 5000 } },
   // Chuỗi máy chủ: đủ `goal` người điểm danh trong ngày thì mọi người đã điểm danh đều được thưởng.
-  serverStreak: { goal: 3, points: 20, streakBonus: 5, maxPoints: 100 },
-  welcome: { points: 100, text: 'Chào mừng {user} đến với **{server}**! 🎉' },
+  serverStreak: { goal: 2, points: 20, streakBonus: 5, maxPoints: 100 },
+  welcome: {
+    points: 100,
+    text: [
+      '⚔️ Chào mừng người chơi {user} đến với thế giới tu tiên **{server}**!',
+      'Bạn bắt đầu từ Luyện Khí tầng 1. Hãy nhắn tin và vào voice để hấp thu linh khí, săn yêu thú, tranh cơ duyên rồi đột phá lên Đạo Tổ.',
+    ].join('\n'),
+  },
   realm: {
     baseQi: 50_000, // linh khí của Luyện Khí tầng 1
     growth: 2.2, // mỗi cảnh giới cần gấp bao nhiêu lần cảnh giới trước

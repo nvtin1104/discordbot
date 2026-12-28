@@ -177,7 +177,9 @@ describe("lệnh", () => {
 			expect(await run("101", "caidat", sub("xem"))).toMatch(/<#11>/);
 			expect(await run("101", "diemdanh", [], "11")).toMatch(/thành công/);
 			await bot.dispatch("CHANNEL_DELETE", { id: "11", guild_id: "1", type: 0 });
-			expect(await run("102", "diemdanh")).toMatch(/thành công/);
+			// Người thứ hai điểm danh nên tin cuối cùng là tin báo máy chủ đủ mục tiêu.
+			expect(await run("102", "diemdanh")).toMatch(/Đủ \*\*2 người\*\* điểm danh/);
+			expect(store.getMember("1", "102").streak).toBe(1);
 		});
 	});
 
@@ -349,7 +351,9 @@ describe("tính năng dùng chung", () => {
 				type: 7,
 				author: user,
 			});
-			expect(text(rest.last)).toMatch(/Chào mừng <@300>.*100 linh thạch/);
+			expect(text(rest.last)).toMatch(
+				/Chào mừng người chơi <@300> đến với thế giới.*100 linh thạch/,
+			);
 			bot.membersIntent = true;
 			await bot.dispatch("GUILD_MEMBER_ADD", { guild_id: "1", user, roles: [] });
 			expect(text(rest.last)).not.toMatch(/100 linh thạch/);
