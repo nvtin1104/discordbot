@@ -1,0 +1,27 @@
+{
+  "moTa": "Ngũ hành và chỉ số nhân vật.",
+  "chuThich": {
+    "elements": "Thứ tự là vị trí bit trong cơ sở dữ liệu, không được đổi. beats: hệ bị khắc",
+    "stats": "Chỉ số cộng bằng điểm tiềm năng. Khóa là tên cột trong cơ sở dữ liệu, không được đổi",
+    "settings": "Tác dụng của mỗi điểm chỉ số",
+    "settings.speed": "Ngộ tính (nhắn tin), Căn cốt (voice): phần linh khí thêm",
+    "settings.luckChance": "Khí vận: cộng vào tỉ lệ đột phá",
+    "settings.luckFind": "Khí vận: tăng tỉ lệ gặp cơ duyên",
+    "settings.guard": "Thể phách: giảm linh khí mất khi đột phá thất bại",
+    "settings.maxGuard": "Giảm tối đa"
+  },
+  "elements": {
+    "kim": { "name": "Kim", "emoji": "⚙️", "beats": "moc" },
+    "moc": { "name": "Mộc", "emoji": "🌳", "beats": "tho" },
+    "thuy": { "name": "Thủy", "emoji": "🌊", "beats": "hoa" },
+    "hoa": { "name": "Hỏa", "emoji": "🔥", "beats": "kim" },
+    "tho": { "name": "Thổ", "emoji": "🪨", "beats": "thuy" }
+  },
+  "stats": {
+    "ngo_tinh": { "name": "Ngộ tính", "emoji": "🧠", "note": "linh khí khi nhắn tin, công" },
+    "can_cot": { "name": "Căn cốt", "emoji": "🦴", "note": "linh khí khi treo voice, thủ" },
+    "khi_van": { "name": "Khí vận", "emoji": "🍀", "note": "cơ duyên, tỉ lệ đột phá, chí mạng" },
+    "the_phach": { "name": "Thể phách", "emoji": "💪", "note": "HP, giảm linh khí mất khi đột phá thất bại" }
+  },
+  "settings": { "speed": 0.05, "luckChance": 0.01, "luckFind": 0.05, "guard": 0.03, "maxGuard": 0.8 }
+}

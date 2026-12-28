@@ -1,0 +1,558 @@
+{
+  "moTa": "Các công thức tính của hệ thống tu tiên, để tra cứu. Bot tính bằng mã trong src, sửa file này không đổi cách tính. Test so các công thức có hàm riêng trong mã, còn phần thưởng và kỳ ngộ tính ngay trong các file store thì chỉ kiểm tra là tính được. Muốn chỉnh số thì sửa các file được dẫn ở mục so.",
+  "chuThich": {
+    "congThuc": "** là lũy thừa. lamTron: làm tròn, lamTronLen: làm tròn lên, lamTronXuong: làm tròn xuống, can: căn bậc hai",
+    "so": "Hằng số trong công thức và nơi lưu, dạng tên-file.mục.tên; config là src/config.js",
+    "bien": "Giá trị thay đổi theo người chơi hoặc tình huống"
+  },
+  "tuLuyen": {
+    "linhKhiTang": {
+      "ten": "Linh khí để đi hết một tầng",
+      "congThuc": "lamTron(baseQi * growth ** canhGioi * (1 + tierStep * (tang - 1)))",
+      "so": {
+        "baseQi": "canh-gioi.settings.baseQi",
+        "growth": "canh-gioi.settings.growth",
+        "tierStep": "canh-gioi.settings.tierStep"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới, Luyện Khí là 0",
+        "tang": "Tầng, từ 1 đến 12"
+      },
+      "ghiChu": "Cả cảnh giới là tổng của 12 tầng"
+    },
+    "tocDo": {
+      "ten": "Tốc độ tu luyện",
+      "congThuc": "(1 + canhGioi * speedStep) * linhCan * phamLinhCan * (1 + daoTam / 100) * (1 + (congPhap + theChat) / 100) * (1 + chiSo * speed) * (1 + dan) * tauHoa",
+      "so": {
+        "speedStep": "canh-gioi.settings.speedStep",
+        "speed": "thuoc-tinh.settings.speed"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới, Luyện Khí là 0",
+        "linhCan": "speed theo số hệ ở linh-can.json",
+        "phamLinhCan": "speed theo phẩm cấp linh căn",
+        "daoTam": "% tích lũy từ các lần đột phá",
+        "congPhap": "% tu luyện của công pháp",
+        "theChat": "% tu luyện của thể chất",
+        "chiSo": "Ngộ tính khi nhắn tin, Căn cốt khi treo voice, nguồn khác là 0",
+        "dan": "Tổng rate của đan tăng tốc đang dùng",
+        "tauHoa": "woe.speed ở ky-ngo.json khi tẩu hỏa nhập ma, bình thường là 1"
+      }
+    },
+    "linhKhiTinNhan": {
+      "ten": "Linh khí mỗi tin nhắn",
+      "congThuc": "lamTron(ngauNhien * tocDo * suKien)",
+      "so": {},
+      "bien": {
+        "ngauNhien": "Số nguyên từ message.minQi đến message.maxQi trong src/config.js",
+        "tocDo": "Tốc độ tu luyện",
+        "suKien": "Hệ số sự kiện nhân linh khí của máy chủ, bình thường là 1"
+      },
+      "ghiChu": "Mỗi phút tính một tin"
+    },
+    "linhKhiVoice": {
+      "ten": "Linh khí mỗi phút treo voice",
+      "congThuc": "lamTron(qiPerMinute * hoatDong * tocDo * suKien)",
+      "so": {
+        "qiPerMinute": "config.voice.qiPerMinute"
+      },
+      "bien": {
+        "hoatDong": "1, hoặc idleRate khi treo một mình hay tắt tiếng",
+        "tocDo": "Tốc độ tu luyện",
+        "suKien": "Hệ số sự kiện của máy chủ"
+      }
+    },
+    "thuongTang": {
+      "ten": "Linh thạch khi lên tầng",
+      "congThuc": "soTang * tierPoints * (canhGioi + 1)",
+      "so": {
+        "tierPoints": "canh-gioi.settings.tierPoints"
+      },
+      "bien": {
+        "soTang": "Số tầng vừa đạt lần đầu",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
+      }
+    }
+  },
+  "dotPha": {
+    "tiLe": {
+      "ten": "Tỉ lệ đột phá thành công",
+      "congThuc": "min(max(max(chance - canhGioi * chanceStep, minChance) + capDotPha + thatBai * failBonus + khiVan * luckChance + phaChuong, 0.05), 1)",
+      "so": {
+        "chance": "canh-gioi.breakthrough.chance",
+        "chanceStep": "canh-gioi.breakthrough.chanceStep",
+        "minChance": "canh-gioi.breakthrough.minChance",
+        "failBonus": "canh-gioi.breakthrough.failBonus",
+        "luckChance": "thuoc-tinh.settings.luckChance"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới hiện tại, Luyện Khí là 0",
+        "capDotPha": "chance của cấp đột phá (paths)",
+        "thatBai": "Số lần thất bại liên tiếp",
+        "khiVan": "Điểm khí vận",
+        "phaChuong": "chance của Phá Chướng Đan nếu đã dùng, không thì 0"
+      }
+    },
+    "linhKhiMat": {
+      "ten": "Linh khí mất khi đột phá thất bại",
+      "congThuc": "lamTron(linhKhiCanhGioi * loss * (1 - min(thePhach * guard, maxGuard)) * hoMach)",
+      "so": {
+        "loss": "canh-gioi.breakthrough.loss",
+        "guard": "thuoc-tinh.settings.guard",
+        "maxGuard": "thuoc-tinh.settings.maxGuard"
+      },
+      "bien": {
+        "linhKhiCanhGioi": "Linh khí cả cảnh giới",
+        "thePhach": "Điểm thể phách",
+        "hoMach": "keep của Hộ Mạch Đan nếu đã dùng, không thì 1"
+      }
+    },
+    "linhKhiCan": {
+      "ten": "Linh khí tích trữ để đột phá",
+      "congThuc": "lamTron(linhKhiCanhGioi * qi)",
+      "so": {},
+      "bien": {
+        "linhKhiCanhGioi": "Linh khí cả cảnh giới",
+        "qi": "qi của cấp đột phá (paths)"
+      }
+    },
+    "yeuCau": {
+      "ten": "Mỗi yêu cầu hoạt động",
+      "congThuc": "goc + canhGioi * buoc",
+      "so": {},
+      "bien": {
+        "goc": "messages, minutes, talk, live, kills, pk hoặc cores",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0",
+        "buoc": "Mục cùng tên có đuôi Step"
+      },
+      "ghiChu": "Tỉ thí chỉ cần từ cảnh giới pkFrom"
+    },
+    "thuong": {
+      "ten": "Linh thạch thưởng khi đột phá",
+      "congThuc": "points * canhGioiMoi",
+      "so": {
+        "points": "canh-gioi.breakthrough.points"
+      },
+      "bien": {
+        "canhGioiMoi": "Cảnh giới vừa lên, Trúc Cơ là 1"
+      }
+    }
+  },
+  "congPhap": {
+    "thuanThuc": {
+      "ten": "Thuần thục để công pháp đạt một cấp",
+      "congThuc": "expStep * cap * (cap - 1) / 2",
+      "so": {
+        "expStep": "cong-phap.settings.expStep"
+      },
+      "bien": {
+        "cap": "Cấp công pháp"
+      }
+    },
+    "hopHe": {
+      "ten": "Hệ số khi công pháp hợp hệ linh căn",
+      "congThuc": "1 + (5 - soHe) * pureBonus",
+      "so": {
+        "pureBonus": "cong-phap.settings.pureBonus"
+      },
+      "bien": {
+        "soHe": "Số hệ của linh căn"
+      },
+      "ghiChu": "Vô hệ là 1, không hợp hệ là mismatch"
+    },
+    "tacDung": {
+      "ten": "Tác dụng của công pháp (%)",
+      "congThuc": "goc * pham * hopHe * (1 + (cap - 1) * levelBonus)",
+      "so": {
+        "levelBonus": "cong-phap.settings.levelBonus"
+      },
+      "bien": {
+        "goc": "base theo hệ ở cong-phap.json",
+        "pham": "rate của phẩm cấp",
+        "hopHe": "Hệ số hợp hệ",
+        "cap": "Cấp công pháp"
+      }
+    }
+  },
+  "kyNang": {
+    "thuanThuc": {
+      "ten": "Thuần thục để kỹ năng đạt một cấp",
+      "congThuc": "expStep * cap * (cap - 1) / 2",
+      "so": {
+        "expStep": "ky-nang.settings.expStep"
+      },
+      "bien": {
+        "cap": "Cấp kỹ năng"
+      }
+    },
+    "capToiDa": {
+      "ten": "Cấp kỹ năng tối đa theo công pháp",
+      "congThuc": "min(maxLevel, lamTronLen(capCongPhap / 2))",
+      "so": {
+        "maxLevel": "ky-nang.settings.maxLevel"
+      },
+      "bien": {
+        "capCongPhap": "Cấp công pháp chủ tu"
+      }
+    },
+    "tacDung": {
+      "ten": "Tác dụng của kỹ năng",
+      "congThuc": "goc * (1 + (cap - 1) * levelBonus)",
+      "so": {
+        "levelBonus": "ky-nang.settings.levelBonus"
+      },
+      "bien": {
+        "goc": "power, pierce, heal, shield, slow hoặc burn ở ky-nang.json",
+        "cap": "Cấp kỹ năng"
+      }
+    }
+  },
+  "theChat": {
+    "tacDung": {
+      "ten": "Tác dụng của thể chất",
+      "congThuc": "goc * congHuong",
+      "so": {},
+      "bien": {
+        "goc": "Chỉ số ở the-chat.json",
+        "congHuong": "resonance[số thứ trùng hệ], thể chất không theo hệ là resonance[1]"
+      }
+    }
+  },
+  "chienDau": {
+    "heSoCanhGioi": {
+      "ten": "Hệ số sức mạnh theo cảnh giới và tầng",
+      "congThuc": "growth ** canhGioi * (1 + tierStep * (tang - 1))",
+      "so": {
+        "growth": "chien-dau.settings.growth",
+        "tierStep": "chien-dau.settings.tierStep"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới, Luyện Khí là 0",
+        "tang": "Tầng"
+      }
+    },
+    "chiSo": {
+      "ten": "HP, công hoặc thủ",
+      "congThuc": "lamTron(goc * heSoCanhGioi * (1 + diem * stat + congThem / 100) * tamMa)",
+      "so": {
+        "stat": "chien-dau.settings.stat"
+      },
+      "bien": {
+        "goc": "hp, attack hoặc defense ở chien-dau.json",
+        "heSoCanhGioi": "Hệ số sức mạnh theo cảnh giới và tầng",
+        "diem": "Thể phách cho HP, Ngộ tính cho công, Căn cốt cho thủ",
+        "congThem": "Tổng % từ đột phá, công pháp, thể chất, bị động và trang bị",
+        "tamMa": "woe.combat ở ky-ngo.json khi bị tâm ma, HP không bị giảm"
+      }
+    },
+    "chiMang": {
+      "ten": "Tỉ lệ chí mạng",
+      "congThuc": "min(crit + khiVan * luckCrit + congThem / 100, maxCrit)",
+      "so": {
+        "crit": "chien-dau.settings.crit",
+        "luckCrit": "chien-dau.settings.luckCrit",
+        "maxCrit": "chien-dau.settings.maxCrit"
+      },
+      "bien": {
+        "khiVan": "Điểm khí vận",
+        "congThem": "Tổng % chí mạng"
+      }
+    },
+    "tocDanh": {
+      "ten": "Tốc đánh",
+      "congThuc": "100 * (1 + min(congThem, maxHaste) / 100)",
+      "so": {
+        "maxHaste": "chien-dau.settings.maxHaste"
+      },
+      "bien": {
+        "congThem": "Tổng % tốc đánh"
+      }
+    },
+    "satThuong": {
+      "ten": "Sát thương một đòn",
+      "congThuc": "max(1, lamTron(cong * daoDong * chiMang * kyNang * khacHe * cong / (cong + thu * (1 - xuyenThu))))",
+      "so": {},
+      "bien": {
+        "cong": "Công người đánh",
+        "thu": "Thủ người đỡ",
+        "daoDong": "Ngẫu nhiên từ 1 - spread đến 1 + spread",
+        "chiMang": "critDamage nếu chí mạng, không thì 1",
+        "kyNang": "power của kỹ năng, đánh thường là 1",
+        "khacHe": "counter nếu khắc hệ, không thì 1",
+        "xuyenThu": "pierce của kỹ năng, không có thì 0"
+      }
+    },
+    "chienLuc": {
+      "ten": "Chiến lực",
+      "congThuc": "(cong + thu + hp / 10) * tocDanh / 100",
+      "so": {},
+      "bien": {
+        "cong": "Công",
+        "thu": "Thủ",
+        "hp": "HP",
+        "tocDanh": "Tốc đánh, gốc 100"
+      }
+    },
+    "yeuThu": {
+      "ten": "HP, công hoặc thủ của yêu thú",
+      "congThuc": "lamTron(goc * heSoCanhGioi * power)",
+      "so": {},
+      "bien": {
+        "goc": "hp, attack hoặc defense ở chien-dau.json",
+        "heSoCanhGioi": "Hệ số theo cảnh giới và tầng của người gặp",
+        "power": "power của loại yêu thú ở lich-luyen.json"
+      }
+    },
+    "thuongTiThi": {
+      "ten": "Linh thạch người thắng tỉ thí",
+      "congThuc": "points * (canhGioi + 1)",
+      "so": {
+        "points": "chien-dau.pk.points"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới người thắng, Luyện Khí là 0"
+      }
+    }
+  },
+  "trangBi": {
+    "tacDung": {
+      "ten": "Chỉ số (%) hoặc sức chứa của một món",
+      "congThuc": "goc * pham * (1 + cap * levelBonus) * (1 + capO * slotBonus)",
+      "so": {
+        "levelBonus": "trang-bi.settings.levelBonus",
+        "slotBonus": "trang-bi.settings.slotBonus"
+      },
+      "bien": {
+        "goc": "bonus hoặc capacity của ô",
+        "pham": "rate (chỉ số) hoặc capacity (sức chứa) của phẩm cấp",
+        "cap": "Cấp trang bị",
+        "capO": "Cấp ô"
+      },
+      "ghiChu": "Độ bền về 0 thì mất tác dụng. Sức chứa được làm tròn"
+    },
+    "sucChua": {
+      "ten": "Sức chứa túi đồ",
+      "congThuc": "baseCapacity + nhan + tui",
+      "so": {
+        "baseCapacity": "trang-bi.settings.baseCapacity"
+      },
+      "bien": {
+        "nhan": "Sức chứa của nhẫn đang đeo",
+        "tui": "Sức chứa của túi đang đeo"
+      }
+    },
+    "nangCapLinhThach": {
+      "ten": "Linh thạch nâng cấp trang bị",
+      "congThuc": "levelPoints * (cap + 1) * (pham + 1)",
+      "so": {
+        "levelPoints": "trang-bi.settings.levelPoints"
+      },
+      "bien": {
+        "cap": "Cấp hiện tại",
+        "pham": "Phẩm cấp, Phàm phẩm là 0"
+      }
+    },
+    "nangCapHuyenThiet": {
+      "ten": "Huyền Thiết nâng cấp trang bị",
+      "congThuc": "cap + 1 + pham",
+      "so": {},
+      "bien": {
+        "cap": "Cấp hiện tại",
+        "pham": "Phẩm cấp, Phàm phẩm là 0"
+      }
+    },
+    "nangOLinhThach": {
+      "ten": "Linh thạch nâng cấp ô",
+      "congThuc": "slotPoints * (capO + 1)",
+      "so": {
+        "slotPoints": "trang-bi.settings.slotPoints"
+      },
+      "bien": {
+        "capO": "Cấp ô hiện tại"
+      }
+    },
+    "nangOHuyenThiet": {
+      "ten": "Huyền Thiết nâng cấp ô",
+      "congThuc": "slotOre * (capO + 1)",
+      "so": {
+        "slotOre": "trang-bi.settings.slotOre"
+      },
+      "bien": {
+        "capO": "Cấp ô hiện tại"
+      }
+    },
+    "suaChua": {
+      "ten": "Linh thạch sửa trang bị",
+      "congThuc": "doBenMat * (pham + 1) * repairPoints",
+      "so": {
+        "repairPoints": "trang-bi.settings.repairPoints"
+      },
+      "bien": {
+        "doBenMat": "Độ bền đã mất",
+        "pham": "Phẩm cấp, Phàm phẩm là 0"
+      }
+    }
+  },
+  "lichLuyen": {
+    "boTron": {
+      "ten": "Tỉ lệ bỏ trốn",
+      "congThuc": "min(flee + (tocDanh - 100) / 100 + khiVan * luckFlee, maxFlee)",
+      "so": {
+        "luckFlee": "lich-luyen.settings.luckFlee",
+        "maxFlee": "lich-luyen.settings.maxFlee"
+      },
+      "bien": {
+        "flee": "flee của loại yêu thú",
+        "tocDanh": "Tốc đánh, gốc 100",
+        "khiVan": "Điểm khí vận, tính cả thể chất"
+      }
+    },
+    "linhThach": {
+      "ten": "Linh thạch nhặt được hoặc khi hạ yêu thú",
+      "congThuc": "lamTron(ngauNhien * (1 + canhGioi * realmBonus))",
+      "so": {
+        "realmBonus": "ky-ngo.find.realmBonus"
+      },
+      "bien": {
+        "ngauNhien": "Số nguyên từ minPoints đến maxPoints",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
+      }
+    },
+    "linhKhi": {
+      "ten": "Linh khí khi hạ yêu thú hoặc chuyến bình yên",
+      "congThuc": "lamTron(qi * tocDo * suKien)",
+      "so": {},
+      "bien": {
+        "qi": "qi của loại yêu thú, hoặc calmQi",
+        "tocDo": "Tốc độ tu luyện",
+        "suKien": "Hệ số sự kiện của máy chủ"
+      }
+    },
+    "hoiNghiLuc": {
+      "ten": "Nghị lực đã hồi",
+      "congThuc": "lamTronXuong(thoiGian / regenMs)",
+      "so": {
+        "regenMs": "lich-luyen.settings.regenMs"
+      },
+      "bien": {
+        "thoiGian": "Mili giây từ lần tính trước"
+      }
+    }
+  },
+  "kyNgo": {
+    "tiLeCoDuyen": {
+      "ten": "Tỉ lệ gặp cơ duyên riêng",
+      "congThuc": "tiLe * (1 + khiVan * luckFind)",
+      "so": {
+        "luckFind": "thuoc-tinh.settings.luckFind"
+      },
+      "bien": {
+        "tiLe": "find.message hoặc find.voice",
+        "khiVan": "Điểm khí vận, tính cả thể chất"
+      }
+    },
+    "quyCoDuyen": {
+      "ten": "Linh thạch của cơ duyên riêng",
+      "congThuc": "lamTron(ngauNhien * (1 + canhGioi * realmBonus) * (1 + (soNguoi - 1) * crowdBonus))",
+      "so": {
+        "realmBonus": "ky-ngo.find.realmBonus",
+        "crowdBonus": "ky-ngo.find.crowdBonus"
+      },
+      "bien": {
+        "ngauNhien": "Số nguyên từ find.minPoints đến find.maxPoints",
+        "canhGioi": "Cảnh giới người gặp, Luyện Khí là 0",
+        "soNguoi": "Số người được chia"
+      }
+    },
+    "trongSoCoDuyen": {
+      "ten": "Trọng số chia cơ duyên",
+      "congThuc": "1 + khiVan * luckWeight + canhGioi * realmWeight",
+      "so": {
+        "luckWeight": "ky-ngo.drop.luckWeight",
+        "realmWeight": "ky-ngo.drop.realmWeight"
+      },
+      "bien": {
+        "khiVan": "Điểm khí vận, tính cả thể chất",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
+      },
+      "ghiChu": "Người gặp cơ duyên riêng nhân thêm find.finderWeight"
+    },
+    "trongSoChienLuc": {
+      "ten": "Trọng số chia bí cảnh và yêu thú tập kích",
+      "congThuc": "can(chienLuc)",
+      "so": {},
+      "bien": {
+        "chienLuc": "Chiến lực"
+      }
+    },
+    "doKho": {
+      "ten": "Độ khó bí cảnh hoặc yêu thú tập kích",
+      "congThuc": "lamTron(chienLucTrungBinh * power)",
+      "so": {},
+      "bien": {
+        "chienLucTrungBinh": "Trung bình của những người vừa hoạt động",
+        "power": "power, hoặc soloPower khi chỉ có một người"
+      }
+    },
+    "sucNhom": {
+      "ten": "Sức cả nhóm",
+      "congThuc": "tongChienLuc * ngauNhien",
+      "so": {},
+      "bien": {
+        "tongChienLuc": "Tổng chiến lực người tham gia",
+        "ngauNhien": "Từ 0.8 đến 1.2"
+      },
+      "ghiChu": "Bí cảnh: chia cho độ khó, dưới low được 0.5 thưởng, từ low được 1, từ high được 1.5. Tập kích: từ độ khó trở lên là thắng"
+    },
+    "yeuDanTapKich": {
+      "ten": "Yêu Đan khi đẩy lùi tập kích",
+      "congThuc": "lamTronLen(soNguoi / peoplePerCore)",
+      "so": {
+        "peoplePerCore": "ky-ngo.raid.peoplePerCore"
+      },
+      "bien": {
+        "soNguoi": "Số người tham gia"
+      }
+    },
+    "kiepNan": {
+      "ten": "Linh khí mất vì kiếp nạn hoặc thua tập kích",
+      "congThuc": "min(lamTron(linhKhiCanhGioi * phan), max(0, lamTron(linhKhiCanhGioi * maxLostShare) - daMat), linhKhi)",
+      "so": {
+        "maxLostShare": "ky-ngo.woe.maxLostShare"
+      },
+      "bien": {
+        "linhKhiCanhGioi": "Linh khí cả cảnh giới",
+        "phan": "Phần bị mất, xem woe và raid ở ky-ngo.json",
+        "daMat": "Đã mất hôm nay",
+        "linhKhi": "Linh khí đang có"
+      }
+    }
+  },
+  "diemDanh": {
+    "caNhan": {
+      "ten": "Linh thạch điểm danh",
+      "congThuc": "points + min((chuoi - 1) * streakBonus, maxStreakBonus)",
+      "so": {
+        "points": "config.attendance.points",
+        "streakBonus": "config.attendance.streakBonus",
+        "maxStreakBonus": "config.attendance.maxStreakBonus"
+      },
+      "bien": {
+        "chuoi": "Số ngày điểm danh liên tiếp"
+      },
+      "ghiChu": "Mốc 7, 30, 100 ngày thưởng thêm ở attendance.milestones"
+    },
+    "mayChu": {
+      "ten": "Thưởng thêm khi máy chủ đủ người điểm danh",
+      "congThuc": "min(points + (chuoi - 1) * streakBonus, maxPoints)",
+      "so": {
+        "points": "config.serverStreak.points",
+        "streakBonus": "config.serverStreak.streakBonus",
+        "maxPoints": "config.serverStreak.maxPoints"
+      },
+      "bien": {
+        "chuoi": "Số ngày liên tiếp máy chủ đạt mục tiêu"
+      }
+    }
+  }
+}

@@ -183,7 +183,26 @@ Sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở
 - **Mốc chuỗi:** điểm danh liên tiếp 7, 30, 100 ngày được thưởng thêm 200, 1.000, 5.000 linh thạch.
 - **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 2) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 linh thạch, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
 
-Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`, đan dược, bùa và giá trong `src/items.js`, trang bị trong `src/gear.js`, công pháp trong `src/techniques.js`, kỹ năng trong `src/skills.js`, thể chất trong `src/physiques.js`, tên cảnh giới trong `src/realms.js`.
+Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số của hệ thống tu tiên nằm trong `src/catalog`, còn lại (điểm danh, linh khí khi hoạt động, game, AI) trong `src/config.js`.
+
+### Dữ liệu tu tiên (`src/catalog`)
+
+| File | Nội dung |
+|---|---|
+| `vat-pham.json` | Đan dược, bùa, dị vật, nguyên liệu và giá |
+| `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, kiếp nạn, cơ duyên nhận thể chất và linh căn |
+| `cong-phap.json` | Công pháp, phẩm cấp, tác dụng gốc theo hệ |
+| `ky-nang.json` | Kỹ năng |
+| `linh-can.json` | Linh căn, phẩm cấp, phương thuốc |
+| `the-chat.json` | Thể chất và cộng hưởng |
+| `thuoc-tinh.json` | Ngũ hành, bốn chỉ số |
+| `canh-gioi.json` | Cảnh giới, cấp đột phá, yêu cầu đột phá |
+| `trang-bi.json` | Trang bị, ô, phẩm cấp |
+| `chien-dau.json` | Chỉ số chiến đấu, yêu thú, tỉ thí |
+| `lich-luyen.json` | Nghị lực, chuyện gặp trên đường, sức mạnh và phần thưởng của yêu thú |
+| `cong-thuc.json` | Các công thức tính, chỉ để tra cứu |
+
+Bot đọc thẳng các file này khi khởi động, sửa xong thì chạy lại hoặc deploy. Mục `chuThich` trong mỗi file giải thích từng con số. Đừng đổi tên khóa (ví dụ `truc_co`, `kim_1`) vì khóa đã lưu trong dữ liệu người chơi. Trong `cong-thuc.json`, đổi công thức không làm đổi cách bot tính; `npm test` so phần lớn công thức với mã, trừ các công thức chia thưởng và kỳ ngộ. Một vài mô tả vật phẩm (`note`) ghi sẵn con số, đổi số thì sửa cả mô tả.
 
 **Nâng cấp từ bản level cũ:** điểm cũ thành linh thạch, chuỗi điểm danh giữ nguyên, mọi người tu luyện lại từ Luyện Khí tầng 1. Role mốc theo level không còn tác dụng, hãy đặt lại bằng `/caidat role-moc`.
 

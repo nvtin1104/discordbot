@@ -1,39 +1,16 @@
+import catalog from './catalog/the-chat.json' with { type: 'json' };
 import { config } from './config.js';
 import { ELEMENTS, TECHNIQUES, elementsOf } from './techniques.js';
 
-export const PHYSIQUE_GRADES = {
-  pham: 'Phàm phẩm',
-  linh: 'Linh phẩm',
-  thanh: 'Thánh phẩm',
-  than: 'Thần phẩm',
-};
-export const DEFAULT_PHYSIQUE = 'pham';
+export const PHYSIQUE_GRADES = catalog.grades;
+export const DEFAULT_PHYSIQUE = catalog.defaultPhysique;
 /** Hợp mọi hệ nên luôn có tác dụng gốc. */
 const EVERY = 'every';
 /**
  * Mọi thể chất. Khóa được lưu trong cơ sở dữ liệu, không được đổi.
  * `luck` tính như điểm khí vận khi gặp và chia cơ duyên, còn lại là % cộng thêm (`haste` là tốc đánh, `speed` là tu luyện).
  */
-export const PHYSIQUES = {
-  pham: { name: 'Phàm Thể', grade: 'pham' },
-  kim_linh: { name: 'Canh Kim Kiếm Thể', grade: 'linh', element: 'kim', attack: 4, crit: 2 },
-  moc_linh: { name: 'Thanh Mộc Linh Thể', grade: 'linh', element: 'moc', hp: 5, speed: 6 },
-  thuy_linh: { name: 'Huyền Thủy Linh Thể', grade: 'linh', element: 'thuy', speed: 12, defense: 3 },
-  hoa_linh: { name: 'Xích Viêm Linh Thể', grade: 'linh', element: 'hoa', attack: 3, haste: 2 },
-  tho_linh: { name: 'Hậu Thổ Linh Thể', grade: 'linh', element: 'tho', defense: 8, hp: 2 },
-  phong_linh: { name: 'Phong Linh Thể', grade: 'linh', haste: 5 },
-  ngo_dao: { name: 'Ngộ Đạo Thể', grade: 'linh', speed: 15 },
-  phuc_van: { name: 'Phúc Vận Thể', grade: 'linh', luck: 6 },
-  kim_thanh: { name: 'Thái Bạch Kiếm Thể', grade: 'thanh', element: 'kim', attack: 8, crit: 4 },
-  moc_thanh: { name: 'Trường Sinh Thể', grade: 'thanh', element: 'moc', hp: 10, speed: 12 },
-  thuy_thanh: { name: 'Huyền Âm Thể', grade: 'thanh', element: 'thuy', speed: 22, defense: 6 },
-  hoa_thanh: { name: 'Thuần Dương Thể', grade: 'thanh', element: 'hoa', attack: 6, haste: 5 },
-  tho_thanh: { name: 'Đại Địa Bất Diệt Thể', grade: 'thanh', element: 'tho', defense: 14, hp: 5 },
-  loi_dinh: { name: 'Lôi Đình Thể', grade: 'thanh', haste: 10 },
-  dao_the: { name: 'Tiên Thiên Đạo Thể', grade: 'thanh', speed: 28 },
-  thien_van: { name: 'Thiên Vận Thể', grade: 'thanh', luck: 12 },
-  hon_don: { name: 'Hỗn Độn Thể', grade: 'than', element: EVERY, haste: 3, attack: 3, defense: 4, hp: 4, speed: 20, luck: 6 },
-};
+export const PHYSIQUES = catalog.physiques;
 const EFFECTS = {
   attack: 'công',
   defense: 'thủ',

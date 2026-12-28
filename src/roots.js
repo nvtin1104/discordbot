@@ -1,3 +1,4 @@
+import catalog from './catalog/linh-can.json' with { type: 'json' };
 import { config } from './config.js';
 import { itemLabel } from './items.js';
 import { ROOTS, ROOT_GRADES } from './realms.js';
@@ -9,12 +10,7 @@ const bit = (element) => 1 << KEYS.indexOf(element);
 /**
  * Phương thuốc thay đổi linh căn, học từ Đan Phương. `item` là dị vật cần dùng. Khóa được lưu trong cơ sở dữ liệu, không được đổi.
  */
-export const RECIPES = {
-  nang: { name: 'Thăng Linh Phương', emoji: '🌟', item: 'thien_linh_qua', note: 'nâng một phẩm cấp' },
-  bo: { name: 'Bổ Linh Phương', emoji: '➕', item: 'ngu_sac_thach', note: 'bổ sung một hệ còn thiếu' },
-  tru: { name: 'Trừ Linh Phương', emoji: '✂️', item: 'hoa_linh_hoa', note: 'loại bỏ một hệ' },
-  hoan: { name: 'Hoán Linh Phương', emoji: '🔄', item: 'hon_nguyen_dich', note: 'đổi một hệ sang hệ khác' },
-};
+export const RECIPES = catalog.recipes;
 export const EXOTICS = Object.values(RECIPES).map(({ item }) => item);
 
 const missingOf = (row) => KEYS.filter((key) => !elementsOf(row.elements).includes(key));

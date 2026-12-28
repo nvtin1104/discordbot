@@ -1,3 +1,4 @@
+import catalog from './catalog/trang-bi.json' with { type: 'json' };
 import { config } from './config.js';
 import { ITEMS } from './items.js';
 
@@ -5,30 +6,18 @@ import { ITEMS } from './items.js';
  * Các ô trang bị. `bonus` là phần trăm cộng thêm của món phàm phẩm chưa nâng cấp, `capacity` là sức chứa của nó.
  * `names` theo phẩm cấp. `size` là kích thước khi cất trong túi, đang mặc thì không tính.
  */
-export const SLOTS = {
-  ao: { name: 'Y phục', emoji: '🥋', size: 5, bonus: { defense: 3, hp: 3 }, names: ['Vải Thô Y', 'Thanh Vân Bào', 'Huyền Giáp Y', 'Địa Long Giáp', 'Cửu Thiên Tiên Y'] },
-  mu: { name: 'Mũ', emoji: '👒', size: 3, bonus: { hp: 2, attack: 3 }, names: ['Nón Lá', 'Thanh Ngọc Quan', 'Huyền Tinh Quan', 'Địa Hỏa Quan', 'Thiên Mệnh Miện'] },
-  giay: { name: 'Giày', emoji: '👟', size: 3, bonus: { haste: 1.5 }, names: ['Giày Cỏ', 'Khinh Vân Hài', 'Truy Phong Hài', 'Đạp Địa Ngoa', 'Lăng Thiên Ngoa'] },
-  nhan: { name: 'Nhẫn trữ vật', emoji: '💍', size: 1, capacity: 30, names: ['Nhẫn Trữ Vật', 'Thanh Đồng Giới', 'Huyền Ngân Giới', 'Địa Tâm Giới', 'Tu Di Giới'] },
-  tui: { name: 'Túi trữ vật', emoji: '👝', size: 2, capacity: 20, names: ['Túi Vải', 'Túi Gấm Linh Tơ', 'Huyền Thú Nang', 'Địa Tàng Nang', 'Càn Khôn Đại'] },
-};
+export const SLOTS = catalog.slots;
 /** Ô chứa đan dụ yêu, nâng cấp để mang được nhiều hơn. */
-export const LURE_SLOT = { name: 'Đan dụ yêu', emoji: '🍡' };
+export const LURE_SLOT = catalog.lureSlot;
 export const ALL_SLOTS = { ...SLOTS, dan: LURE_SLOT };
 
 /** Phẩm cấp. `rate` nhân chỉ số, `capacity` nhân sức chứa, `sell` là giá thu mua. */
-export const GEAR_GRADES = [
-  { name: 'Phàm phẩm', rate: 1, capacity: 1, durability: 60, sell: 40 },
-  { name: 'Hoàng phẩm', rate: 2, capacity: 1.5, durability: 80, sell: 120 },
-  { name: 'Huyền phẩm', rate: 3, capacity: 2, durability: 100, sell: 400 },
-  { name: 'Địa phẩm', rate: 4, capacity: 3, durability: 130, sell: 1200 },
-  { name: 'Thiên phẩm', rate: 6, capacity: 4, durability: 170, sell: 4000 },
-];
+export const GEAR_GRADES = catalog.grades;
 /** Đồ có sẵn khi bắt đầu và sau khi được thiên đạo cứu. */
-export const STARTER = ['ao', 'nhan'];
+export const STARTER = catalog.starter;
 
 /** Các loại đan dụ yêu theo số lưu ở cột `lure`, 0 là chưa lắp. */
-export const LURES = [null, 'phu_thuong', 'phu_tinhanh', 'phu_boss'];
+export const LURES = catalog.lures;
 
 export const maxDurability = ({ grade }) => GEAR_GRADES[grade].durability;
 export const gearName = ({ slot, grade, level }) => `${SLOTS[slot].emoji} ${SLOTS[slot].names[grade]}${level ? ` +${level}` : ''}`;

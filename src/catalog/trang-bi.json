@@ -1,0 +1,78 @@
+{
+  "moTa": "Trang bị, ô trang bị và sức chứa túi.",
+  "chuThich": {
+    "slots": "bonus: % cộng thêm của phàm phẩm chưa nâng cấp. capacity: sức chứa của nó. names: tên theo phẩm cấp. size: kích thước khi cất trong túi. Khóa được lưu trong cơ sở dữ liệu, không được đổi",
+    "grades": "rate nhân chỉ số, capacity nhân sức chứa, durability: độ bền tối đa, sell: giá thu mua",
+    "starter": "Đồ có sẵn khi bắt đầu và sau khi được thiên đạo cứu",
+    "lures": "Đan dụ yêu theo số lưu trong cơ sở dữ liệu, 0 là chưa lắp. Không đổi thứ tự",
+    "settings.baseCapacity": "Sức chứa khi không có nhẫn và túi",
+    "settings.price": "Giá một món phàm phẩm",
+    "settings.maxLevel": "Cấp tối đa của cả trang bị lẫn ô",
+    "settings.levelBonus": "Mỗi cấp trang bị tăng tác dụng",
+    "settings.slotBonus": "Mỗi cấp ô tăng tác dụng",
+    "settings.levelPoints": "Linh thạch nâng trang bị, nhân với cấp và phẩm",
+    "settings.slotPoints": "Linh thạch nâng ô, nhân với cấp",
+    "settings.slotOre": "Huyền Thiết nâng ô, nhân với cấp",
+    "settings.repairPoints": "Linh thạch sửa mỗi điểm độ bền, nhân với phẩm",
+    "settings.lures": "Số đan dụ yêu mang được khi ô chưa nâng cấp"
+  },
+  "slots": {
+    "ao": {
+      "name": "Y phục",
+      "emoji": "🥋",
+      "size": 5,
+      "bonus": { "defense": 3, "hp": 3 },
+      "names": ["Vải Thô Y", "Thanh Vân Bào", "Huyền Giáp Y", "Địa Long Giáp", "Cửu Thiên Tiên Y"]
+    },
+    "mu": {
+      "name": "Mũ",
+      "emoji": "👒",
+      "size": 3,
+      "bonus": { "hp": 2, "attack": 3 },
+      "names": ["Nón Lá", "Thanh Ngọc Quan", "Huyền Tinh Quan", "Địa Hỏa Quan", "Thiên Mệnh Miện"]
+    },
+    "giay": {
+      "name": "Giày",
+      "emoji": "👟",
+      "size": 3,
+      "bonus": { "haste": 1.5 },
+      "names": ["Giày Cỏ", "Khinh Vân Hài", "Truy Phong Hài", "Đạp Địa Ngoa", "Lăng Thiên Ngoa"]
+    },
+    "nhan": {
+      "name": "Nhẫn trữ vật",
+      "emoji": "💍",
+      "size": 1,
+      "capacity": 30,
+      "names": ["Nhẫn Trữ Vật", "Thanh Đồng Giới", "Huyền Ngân Giới", "Địa Tâm Giới", "Tu Di Giới"]
+    },
+    "tui": {
+      "name": "Túi trữ vật",
+      "emoji": "👝",
+      "size": 2,
+      "capacity": 20,
+      "names": ["Túi Vải", "Túi Gấm Linh Tơ", "Huyền Thú Nang", "Địa Tàng Nang", "Càn Khôn Đại"]
+    }
+  },
+  "lureSlot": { "name": "Đan dụ yêu", "emoji": "🍡" },
+  "grades": [
+    { "name": "Phàm phẩm", "rate": 1, "capacity": 1, "durability": 60, "sell": 40 },
+    { "name": "Hoàng phẩm", "rate": 2, "capacity": 1.5, "durability": 80, "sell": 120 },
+    { "name": "Huyền phẩm", "rate": 3, "capacity": 2, "durability": 100, "sell": 400 },
+    { "name": "Địa phẩm", "rate": 4, "capacity": 3, "durability": 130, "sell": 1200 },
+    { "name": "Thiên phẩm", "rate": 6, "capacity": 4, "durability": 170, "sell": 4000 }
+  ],
+  "starter": ["ao", "nhan"],
+  "lures": [null, "phu_thuong", "phu_tinhanh", "phu_boss"],
+  "settings": {
+    "baseCapacity": 10,
+    "price": 150,
+    "maxLevel": 10,
+    "levelBonus": 0.05,
+    "slotBonus": 0.03,
+    "levelPoints": 80,
+    "slotPoints": 250,
+    "slotOre": 2,
+    "repairPoints": 1,
+    "lures": 5
+  }
+}
