@@ -71,7 +71,7 @@ function render(store, hand) {
   const settled = store.settleHand(hand.id, total);
   const notes = {
     win: `🎉 Bạn thắng, lãi **${number(total - bet)} điểm**!`,
-    tie: '🤝 Hòa, bạn được hoàn cược.',
+    tie: `🤝 Hòa, bạn nhận lại **${number(total)}** trong **${number(bet)} điểm** cược.`,
     lose: `😢 Bạn thua **${number(bet)} điểm**.`,
   };
   const note = settled ? notes[compare(game.player, game.dealer)] : 'Ván này đã được hoàn cược trước đó.';

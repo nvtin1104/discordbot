@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { config } from '../config.js';
 
 const SUITS = ['♠', '♣', '♦', '♥'];
 const FACES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -49,11 +50,14 @@ export function compare(player, dealer) {
   return diff > 0 ? 'win' : 'lose';
 }
 
+/** Phần cược trả lại khi hòa, làm tròn xuống. */
+export const tieRefund = (bet) => Math.floor(bet * config.tieRefund);
+
 /** Tổng điểm trả lại, gồm cả tiền cược. */
 export function payout(player, dealer, bet) {
   const result = compare(player, dealer);
   if (result === 'lose') return 0;
-  if (result === 'tie') return bet;
+  if (result === 'tie') return tieRefund(bet);
   return kind(player) === 'normal' ? bet * 2 : bet * 3;
 }
 

@@ -178,7 +178,7 @@ export class XiDach {
 		this.kv.delete(PREFIX + id);
 		const notes: Record<string, string> = {
 			win: `🎉 Bạn thắng, lãi **${number(total - bet)} điểm**!`,
-			tie: "🤝 Hòa, bạn được hoàn cược.",
+			tie: `🤝 Hòa, bạn nhận lại **${number(total)}** trong **${number(bet)} điểm** cược.`,
 			lose: `😢 Bạn thua **${number(bet)} điểm**.`,
 		};
 		const note = settled

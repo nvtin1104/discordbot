@@ -10,6 +10,7 @@ import {
   startTable,
   tableHit,
   tableStand,
+  tieRefund,
 } from '../games/blackjack.js';
 import { button, option, row } from './api.js';
 import { ANIMALS, SIDES } from './commands.js';
@@ -214,8 +215,12 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
       return;
     }
     if (mine === theirs) {
-      store.finishGame(game.id);
-      await api.update(interaction, duelView(game, '🤝 Hòa, cả hai được hoàn cược.'));
+      const refund = tieRefund(state.bet);
+      store.finishGame(game.id, { [state.host]: refund, [state.rival]: refund });
+      await api.update(
+        interaction,
+        duelView(game, `🤝 Hòa, mỗi người nhận lại **${number(refund)}** trong **${number(state.bet)} điểm** cược.`),
+      );
       return;
     }
     const winner = BEATS[mine] === theirs ? state.host : state.rival;

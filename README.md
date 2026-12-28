@@ -69,13 +69,14 @@ Bot cũng báo ở đây khi có người đổi cài đặt hoặc khi dự đo
 
 - A tính 11, 10 hoặc 1. Bạn phải đủ 16 mới được dằn, nhà cái rút đến khi đủ 17.
 - Xì bàng (2 lá A) > xì dách (A và 10/J/Q/K) > ngũ linh (5 lá không quá 21) > so điểm. Cả hai cùng quắc, hoặc cùng có một loại bài đặc biệt, thì hòa.
+- Hòa chỉ được trả lại 50% cược, làm tròn xuống. Đổi tỉ lệ này ở `tieRefund` trong `src/config.js`.
 - Thắng thường lãi 1 lần cược, thắng bằng bài đặc biệt lãi 2 lần.
 - Sau 2 phút không bấm, bot tự chơi nốt ván. Bot tắt giữa ván thì cược được hoàn khi bot chạy lại.
 
 ## Luật các game khác
 
 - **Bàn xì dách:** cùng luật trên, mỗi người đấu riêng với nhà cái. Bàn tự bắt đầu sau 2 phút nếu có từ 2 người, nếu không thì hoàn cược.
-- **Oẳn tù tì:** lựa chọn được giấu đến khi cả hai chọn xong, thắng lấy hết, hòa hoặc hết giờ thì hoàn cược.
+- **Oẳn tù tì:** lựa chọn được giấu đến khi cả hai chọn xong, thắng lấy hết. Hòa thì mỗi người nhận lại 50% cược, từ chối hoặc hết giờ thì hoàn đủ.
 - **Tài xỉu:** tài 11-17, xỉu 4-10, thắng lãi 1 lần cược. Ba con giống nhau thì nhà cái ăn.
 - **Bầu cua:** mỗi xúc xắc ra con đã đặt lãi 1 lần cược.
 

@@ -8,6 +8,7 @@ export const config = {
   welcome: { points: 100, text: 'Chào mừng {user} đến với **{server}**! 🎉' },
   levelUpPoints: 50, // nhân với level vừa đạt
   blackjack: { minBet: 10, maxBet: 1_000_000, timeoutMs: 120_000 },
+  tieRefund: 0.5, // phần cược được trả lại khi hòa, từ 0 đến 1
   table: { maxPlayers: 6, timeoutMs: 120_000 },
   duel: { timeoutMs: 120_000 },
   prediction: { maxOpen: 5, maxOptions: 10, maxReward: 1_000_000, maxDurationMs: 30 * 86_400_000 },

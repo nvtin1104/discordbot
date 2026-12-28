@@ -93,19 +93,20 @@ test('oẳn tù tì: giấu lựa chọn, người thắng ăn cả, người ng
   assert.match(await press('b', `duel:keo:${duel}`), /đã kết thúc/);
 });
 
-test('oẳn tù tì: từ chối, hòa và hết giờ đều hoàn cược', async () => {
+test('oẳn tù tì: hòa trả lại một nửa, từ chối và hết giờ hoàn đủ', async () => {
   const { run, press, rich, points, features } = setup();
   rich('a'); rich('b');
   const open = async () => id(await run('a', 'oantuti', { doithu: 'b', cuoc: 100 }), 'duel:bua');
   await press('b', `duel:quit:${await open()}`);
   const tie = await open();
   await press('a', `duel:bua:${tie}`);
-  assert.match(await press('b', `duel:bua:${tie}`), /Hòa/);
+  assert.match(await press('b', `duel:bua:${tie}`), /Hòa.*\*\*50\*\* trong/);
+  assert.deepEqual([points('a'), points('b')], [950, 950]);
   const slow = await open();
   await press('b', `duel:bua:${slow}`);
-  assert.equal(points('b'), 900);
+  assert.equal(points('b'), 850);
   await features.tick(features.nextDeadline());
-  assert.deepEqual([points('a'), points('b')], [1000, 1000]);
+  assert.deepEqual([points('a'), points('b')], [950, 950]);
   assert.equal(features.nextDeadline(), Infinity);
 });
 

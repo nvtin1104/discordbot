@@ -25,7 +25,8 @@ test('thứ tự bài và trả thưởng', () => {
   assert.equal(payout(c('2 3 4 5 6'), c('K A'), 10), 0);
   assert.equal(payout(c('2 3 4 5 6'), c('7 7 7'), 10), 30);
   assert.equal(payout(c('K 9'), c('K 8'), 10), 20);
-  assert.equal(payout(c('K 8'), c('9 9'), 10), 10);
+  assert.equal(payout(c('K 8'), c('9 9'), 10), 5); // hòa trả lại một nửa
+  assert.equal(payout(c('K 8'), c('9 9'), 15), 7); // làm tròn xuống
   assert.equal(compare(c('K 5 7'), c('K 6 8')), 'tie');
   assert.equal(compare(c('K 5 7'), c('K 7')), 'lose');
 });
