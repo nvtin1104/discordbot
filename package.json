@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node --env-file=.env src/index.js",
-    "test": "node --test"
+    "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {
     "discord.js": "^14.29.0"

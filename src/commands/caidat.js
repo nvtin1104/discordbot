@@ -32,6 +32,7 @@ export const data = new SlashCommandBuilder()
   )
   .addSubcommand((sub) => sub.setName('xem').setDescription('Xem cài đặt hiện tại'));
 
+/** Các mục khác của /caidat nằm trong src/features/setup.js. */
 function apply(interaction, store) {
   const { guild, options } = interaction;
   switch (options.getSubcommand()) {
@@ -52,30 +53,20 @@ function apply(interaction, store) {
       store.setLevelRole(guild.id, level, role.id);
       return `Thành viên đạt level ${level} sẽ nhận ${role}. Người đã đạt mốc này sẽ nhận role ở lần điểm danh hoặc lên level tiếp theo.`;
     }
-    case 'xoa-moc': {
+    default: {
       const level = options.getInteger('level', true);
       return store.removeLevelRole(guild.id, level)
         ? `Đã bỏ mốc level ${level}. Người đã có role vẫn giữ role.`
         : `Chưa có mốc nào ở level ${level}.`;
     }
-    default: {
-      const channelId = store.getChannel(guild.id);
-      const roles = store.getLevelRoles(guild.id).map((row) => `- Level ${row.level}: <@&${row.role_id}>`);
-      return [
-        `**Kênh bot:** ${channelId ? `<#${channelId}>` : 'chưa đặt (dùng lệnh ở mọi kênh, thông báo ngay tại kênh đang chat)'}`,
-        '**Role mốc:**',
-        ...(roles.length ? roles : ['chưa có']),
-      ]
-        .join('\n')
-        .slice(0, 2000);
-    }
   }
 }
 
-export async function execute(interaction, { store }) {
+export async function execute(interaction, { store, features }) {
   await interaction.reply({
     content: apply(interaction, store),
     flags: MessageFlags.Ephemeral,
     allowedMentions: { parse: [] },
   });
+  await features?.settingsChanged(interaction.guildId, interaction.user.id);
 }

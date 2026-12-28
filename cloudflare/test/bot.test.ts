@@ -1,0 +1,386 @@
+import type { DiscordJson, Interaction, Reply } from "../src/discord.ts";
+import { exports } from "cloudflare:workers";
+import { runInDurableObject } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { Bot } from "../src/bot.ts";
+import { Rest } from "../src/discord.ts";
+import { importData, isAuthorized } from "../src/import.ts";
+import { openStore } from "../src/store.ts";
+import { XiDach } from "../src/xidach.ts";
+
+type Sent = { how: string; to: string; data?: Reply };
+const text = (sent: Sent | undefined): string => JSON.stringify(sent?.data ?? null);
+
+/** Thay phần gọi mạng bằng danh sách những gì bot đã gửi. */
+class FakeRest extends Rest {
+	readonly sent: Array<Sent> = [];
+	fail = false;
+	constructor() {
+		super("test");
+	}
+	override request(method: string, path: string, body?: unknown): Promise<DiscordJson> {
+		if (this.fail) {
+			return Promise.reject(new Error("mạng"));
+		}
+		const payload = body as { data?: Reply } | Reply | undefined;
+		const data = payload && "data" in payload ? payload.data : (payload as Reply | undefined);
+		this.sent.push({ how: method, to: path, data });
+		return Promise.resolve({ id: `m${this.sent.length}` });
+	}
+	get last(): Sent | undefined {
+		return this.sent.at(-1);
+	}
+}
+
+const role = (id: string, position: number, permissions = "0", managed = false) => ({
+	id,
+	name: id,
+	position,
+	permissions,
+	managed,
+});
+const SEND = String((1 << 10) | (1 << 11));
+const guild = {
+	id: "1",
+	name: "Test",
+	afk_channel_id: "90",
+	roles: [
+		role("1", 0, SEND),
+		role("50", 5, String(1 << 28), true),
+		role("51", 2),
+		role("52", 9),
+		role("53", 1, String(1 << 2)),
+	],
+	channels: [
+		{ id: "10", type: 0 },
+		{ id: "11", type: 0 },
+		{
+			id: "12",
+			type: 0,
+			permission_overwrites: [{ id: "1", type: 0, allow: "0", deny: String(1 << 11) }],
+		},
+	],
+	members: [
+		{ user: { id: "999", bot: true, username: "bot" }, roles: ["50"] },
+		{ user: { id: "101", username: "a" }, roles: [] },
+	],
+	voice_states: [{ channel_id: "80", user_id: "101", deaf: false, self_deaf: false }],
+};
+
+const cards = (list: string) => list.split(" ").map((face) => ({ face, suit: "♠" }));
+let counter = 0;
+
+async function setup(
+	name: string,
+	work: (context: {
+		bot: Bot;
+		rest: FakeRest;
+		xidach: XiDach;
+		store: ReturnType<typeof openStore>;
+		storage: DurableObjectStorage;
+		run: (
+			user: string,
+			command: string,
+			options?: Array<unknown>,
+			channel?: string,
+		) => Promise<string>;
+		press: (user: string, action: string, id: string) => Promise<string>;
+		restart: () => XiDach;
+	}) => Promise<void>,
+	deal = "5 6 K 8 9",
+) {
+	const stub = exports.DiscordBot.getByName(name);
+	await runInDurableObject(stub, async (_instance, { storage }) => {
+		const store = openStore(storage);
+		const rest = new FakeRest();
+		const newXiDach = () =>
+			new XiDach(store, storage.kv, rest, () => {
+				const [a, b, c, d, ...others] = cards(deal);
+				return {
+					player: [a, b],
+					dealer: [c, d],
+					deck: others.toReversed(),
+					over: a.face === "A" && b.face === "K",
+				};
+			});
+		const xidach = newXiDach();
+		const bot = new Bot(store, rest, xidach);
+		await bot.dispatch("READY", { user: { id: "999", username: "bot" }, application: { id: "7" } });
+		await bot.dispatch("GUILD_CREATE", structuredClone(guild));
+		const send = async (user: string, part: Partial<Interaction>, channel = "10") => {
+			counter += 1;
+			await bot.dispatch("INTERACTION_CREATE", {
+				id: `i${counter}`,
+				application_id: "7",
+				token: `t${counter}`,
+				guild_id: "1",
+				channel_id: channel,
+				member: { user: { id: user, username: `user${user}` }, roles: [], permissions: "32" },
+				...part,
+			});
+			return text(rest.last);
+		};
+		await work({
+			bot,
+			rest,
+			xidach,
+			store,
+			storage,
+			run: (user, command, options = [], channel) =>
+				send(user, { type: 2, data: { name: command, options: options as never } }, channel),
+			press: (user, action, id) =>
+				send(user, { type: 3, data: { custom_id: `xidach:${action}:${id}` } }),
+			restart: newXiDach,
+		});
+	});
+}
+
+const authorized = (headers?: HeadersInit) =>
+	isAuthorized(new Request("https://x/import", { headers }), "dung");
+const handId = (reply: string): string => /xidach:hit:(\w+)/.exec(reply)?.[1] ?? "";
+const bet = (value: number) => [{ name: "cuoc", value }];
+const sub = (name: string, options: Array<unknown> = []) => [{ name, options }];
+
+describe("lệnh", () => {
+	it("đăng ký lệnh khi vào máy chủ", async () => {
+		await setup("register", async ({ rest }) => {
+			expect(rest.sent[0]?.to).toBe("/applications/7/guilds/1/commands");
+			await Promise.resolve();
+		});
+	});
+
+	it("điểm danh một lần mỗi ngày, xem level và bảng xếp hạng", async () => {
+		await setup("checkin", async ({ run }) => {
+			expect(await run("101", "diemdanh")).toMatch(/100 điểm/);
+			expect(await run("101", "diemdanh")).toMatch(/đã điểm danh/);
+			expect(await run("101", "level")).toMatch(/50\/100 XP/);
+			expect(await run("101", "top", [{ name: "loai", value: "diem" }])).toMatch(
+				/<@101>: 100 điểm/,
+			);
+		});
+	});
+
+	it("chỉ nhận lệnh ở kênh bot, trừ /caidat", async () => {
+		await setup("gate", async ({ bot, run, store }) => {
+			expect(await run("101", "caidat", sub("kenh", [{ name: "kenh", value: "12" }]))).toMatch(
+				/chưa có quyền/,
+			);
+			expect(await run("101", "caidat", sub("kenh", [{ name: "kenh", value: "11" }]))).toMatch(
+				/Đã đặt/,
+			);
+			expect(await run("101", "diemdanh")).toMatch(/Hãy dùng lệnh ở <#11>/);
+			expect(store.getMember("1", "101").points).toBe(0);
+			expect(await run("101", "caidat", sub("xem"))).toMatch(/<#11>/);
+			expect(await run("101", "diemdanh", [], "11")).toMatch(/thành công/);
+			await bot.dispatch("CHANNEL_DELETE", { id: "11", guild_id: "1", type: 0 });
+			expect(await run("102", "diemdanh")).toMatch(/thành công/);
+		});
+	});
+
+	it("role mốc: từ chối role có quyền, role trên bot, role của bot khác", async () => {
+		await setup("roles", async ({ run, store }) => {
+			const set = (roleId: string) =>
+				run(
+					"101",
+					"caidat",
+					sub("role-moc", [
+						{ name: "level", value: 1 },
+						{ name: "role", value: roleId },
+					]),
+				);
+			expect(await set("53")).toMatch(/quyền riêng/);
+			expect(await set("52")).toMatch(/nằm trên role này/);
+			expect(await set("50")).toMatch(/quản lý/);
+			expect(store.getLevelRoles("1")).toHaveLength(0);
+			expect(await set("51")).toMatch(/sẽ nhận/);
+			expect(await run("101", "caidat", sub("xoa-moc", [{ name: "level", value: 1 }]))).toMatch(
+				/Đã bỏ/,
+			);
+		});
+	});
+});
+
+describe("XP", () => {
+	it("tin nhắn: chờ 60 giây, bỏ qua bot, lên level thì thông báo và gán role", async () => {
+		await setup("message", async ({ bot, rest, store }) => {
+			const say = (id: string, isBot = false) =>
+				bot.dispatch("MESSAGE_CREATE", {
+					guild_id: "1",
+					channel_id: "10",
+					type: 0,
+					author: { id, username: id, bot: isBot },
+					member: { roles: [] },
+				});
+			store.addXp("1", "101", 90);
+			store.setLevelRole("1", 1, "51");
+			await say("101");
+			const { xp } = store.getMember("1", "101");
+			expect(xp).toBeGreaterThanOrEqual(105);
+			expect(xp).toBeLessThanOrEqual(115);
+			expect(rest.sent.at(-2)?.to).toBe("/guilds/1/members/101/roles/51");
+			expect(rest.last?.to).toBe("/channels/10/messages");
+			await say("101");
+			expect(store.getMember("1", "101").xp).toBe(xp);
+			await say("103", true);
+			expect(store.getMember("1", "103").xp).toBe(0);
+		});
+	});
+
+	it("voice: cần 2 người nghe được, bỏ bot và kênh AFK", async () => {
+		await setup("voice", async ({ bot, store }) => {
+			const join = (id: string, channel: string | null, deaf = false, isBot = false) =>
+				bot.dispatch("VOICE_STATE_UPDATE", {
+					guild_id: "1",
+					user_id: id,
+					channel_id: channel,
+					deaf: false,
+					self_deaf: deaf,
+					member: { user: { id, username: id, bot: isBot }, roles: [] },
+				});
+			await join("201", "80", true);
+			await join("202", "80", false, true);
+			await join("203", "90");
+			await join("204", "90");
+			await bot.tickVoice();
+			expect(store.getMember("1", "101").xp).toBe(0);
+			await join("201", "80");
+			await bot.tickVoice();
+			expect(store.getMember("1", "101").xp).toBe(10);
+			expect(store.getMember("1", "201").xp).toBe(10);
+			expect(store.getMember("1", "203").xp).toBe(0);
+			await join("201", null);
+			await bot.tickVoice();
+			expect(store.getMember("1", "101").xp).toBe(10);
+		});
+	});
+});
+
+describe("xì dách", () => {
+	it("chơi hết ván, chỉ trả thưởng một lần, giấu bài úp", async () => {
+		await setup("play", async ({ run, press, store }) => {
+			expect(await run("101", "xidach", bet(50))).toMatch(/không đủ điểm/);
+			store.addXp("1", "101", 100); // 50 điểm
+			const opened = await run("101", "xidach", bet(50));
+			expect(opened).not.toMatch(/8♠/);
+			expect(await run("101", "xidach", bet(10))).toMatch(/một ván chưa xong/);
+			const id = handId(opened);
+			expect(await press("102", "hit", id)).toMatch(/không phải ván của bạn/);
+			await press("101", "stand", id); // mới 11 điểm, chưa được dằn
+			expect(store.getMember("1", "101").points).toBe(0);
+			await press("101", "hit", id); // 20
+			expect(await press("101", "stand", id)).toMatch(/Bạn thắng/);
+			expect(store.getMember("1", "101").points).toBe(100);
+			expect(await press("101", "stand", id)).toMatch(/đã kết thúc/);
+			expect(store.getMember("1", "101").points).toBe(100);
+		});
+	});
+
+	it("ván dở còn nguyên sau khi khởi động lại và tự kết thúc khi hết giờ", async () => {
+		await setup(
+			"timeout",
+			async ({ run, rest, restart, store }) => {
+				store.addXp("1", "101", 100);
+				await run("101", "xidach", bet(10));
+				const after = restart();
+				const deadline = after.nextDeadline();
+				expect(deadline).toBeGreaterThan(Date.now() + 100_000);
+				await after.expire(deadline - 1);
+				expect(store.getMember("1", "101").points).toBe(40);
+				await after.expire(deadline);
+				expect(rest.last?.to).toMatch(/^\/webhooks\/7\/t\d+\/messages\/@original$/);
+				expect(text(rest.last)).toMatch(/Bạn thắng/);
+				expect(store.getMember("1", "101").points).toBe(60);
+				expect(after.nextDeadline()).toBe(Infinity);
+			},
+			"K 9 K 8",
+		);
+	});
+
+	it("không gửi được bài thì hoàn cược", async () => {
+		await setup("refund", async ({ run, rest, store, xidach }) => {
+			store.addXp("1", "101", 100);
+			rest.fail = true;
+			await run("101", "xidach", bet(10));
+			expect(store.getMember("1", "101").points).toBe(50);
+			expect(xidach.nextDeadline()).toBe(Infinity);
+		});
+	});
+});
+
+describe("tính năng dùng chung", () => {
+	it("chào thành viên mới một lần, theo intent hoặc tin nhắn hệ thống", async () => {
+		await setup("welcome", async ({ bot, rest, store }) => {
+			const user = { id: "300", username: "moi" };
+			store.setOption("1", "welcome_channel", "10");
+			await bot.dispatch("MESSAGE_CREATE", {
+				guild_id: "1",
+				channel_id: "10",
+				type: 7,
+				author: user,
+			});
+			expect(text(rest.last)).toMatch(/Chào mừng <@300>.*100 điểm/);
+			bot.membersIntent = true;
+			await bot.dispatch("GUILD_MEMBER_ADD", { guild_id: "1", user, roles: [] });
+			expect(text(rest.last)).not.toMatch(/100 điểm/);
+			expect(store.getMember("1", "300").points).toBe(100);
+		});
+	});
+
+	it("tạo kênh setup, rồi đổi kênh trên bảng", async () => {
+		await setup("panel", async ({ bot, rest, run }) => {
+			await run("101", "caidat", sub("setup"));
+			expect(rest.sent.some(({ to }) => to === "/guilds/1/channels")).toBe(true);
+			expect(text(rest.last)).toMatch(/đã sẵn sàng/);
+			const press = async (channel: string, permissions = "32") => {
+				await bot.dispatch("INTERACTION_CREATE", {
+					id: `p${channel}${permissions}`,
+					application_id: "7",
+					token: "p",
+					type: 3,
+					guild_id: "1",
+					member: { user: { id: "101", username: "a" }, roles: [], permissions },
+					data: { custom_id: "setup:welcome", values: [channel] },
+				});
+				return text(rest.last);
+			};
+			expect(await press("12")).toMatch(/chưa có quyền/);
+			expect(await press("11", "0")).toMatch(/Manage Server/);
+			expect(await press("11")).toMatch(/kênh chào mừng: <#11>/);
+		});
+	});
+
+	it("ván nhóm hết giờ thì hoàn cược", async () => {
+		await setup("group", async ({ bot, run, store }) => {
+			store.addXp("1", "101", 100);
+			expect(await run("101", "banxidach", bet(10))).toMatch(/Bàn xì dách/);
+			expect(store.getMember("1", "101").points).toBe(40);
+			await bot.features.tick(bot.features.nextDeadline());
+			expect(store.getMember("1", "101").points).toBe(50);
+			expect(bot.features.nextDeadline()).toBe(Infinity);
+		});
+	});
+});
+
+describe("nhập dữ liệu", () => {
+	it("chỉ nhập khi chưa có thành viên", async () => {
+		await setup("import", async ({ storage, store }) => {
+			const member = { guild_id: "1", user_id: "5", xp: 50, points: 100, streak: 1 };
+			const data = {
+				members: [{ ...member, last_day: "2026-12-28", last_message_at: 0 }],
+				settings: [{ guild_id: "1", channel_id: "10" }],
+				level_roles: [],
+			};
+			expect(importData(storage, data)).toMatch(/Đã nhập 1/);
+			expect(store.getMember("1", "5").points).toBe(100);
+			expect(store.getChannel("1")).toBe("10");
+			expect(importData(storage, data)).toMatch(/Không nhập/);
+			await Promise.resolve();
+		});
+	});
+
+	it("cần đúng token", async () => {
+		expect(await authorized()).toBe(false);
+		expect(await authorized({ Authorization: "Bot sai" })).toBe(false);
+		expect(await authorized({ Authorization: "Bot dung" })).toBe(true);
+	});
+});

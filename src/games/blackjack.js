@@ -72,6 +72,41 @@ function dealerPlays(game) {
   game.over = true;
 }
 
+/** Bàn nhiều người: mỗi người một tay bài, cùng đấu với một nhà cái. */
+export function startTable(ids, deck = shuffledDeck()) {
+  const hands = ids.map((id) => ({ id, cards: [deck.pop(), deck.pop()], done: false }));
+  const table = { deck, hands, dealer: [deck.pop(), deck.pop()], over: false };
+  for (const hand of hands) hand.done = isNatural(hand.cards) || isNatural(table.dealer);
+  if (isNatural(table.dealer)) table.over = true;
+  else finishTable(table);
+  return table;
+}
+
+function finishTable(table) {
+  if (table.hands.every((hand) => hand.done)) dealerPlays(table);
+}
+
+export function tableHit(table, hand) {
+  if (hand.done) return;
+  hand.cards.push(table.deck.pop());
+  if (kind(hand.cards) !== 'normal') hand.done = true;
+  finishTable(table);
+}
+
+/** Trả về false nếu chưa đủ điểm để dằn. */
+export function tableStand(table, hand) {
+  if (score(hand.cards) < PLAYER_MIN) return false;
+  hand.done = true;
+  finishTable(table);
+  return true;
+}
+
+export function autoFinishTable(table) {
+  for (const hand of table.hands) {
+    while (!hand.done) if (!tableStand(table, hand)) tableHit(table, hand);
+  }
+}
+
 export function hit(game) {
   if (game.over) return;
   game.player.push(game.deck.pop());

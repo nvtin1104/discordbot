@@ -1,0 +1,35 @@
+// Chuyển dữ liệu từ file SQLite của bot chạy trên máy sang Cloudflare.
+// Dùng: node --env-file=<file chứa DISCORD_TOKEN> scripts/import.mjs <file .db> <địa chỉ Worker>
+import { DatabaseSync } from "node:sqlite";
+
+const [file, url] = process.argv.slice(2);
+const db = new DatabaseSync(file, { readOnly: true });
+// File của bản bot cũ có thể chưa có các bảng mới.
+const has = (table) =>
+	db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) !==
+	undefined;
+const all = (table, text) => (has(table) ? db.prepare(text).all() : []);
+const stakes = has("stakes")
+	? "(SELECT COALESCE(SUM(amount), 0) FROM stakes s WHERE s.guild_id = m.guild_id AND s.user_id = m.user_id)"
+	: "0";
+const data = {
+	// Ván đang dở được hoàn cược vào điểm.
+	members: db
+		.prepare(
+			`SELECT m.guild_id, m.user_id, m.xp, m.points + COALESCE(h.bet, 0) + ${stakes} AS points,
+				m.streak, m.last_day, m.last_message_at
+			FROM members m LEFT JOIN hands h ON h.guild_id = m.guild_id AND h.user_id = m.user_id`,
+		)
+		.all(),
+	settings: db.prepare("SELECT guild_id, channel_id FROM settings").all(),
+	level_roles: db.prepare("SELECT guild_id, level, role_id FROM level_roles").all(),
+	guild_options: all("guild_options", "SELECT guild_id, name, value FROM guild_options"),
+	server_streaks: all("server_streaks", "SELECT guild_id, streak, last_day FROM server_streaks"),
+};
+const response = await fetch(new URL("/import", url), {
+	method: "POST",
+	headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
+	body: JSON.stringify(data),
+});
+console.log(response.status, await response.text());
+process.exitCode = response.ok ? 0 : 1;
