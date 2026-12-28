@@ -42,25 +42,46 @@ export function createCultivation({ store, api, syncRoles }) {
     return channelId ? api.send(channelId, { content, allowed_mentions: { users: [userId] } }) : null;
   };
 
-  /** Báo lên tầng và nhặt được đồ. */
-  async function report(guildId, userId, result, fallbackChannel) {
-    const lines = [];
+  /**
+   * Gửi vào kênh đang chat, không gửi được ở đó thì gửi vào kênh bot.
+   * Trả về { channelId, messageId }, hoặc null nếu không có kênh nào.
+   */
+  async function sendNear(guildId, chatChannel, data) {
+    const channels = [...new Set([chatChannel, store.getChannel(guildId)])].filter(Boolean);
+    for (const [index, channelId] of channels.entries()) {
+      try {
+        const message = await api.send(channelId, data);
+        return { channelId, messageId: message?.id ?? null };
+      } catch (error) {
+        if (index === channels.length - 1) throw error;
+      }
+    }
+    return null;
+  }
+
+  /** Báo lên tầng ở kênh bot, báo nhặt được đồ ngay ở kênh đang chat. */
+  async function report(guildId, userId, result, chatChannel) {
     if (isMilestone(result)) {
       const reward = result.reward ? ` và nhận **${number(result.reward)} linh thạch**` : '';
       const next = result.after.full && result.realm < REALMS.length - 1 ? ' Dùng `/dotpha` để xem điều kiện đột phá.' : '';
-      lines.push(`✨ <@${userId}> đã đạt **${realmName(result.realm, result.after)}**${reward}!${next}`);
+      const text = `✨ <@${userId}> đã đạt **${realmName(result.realm, result.after)}**${reward}!${next}`;
+      await announce(guildId, userId, text, chatChannel);
     }
-    if (result.find) lines.push(`🍀 <@${userId}> gặp cơ duyên, nhặt được **${prize(result.find)}**!`);
-    if (lines.length) await announce(guildId, userId, lines.join('\n'), fallbackChannel);
+    if (result.find) {
+      await sendNear(guildId, chatChannel, {
+        content: `🍀 <@${userId}> gặp cơ duyên, nhặt được **${prize(result.find)}**!`,
+        allowed_mentions: { users: [userId] },
+      });
+    }
   }
 
-  /** Thả cơ duyên chung ở kênh bot nếu đã đến giờ. Chỉ gọi khi có người đang hoạt động. */
-  async function drop(guildId, now) {
-    const channelId = store.getChannel(guildId);
-    const event = channelId && store.rollDrop(guildId, channelId, now);
+  /** Thả cơ duyên chung nếu đã đến giờ: ở kênh đang chat, hoặc kênh bot nếu chỉ có người treo voice. */
+  async function drop(guildId, now, chatChannel) {
+    const wanted = chatChannel ?? store.getChannel(guildId);
+    const event = wanted && store.rollDrop(guildId, wanted, now);
     if (!event) return;
     try {
-      const message = await api.send(channelId, {
+      const sent = await sendNear(guildId, chatChannel, {
         embeds: [
           {
             color: COLOR,
@@ -70,7 +91,7 @@ export function createCultivation({ store, api, syncRoles }) {
         ],
         components: [row(button(`drop:claim:${event.id}`, 'Nhặt lấy', 'success'))],
       });
-      if (message?.id) store.setDropMessage(event.id, message.id);
+      if (sent?.messageId) store.setDropMessage(event.id, sent.channelId, sent.messageId);
     } catch (error) {
       store.deleteDrop(event.id);
       throw error;
@@ -170,7 +191,7 @@ export function createCultivation({ store, api, syncRoles }) {
       const result = store.chat(guildId, userId, now);
       if (!result) return;
       await report(guildId, userId, result, channelId);
-      await drop(guildId, now);
+      await drop(guildId, now, channelId);
     },
 
     /** Một phút treo voice của những người { id, rate } trong máy chủ. Lỗi của một người không ảnh hưởng người khác. */
@@ -225,7 +246,16 @@ export function createCultivation({ store, api, syncRoles }) {
         await api.whisper(interaction, 'Bot không tu tiên.');
         return;
       }
-      await api.reply(interaction, { embeds: [profileEmbed(interaction.guild_id, user)] });
+      await api.reply(interaction, {
+        embeds: [profileEmbed(interaction.guild_id, user)],
+        components: [
+          row(
+            button('hoso:chiso', 'Chỉ số của tôi'),
+            button('hoso:canhgioi', 'Các cảnh giới', 'secondary'),
+            button('hoso:lichsu', 'Lịch sử linh thạch', 'secondary'),
+          ),
+        ],
+      });
     },
 
     async top(interaction) {
@@ -298,7 +328,7 @@ export function createCultivation({ store, api, syncRoles }) {
       }
       const success = result.status === 'success';
       const note = success
-        ? `🎉 Thành công! Bạn đã bước vào **${REALMS[result.realm].name}**, nhận **${number(result.reward)} linh thạch** và ${config.breakthrough.potential} điểm tiềm năng (dùng ở \`/chiso\`).`
+        ? `🎉 Thành công! Bạn đã bước vào **${REALMS[result.realm].name}**, nhận **${number(result.reward)} linh thạch** và ${config.breakthrough.potential} điểm tiềm năng (cộng ở \`/hoso\`).`
         : `💥 Thất bại, mất **${number(result.lost)}** linh khí. Tỉ lệ lần sau: **${percent(result.chance)}**.`;
       try {
         await api.update(interaction, breakthroughView(guildId, userId, now, note));

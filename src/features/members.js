@@ -1,4 +1,3 @@
-import { serverBonus } from '../attendance.js';
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { option } from './api.js';
@@ -40,26 +39,6 @@ export function createMembers({ store, api }) {
       if (!server.reached) return;
       await api.send(store.getChannel(guildId) ?? currentChannel, {
         content: `🏠🔥 Đủ **${number(server.goal)} người** điểm danh hôm nay! Chuỗi máy chủ: **${number(server.streak)} ngày**. Ai đã điểm danh được thưởng **${number(server.bonus)} linh thạch**, ai điểm danh sau vẫn được nhận.`,
-      });
-    },
-
-    async serverStreak(interaction) {
-      const status = store.serverStatus(interaction.guild_id, Date.now());
-      const bonus = serverBonus(status.done ? status.streak : status.streak + 1);
-      await api.reply(interaction, {
-        embeds: [
-          {
-            color: COLOR,
-            title: '🏠 Chuỗi điểm danh máy chủ',
-            description: [
-              `🔥 Chuỗi hiện tại: **${number(status.streak)} ngày**`,
-              `👥 Hôm nay: **${number(status.count)}/${number(status.goal)}** người`,
-              status.done
-                ? `✅ Đã đạt mục tiêu, mỗi người điểm danh được thưởng **${number(bonus)} linh thạch**.`
-                : `Đạt mục tiêu trước 0h thì mỗi người điểm danh được thưởng **${number(bonus)} linh thạch**.`,
-            ].join('\n'),
-          },
-        ],
       });
     },
 

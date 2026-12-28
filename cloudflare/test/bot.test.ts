@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { Bot } from "../src/bot.ts";
 import { Rest } from "../src/discord.ts";
 import { importData, isAuthorized } from "../src/import.ts";
+import { resetOnce } from "../src/reset.ts";
 import { openStore } from "../src/store.ts";
 import { XiDach } from "../src/xidach.ts";
 
@@ -144,7 +145,10 @@ const sub = (name: string, options: Array<unknown> = []) => [{ name, options }];
 describe("lệnh", () => {
 	it("đăng ký lệnh khi vào máy chủ", async () => {
 		await setup("register", async ({ rest }) => {
-			expect(rest.sent[0]?.to).toBe("/applications/7/guilds/1/commands");
+			expect(rest.sent.slice(0, 2).map(({ to }) => to)).toEqual([
+				"/applications/7/commands",
+				"/applications/7/guilds/1/commands",
+			]);
 			await Promise.resolve();
 		});
 	});
@@ -213,12 +217,12 @@ describe("linh khí", () => {
 				});
 			await say("101");
 			const { qi } = store.getCultivator("1", "101");
-			expect(qi).toBeGreaterThanOrEqual(150);
+			expect(qi).toBeGreaterThanOrEqual(750);
 			await say("101");
 			expect(store.getCultivator("1", "101").qi).toBe(qi);
 			await say("103", true);
 			expect(store.getCultivator("1", "103").qi).toBe(0);
-			for (let i = 0; i < 40 && rest.sent.length === 1; i += 1) {
+			for (let i = 0; i < 60 && rest.sent.length === 2; i += 1) {
 				await bot.features.chatted("1", "101", "10", Date.now() + (i + 1) * 60_000);
 			}
 			expect(rest.last?.to).toBe("/channels/10/messages");
@@ -253,7 +257,7 @@ describe("linh khí", () => {
 			await join("203", "90");
 			await bot.tickVoice();
 			const half = qi("101");
-			expect(half).toBeGreaterThanOrEqual(50);
+			expect(half).toBeGreaterThanOrEqual(250);
 			expect(qi("201")).toBe(half);
 			expect(qi("202")).toBe(0);
 			expect(qi("203")).toBe(0);
@@ -370,6 +374,29 @@ describe("tính năng dùng chung", () => {
 			await bot.features.tick(bot.features.nextDeadline());
 			expect(store.getMember("1", "101").points).toBe(50);
 			expect(bot.features.nextDeadline()).toBe(Infinity);
+		});
+	});
+});
+
+describe("reset dữ liệu", () => {
+	it("xóa sạch người chơi và cài đặt đúng một lần, giữ bộ đếm đăng nhập", async () => {
+		await setup("reset", async ({ storage, store }) => {
+			expect(resetOnce(storage)).toBe(false); // đã chạy khi bot khởi động
+			store.adjust("1", "101", 500);
+			store.setChannel("1", "10");
+			storage.kv.put("logins", { day: "x", count: 3 });
+			storage.kv.put("hand:1", {});
+			storage.kv.delete("dataVersion");
+			expect(resetOnce(storage)).toBe(true);
+			const fresh = openStore(storage);
+			expect(fresh.getMember("1", "101").points).toBe(0);
+			expect(fresh.getChannel("1")).toBeNull();
+			expect(storage.kv.get("logins")).toEqual({ day: "x", count: 3 });
+			expect(storage.kv.get("hand:1")).toBeUndefined();
+			fresh.adjust("1", "101", 5);
+			expect(resetOnce(storage)).toBe(false);
+			expect(fresh.getMember("1", "101").points).toBe(5);
+			await Promise.resolve();
 		});
 	});
 });

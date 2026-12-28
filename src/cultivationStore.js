@@ -354,8 +354,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         });
       },
 
-      setDropMessage(id, messageId) {
-        sql('UPDATE world_events SET message_id = ? WHERE id = ?').run(messageId, id);
+      setDropMessage(id, channelId, messageId) {
+        sql('UPDATE world_events SET channel_id = ?, message_id = ? WHERE id = ?').run(channelId, messageId, id);
       },
 
       deleteDrop(id) {

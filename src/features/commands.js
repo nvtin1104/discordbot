@@ -1,5 +1,4 @@
 import { config } from '../config.js';
-import { ITEMS } from '../items.js';
 import { REALMS } from '../realms.js';
 
 const TYPE = { sub: 1, string: 3, integer: 4, user: 6, channel: 7 };
@@ -27,12 +26,6 @@ export const ANIMALS = { bau: '🍐 Bầu', cua: '🦀 Cua', tom: '🦐 Tôm', c
 /** Các cảnh giới để chọn role mốc trong /caidat. */
 export const realmChoices = REALMS.map(({ name }, value) => ({ name, value }));
 
-const shopItems = Object.fromEntries(
-  Object.entries(ITEMS)
-    .filter(([, item]) => item.price)
-    .map(([key, { name, price }]) => [key, `${name} (${price.toLocaleString('vi-VN')} linh thạch)`]),
-);
-
 /** Các lệnh dùng chung cho hai bản, dạng JSON của Discord. */
 export const commandData = [
   { name: 'diemdanh', description: 'Điểm danh hằng ngày để nhận linh thạch và linh khí' },
@@ -42,17 +35,7 @@ export const commandData = [
     options: [user('thanhvien', 'Thành viên muốn xem (mặc định là bạn)', false)],
   },
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
-  { name: 'canhgioi', description: 'Xem danh sách các cảnh giới' },
-  { name: 'chiso', description: 'Xem và cộng điểm tiềm năng vào chỉ số cá nhân' },
   { name: 'cuahang', description: 'Mở cửa hàng đan dược' },
-  {
-    name: 'mua',
-    description: 'Mua đan dược bằng linh thạch',
-    options: [
-      choices('vatpham', 'Món muốn mua', shopItems),
-      { ...points('soluong', 'Số lượng (mặc định 1)', 1, 99), required: false },
-    ],
-  },
   { name: 'tuido', description: 'Xem túi đồ, dùng đan dược và bán vật phẩm nhặt được' },
   {
     name: 'top',
@@ -81,8 +64,6 @@ export const commandData = [
     description: 'Chuyển linh thạch cho thành viên khác',
     options: [user('thanhvien', 'Người nhận'), points('soluong', 'Số linh thạch chuyển', 1, 1_000_000)],
   },
-  { name: 'lichsu', description: 'Xem các lần cộng, trừ linh thạch gần đây của bạn' },
-  { name: 'chuoiserver', description: 'Xem chuỗi điểm danh của cả máy chủ' },
 ];
 
 /** Thêm vào lệnh /caidat của mỗi bản. */

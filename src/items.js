@@ -8,8 +8,8 @@ export const ITEMS = {
   pha_hu: { name: 'Phá Hư Đan', emoji: '🔵', price: 8000, note: 'Cần để lên Luyện Hư' },
   do_kiep: { name: 'Độ Kiếp Đan', emoji: '⚡', price: 12_000, note: 'Cần để lên Độ Kiếp' },
   phi_thang: { name: 'Phi Thăng Đan', emoji: '🌟', price: 20_000, note: 'Cần để lên Chân Tiên' },
-  tu_khi: { name: 'Tụ Khí Đan', emoji: '💊', price: 300, find: 25, use: { qi: 3000 }, note: '+3.000 linh khí' },
-  boi_nguyen: { name: 'Bồi Nguyên Đan', emoji: '🔴', price: 1200, find: 5, use: { qi: 15_000 }, note: '+15.000 linh khí' },
+  tu_khi: { name: 'Tụ Khí Đan', emoji: '💊', price: 300, find: 25, use: { qi: 20_000 }, note: '+20.000 linh khí' },
+  boi_nguyen: { name: 'Bồi Nguyên Đan', emoji: '🔴', price: 1200, find: 5, use: { qi: 100_000 }, note: '+100.000 linh khí' },
   pha_chuong: {
     name: 'Phá Chướng Đan',
     emoji: '🔶',

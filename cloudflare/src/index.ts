@@ -4,6 +4,7 @@ import { Rest } from "./discord.ts";
 import { FATAL_CODES, Gateway } from "./gateway.ts";
 import { importData, isAuthorized } from "./import.ts";
 import type { ImportData } from "./import.ts";
+import { KEY as DATA_VERSION_KEY, resetOnce } from "./reset.ts";
 import { openStore } from "./store.ts";
 import { XiDach } from "./xidach.ts";
 import { vietnamDay } from "../../src/attendance.js";
@@ -18,6 +19,8 @@ type Logins = { day: string; count: number };
 
 /** Giữ kết nối Discord và chạy bot. Chỉ có một đối tượng, tên "main". */
 export class DiscordBot extends DurableObject<Env> {
+	// Phải chạy trước khi mở store, vì store tạo lại các bảng.
+	private readonly wasReset = resetOnce(this.ctx.storage);
 	private readonly store = openStore(this.ctx.storage);
 	private readonly rest = new Rest(this.env.DISCORD_TOKEN);
 	private readonly xidach = new XiDach(this.store, this.ctx.storage.kv, this.rest);
@@ -42,6 +45,9 @@ export class DiscordBot extends DurableObject<Env> {
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
+		if (this.wasReset) {
+			console.log("Đã reset toàn bộ dữ liệu của bot.");
+		}
 		this.health = ctx.storage.kv.get<Health>("health") ?? { starts: 0, closes: [] };
 		this.health.starts += 1;
 		ctx.storage.kv.put("health", this.health);
@@ -54,6 +60,7 @@ export class DiscordBot extends DurableObject<Env> {
 			connected: this.gateway.open,
 			stopped: this.stopped,
 			guilds: this.bot.guilds.size,
+			dataVersion: this.ctx.storage.kv.get<number>(DATA_VERSION_KEY),
 			loginsToday: this.logins().count,
 			...this.health,
 			now: Date.now(),

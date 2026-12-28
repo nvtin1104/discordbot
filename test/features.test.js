@@ -60,14 +60,14 @@ test('tài xỉu và bầu cua trả thưởng đúng', () => {
 });
 
 test('/taixiu: thiếu linh thạch thì từ chối, thắng thua ghi vào lịch sử', async () => {
-  const { run, rich, points } = setup({ roll: () => [4, 4, 0] });
+  const { run, press, rich, points } = setup({ roll: () => [4, 4, 0] });
   assert.match(await run('a', 'taixiu', { cua: 'tai', cuoc: 50 }), /không đủ linh thạch/);
   rich('a', 100);
   assert.match(await run('a', 'taixiu', { cua: 'tai', cuoc: 50 }), /lãi \*\*50/);
   assert.equal(points('a'), 150);
   assert.match(await run('a', 'baucua', { con: 'nai', cuoc: 50 }), /thua \*\*50/);
   assert.equal(points('a'), 100);
-  assert.match(await run('a', 'lichsu'), /-50\*\* Cược bầu cua.*Trả thưởng tài xỉu/);
+  assert.match(await press('a', 'hoso:lichsu'), /-50\*\* Cược bầu cua.*Trả thưởng tài xỉu/);
 });
 
 test('lịch sử chỉ giữ số dòng giới hạn, theo từng người', () => {

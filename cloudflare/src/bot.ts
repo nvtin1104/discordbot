@@ -72,6 +72,8 @@ export class Bot {
 				this.applicationId = ready.application.id;
 				this.guilds.clear();
 				console.log(`Đã đăng nhập: ${ready.user.username}`);
+				// Bot đăng ký lệnh riêng cho từng máy chủ, nên lệnh chung còn sót từ trước sẽ bị hiện trùng.
+				await this.rest.request("PUT", `/applications/${this.applicationId}/commands`, []);
 				return;
 			}
 			case "GUILD_CREATE": {

@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { ITEMS, itemLabel } from '../items.js';
 import { ROOTS, realmName } from '../realms.js';
-import { option, row } from './api.js';
+import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
 
@@ -52,17 +52,19 @@ export function createShop({ store, api, report }) {
   async function buy(interaction, item, count) {
     const { guild_id: guildId, member } = interaction;
     const userId = member.user.id;
-    if (!sellable.some(([key]) => key === item)) {
+    if (!sellable.some(([key]) => key === item) || !(count >= 1 && count <= 99)) {
       await api.whisper(interaction, 'Cửa hàng không bán món này.');
       return;
     }
     const cost = number(ITEMS[item].price * count);
-    await api.whisper(
-      interaction,
-      store.buy(guildId, userId, item, count)
+    const bought = store.buy(guildId, userId, item, count);
+    await api.reply(interaction, {
+      content: bought
         ? `Đã mua **${number(count)} ${itemLabel(item)}** với **${cost} linh thạch**. Xem ở \`/tuido\`.\n${balance(guildId, userId)}`
         : `Không đủ linh thạch, cần **${cost}**.\n${balance(guildId, userId)}`,
-    );
+      components: bought ? [row(...[1, 5, 10].map((n) => button(`shop:more:${item}:${n}`, `Mua thêm ${n}`, 'secondary')))] : [],
+      flags: EPHEMERAL,
+    });
   }
 
   return {
@@ -76,7 +78,7 @@ export function createShop({ store, api, report }) {
               balance(interaction.guild_id, interaction.member.user.id),
               '',
               ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(item.price)}** linh thạch. ${item.note}`),
-              `\nĐan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua nhiều một lần bằng \`/mua\`.`,
+              `\nĐan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều viên.`,
             ].join('\n'),
           },
         ],
@@ -87,8 +89,8 @@ export function createShop({ store, api, report }) {
       });
     },
 
-    buyCommand: (interaction) => buy(interaction, option(interaction, 'vatpham'), option(interaction, 'soluong') ?? 1),
-    buyOne: (interaction) => buy(interaction, interaction.data.values[0], 1),
+    /** Từ menu cửa hàng (món nằm trong values) hoặc từ nút mua thêm (món nằm trong custom_id). */
+    buy: (interaction, item, count) => buy(interaction, item ?? interaction.data.values?.[0], item ? count : 1),
 
     async bag(interaction) {
       await api.reply(interaction, { ...bagView(interaction.guild_id, interaction.member.user.id), flags: EPHEMERAL });

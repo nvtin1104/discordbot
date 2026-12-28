@@ -38,29 +38,28 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     diemdanh: checkIn,
     hoso: cultivation.profile,
     top: cultivation.top,
-    canhgioi: cultivation.realms,
-    chiso: cultivation.stats,
     dotpha: cultivation.breakthroughInfo,
     cuahang: shop.open,
-    mua: shop.buyCommand,
     tuido: shop.bag,
     banxidach: games.openTable,
     oantuti: games.duel,
     taixiu: games.taixiu,
     baucua: games.baucua,
     chuyenlinhthach: members.transfer,
-    lichsu: members.history,
-    chuoiserver: members.serverStreak,
   };
+
+  /** Các nút dưới /hoso, luôn mở thông tin của người bấm. */
+  const profilePages = { chiso: cultivation.stats, canhgioi: cultivation.realms, lichsu: members.history };
 
   /** Các nút và menu ai cũng dùng được, theo phần đầu của custom_id. */
   const components = {
     duel: games.press,
     table: games.press,
     dotpha: cultivation.breakthrough,
+    hoso: (interaction, [, page]) => profilePages[page](interaction),
     stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
     drop: (interaction, [, , id]) => cultivation.claimDrop(interaction, id),
-    shop: shop.buyOne,
+    shop: (interaction, [, , item, count]) => shop.buy(interaction, item, Number(count)),
     bag: (interaction, [, action]) => shop.bagAction(interaction, action),
   };
 

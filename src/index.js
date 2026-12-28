@@ -68,6 +68,8 @@ client.once(Events.ClientReady, async (ready) => {
   if (refunded) console.log(`Đã hoàn cược ${refunded} ván dở.`);
   setInterval(() => tickVoice(features, ready.guilds.cache.values()).catch(console.error), 60_000);
   void tickFeatures();
+  // Bot đăng ký lệnh riêng cho từng máy chủ, nên lệnh chung còn sót từ trước sẽ bị hiện trùng.
+  await ready.application.commands.set([]).catch((error) => console.error('Không xóa được lệnh chung cũ:', error));
   await Promise.all(ready.guilds.cache.map(register));
   console.log(`Đã đăng nhập: ${ready.user.tag}`);
 });

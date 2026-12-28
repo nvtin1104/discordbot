@@ -21,7 +21,9 @@ function make() {
   const store = openStore(':memory:', () => dice.next.shift() ?? dice.value);
   const sent = [];
   const roles = [];
+  const blocked = new Set();
   const api = createApi(async (method, path, body) => {
+    if (blocked.has(path)) throw new Error('thiếu quyền');
     sent.push({ method, path, body: JSON.stringify(body) });
     return { id: `m${sent.length}` };
   });
@@ -38,7 +40,7 @@ function make() {
     return sent.slice(before).map(({ path, body }) => `${path} ${body}`).join('\n');
   };
   return {
-    store, features, sent, roles, dice,
+    store, features, sent, roles, dice, blocked,
     run: (user, name, options = {}) =>
       act(user, 2, { name, options: Object.entries(options).map(([key, value]) => ({ name: key, value })) }),
     press: (user, customId, values) => act(user, 3, { custom_id: customId, values }),
@@ -52,15 +54,15 @@ function make() {
         guard += 1;
       }
     },
-    quest(user = U, count = 30) {
+    quest(user = U, count = config.breakthrough.messages) {
       for (let i = 0; i < count; i += 1) store.chat(G, user, NOW + i * MINUTE);
     },
   };
 }
 
 test('tầng và viên mãn', () => {
-  assert.deepEqual(tierFromQi(0, 0), { tier: 1, current: 0, needed: 1000, full: false, extra: 0 });
-  assert.equal(tierFromQi(0, 1000).tier, 2);
+  assert.deepEqual(tierFromQi(0, 0), { tier: 1, current: 0, needed: config.realm.baseQi, full: false, extra: 0 });
+  assert.equal(tierFromQi(0, config.realm.baseQi).tier, 2);
   assert.equal(tierFromQi(0, realmCost(0) - 1).full, false);
   const over = tierFromQi(0, realmCost(0) + 7);
   assert.deepEqual([over.tier, over.full, over.extra], [12, true, 7]);
@@ -70,9 +72,9 @@ test('vượt nhiều tầng được thưởng đủ, máy chủ khác không �
   const { store } = make();
   store.adjust(G, U, 300);
   store.buy(G, U, 'tu_khi', 1);
-  const { grant } = store.useItem(G, U, 'tu_khi', NOW); // 3000: qua tầng 1 (1000) và 2 (1150)
-  assert.deepEqual([grant.before.tier, grant.after.tier, grant.reward], [1, 3, 2 * config.realm.tierPoints]);
-  assert.equal(store.getMember(G, U).points, 2 * config.realm.tierPoints);
+  const { grant } = store.useItem(G, U, 'tu_khi', NOW); // 20.000: qua tầng 1 (10.000), chưa qua tầng 2 (11.500)
+  assert.deepEqual([grant.before.tier, grant.after.tier, grant.reward], [1, 2, config.realm.tierPoints]);
+  assert.equal(store.getMember(G, U).points, config.realm.tierPoints);
   assert.equal(store.getCultivator('khac', U).qi, 0);
 });
 
@@ -108,14 +110,14 @@ test('thiếu từng điều kiện thì không đột phá được', () => {
   const status = () => store.breakthrough(G, U, NOW).status;
   store.adjust(G, U, 10_000);
   store.buy(G, U, 'truc_co', 1);
-  quest(U, 40); // nhắn trước khi viên mãn thì không tính
+  quest(U, 60); // nhắn trước khi viên mãn thì không tính
   assert.equal(store.getCultivator(G, U).quest_messages, 0);
   assert.equal(status(), 'blocked');
   fill();
   const before = store.requirements(G, U, NOW);
   assert.deepEqual([before.progress.full, before.questDone, before.hasPill], [true, false, true]);
   assert.equal(status(), 'blocked');
-  for (let i = 0; i < 60; i += 1) store.idle(G, U, 0.5, NOW); // chỉ treo máy cũng đủ nhiệm vụ
+  for (let i = 0; i < config.breakthrough.minutes; i += 1) store.idle(G, U, 0.5, NOW); // chỉ treo máy cũng đủ nhiệm vụ
   assert.equal(store.requirements(G, U, NOW).ready, true);
   assert.equal(status(), 'success');
   // Không có đan
@@ -135,9 +137,9 @@ test('thất bại: mất đan và linh khí, chờ một giờ, tăng tỉ lệ
   store.buy(G, U, 'ho_mach', 1);
   store.buy(G, U, 'pha_chuong', 1);
   assert.equal(store.useItem(G, U, 'pha_chuong', NOW).status, 'ok');
-  assert.equal(store.requirements(G, U, NOW).chance, 1);
+  assert.ok(Math.abs(store.requirements(G, U, NOW).chance - 0.95) < 1e-9);
   const { qi } = store.getCultivator(G, U);
-  // Tỉ lệ 100% thì không thể thất bại, nên thử khi chưa có Phá Chướng Đan.
+  // Có Phá Chướng Đan thì 0,9 vẫn thành công, không có thì thất bại.
   const plain = make();
   plain.fill();
   plain.quest();
@@ -147,35 +149,35 @@ test('thất bại: mất đan và linh khí, chờ một giờ, tăng tỉ lệ
   assert.equal(plain.store.useItem(G, U, 'ho_mach', NOW).status, 'ok');
   assert.equal(plain.store.useItem(G, U, 'ho_mach', NOW).status, 'active');
   const start = plain.store.getCultivator(G, U).qi;
-  plain.dice.next = [0.95];
+  plain.dice.next = [0.9];
   const failed = plain.store.breakthrough(G, U, NOW);
   assert.equal(failed.status, 'fail');
-  assert.equal(failed.lost, Math.round(realmCost(0) * 0.1 * 0.5));
+  assert.equal(failed.lost, Math.round(realmCost(0) * config.breakthrough.loss * 0.5));
   const row = plain.store.getCultivator(G, U);
   assert.deepEqual([row.realm, row.qi, row.fails, row.guard], [0, start - failed.lost, 1, 0]);
-  assert.ok(breakthroughChance(row) > 0.99);
+  assert.ok(Math.abs(breakthroughChance(row) - 0.85) < 1e-9);
   assert.equal(plain.store.bag(G, U).find(({ item }) => item === 'truc_co').count, 1);
   const points = plain.store.getMember(G, U).points;
   plain.fill();
   assert.equal(plain.store.getMember(G, U).points, points);
   assert.equal(plain.store.breakthrough(G, U, NOW + 1000).status, 'blocked');
   assert.equal(plain.store.breakthrough(G, U, NOW + config.breakthrough.waitMs).status, 'success');
-  dice.next = [0.999];
+  dice.next = [0.9];
   assert.equal(store.breakthrough(G, U, NOW).status, 'success');
   assert.equal(store.getCultivator(G, U).qi, qi - realmCost(0));
 });
 
 test('cảnh giới cuối không đột phá được nữa', () => {
   const { store, fill } = make();
-  store.adjust(G, U, 10_000_000);
+  store.adjust(G, U, 100_000_000);
   for (const [key, item] of Object.entries(ITEMS)) if (item.price) store.buy(G, U, key, 1);
   let clock = NOW;
   for (let realm = 0; realm < REALMS.length - 1; realm += 1) {
     fill();
-    for (let i = 0; i < 500; i += 1) store.idle(G, U, 1, NOW);
+    for (let i = 0; i < 1000; i += 1) store.idle(G, U, 1, NOW);
     let tries = 0;
     let result = store.breakthrough(G, U, clock);
-    while (result.status === 'fail' && tries < 20) {
+    while (result.status === 'fail' && tries < 40) {
       tries += 1;
       if (REALMS[realm + 1].pill) store.buy(G, U, REALMS[realm + 1].pill, 1);
       fill();
@@ -241,28 +243,45 @@ test('nhặt cơ duyên khi chat, tối đa mỗi ngày', () => {
   assert.ok(store.chat(G, U, NOW + 86_400_000).find);
 });
 
-test('cơ duyên chung: hẹn giờ, chỉ thả khi có kênh bot, chỉ một người nhận', async () => {
+test('cơ duyên chung: thả ở kênh đang chat, chỉ một người nhận, hết hạn thì tan', async () => {
   const { store, features, sent, press } = make();
-  await features.chatted(G, U, 'c', NOW);
-  assert.equal(features.nextDeadline(), Infinity);
   store.setChannel(G, 'bot');
-  await features.chatted(G, U, 'c', NOW + MINUTE); // chỉ hẹn giờ
+  await features.chatted(G, U, 'chat', NOW); // chỉ hẹn giờ
   assert.equal(sent.length, 0);
   const later = Date.now() + config.drop.maxWaitMs;
-  await features.chatted(G, U, 'c', later);
+  await features.chatted(G, U, 'chat', later);
   const [message] = sent;
-  assert.equal(message.path, '/channels/bot/messages');
+  assert.equal(message.path, '/channels/chat/messages');
   const customId = /drop:claim:[\w-]+/.exec(message.body)[0];
   assert.match(await press('a', customId), /nhanh tay nhận được/);
   assert.match(await press('b', customId), /đã có chủ/);
   assert.ok(store.getMember(G, 'a').points >= config.drop.minPoints);
   assert.equal(store.getMember(G, 'b').points, 0);
 
-  await features.chatted(G, U, 'c', later + config.drop.maxWaitMs);
+  await features.idled(G, [{ id: U, rate: 1 }], later + config.drop.maxWaitMs); // treo voice thì thả ở kênh bot
   await features.tick(features.nextDeadline());
-  assert.deepEqual([sent.at(-1).method, sent.at(-1).path], ['PATCH', '/channels/bot/messages/m' + (sent.length - 1)]);
+  assert.deepEqual([sent.at(-1).method, sent.at(-1).path], ['PATCH', `/channels/bot/messages/m${sent.length - 1}`]);
   assert.match(sent.at(-1).body, /tan biến/);
   assert.equal(features.nextDeadline(), Infinity);
+});
+
+test('nhặt đồ báo ở kênh đang chat, lên tầng báo ở kênh bot, chat cấm gửi thì chuyển về kênh bot', async () => {
+  const { store, features, sent, dice, blocked } = make();
+  store.setChannel(G, 'bot');
+  store.getCultivator(G, U);
+  const lucky = () => { dice.next = [0.5, 0, 0.5]; };
+  lucky();
+  await features.chatted(G, U, 'chat', NOW);
+  assert.deepEqual(sent.map(({ path }) => path), ['/channels/chat/messages']);
+  assert.match(sent[0].body, /gặp cơ duyên/);
+  blocked.add('/channels/chat/messages');
+  lucky();
+  await features.chatted(G, U, 'chat', NOW + MINUTE);
+  assert.equal(sent.at(-1).path, '/channels/bot/messages');
+  sent.length = 0;
+  for (let i = 2; sent.length === 0 && i < 100; i += 1) await features.chatted(G, U, 'chat', NOW + i * MINUTE);
+  assert.equal(sent[0].path, '/channels/bot/messages');
+  assert.match(sent[0].body, /Luyện Khí tầng 4/);
 });
 
 test('lệnh: cửa hàng, túi đồ, đột phá, báo tin và gán role', async () => {
@@ -272,9 +291,10 @@ test('lệnh: cửa hàng, túi đồ, đột phá, báo tin và gán role', asy
   assert.match(await press(U, 'shop:buy', ['linh_thao']), /không bán/);
   assert.match(await press(U, 'shop:buy', ['constructor']), /không bán/);
   store.adjust(G, U, 5000);
-  assert.match(await run(U, 'mua', { vatpham: 'tu_khi', soluong: 2 }), /Đã mua \*\*2 /);
+  assert.match(await press(U, 'shop:more:tu_khi:5'), /Đã mua \*\*5 /);
+  assert.match(await press(U, 'shop:more:tu_khi:-5'), /không bán/);
   assert.match(await press(U, 'shop:buy', ['truc_co']), /Đã mua/);
-  assert.match(await press(U, 'bag:use', ['tu_khi']), /3\.000 linh khí/);
+  assert.match(await press(U, 'bag:use', ['tu_khi']), /20\.000 linh khí/);
   assert.match(await run(U, 'dotpha'), /"disabled":true/);
   assert.match(await press(U, 'dotpha:go'), /chưa đủ điều kiện/);
   fill();
@@ -287,8 +307,8 @@ test('lệnh: cửa hàng, túi đồ, đột phá, báo tin và gán role', asy
   assert.match(await run(U, 'hoso'), /Trúc Cơ tầng/);
   assert.match(await run(U, 'top', { loai: 'canhgioi' }), /<@u>: Trúc Cơ/);
   assert.match(await run(U, 'top', { loai: 'linhthach' }), /linh thạch/);
-  assert.match(await run(U, 'canhgioi'), /👉 \*\*Trúc Cơ/);
-  assert.match(await run(U, 'chiso'), /còn lại: \*\*3\*\*/);
+  assert.match(await press(U, 'hoso:canhgioi'), /👉 \*\*Trúc Cơ/);
+  assert.match(await press(U, 'hoso:chiso'), /còn lại: \*\*3\*\*/);
 });
 
 test('bán vật phẩm nhặt được, không bán được đan', async () => {
@@ -308,7 +328,7 @@ test('bán vật phẩm nhặt được, không bán được đan', async () =>
 test('/diemdanh: nhận linh thạch và linh khí một lần mỗi ngày', async () => {
   const { run, roles } = make();
   const first = await run(U, 'diemdanh');
-  assert.match(first, /100 linh thạch\*\* và \*\*\d+ linh khí/);
+  assert.match(first, /100 linh thạch\*\* và \*\*[\d.]+ linh khí/);
   assert.equal(roles.length, 1);
   assert.match(await run(U, 'diemdanh'), /đã điểm danh/);
 });
