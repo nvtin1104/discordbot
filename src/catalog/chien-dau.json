@@ -1,0 +1,65 @@
+{
+  "moTa": "Chỉ số chiến đấu, yêu thú và tỉ thí.",
+  "chuThich": {
+    "monsters": "Tên yêu thú theo cảnh giới của người gặp",
+    "beasts": "Loại yêu thú, sức mạnh và phần thưởng ở lich-luyen.json",
+    "settings.hp": "HP, công, thủ, chí mạng của Luyện Khí tầng 1",
+    "settings.growth": "Mỗi cảnh giới mạnh gấp bao nhiêu lần",
+    "settings.tierStep": "Mỗi tầng mạnh thêm bao nhiêu phần",
+    "settings.stat": "Tác dụng của mỗi điểm chỉ số",
+    "settings.luckCrit": "Chí mạng thêm cho mỗi điểm khí vận",
+    "settings.critDamage": "Hệ số sát thương chí mạng",
+    "settings.spread": "Sát thương dao động, càng lớn thì kẻ yếu càng có cơ hội",
+    "settings.maxHaste": "% tốc đánh cộng thêm tối đa",
+    "settings.counter": "Hệ số sát thương khi khắc hệ đối thủ",
+    "pk": "Mỗi cặp chỉ được tính điểm và thưởng một trận mỗi ngày. Trận đấu chiếu lại tối đa frames lần sửa tin, cách nhau frameMs mili giây",
+    "pk.points": "Linh thạch người thắng nhận, nhân với thứ tự cảnh giới"
+  },
+  "monsters": [
+    ["Thanh Lang", "Hỏa Hồ"],
+    ["Thiết Bối Hùng", "Độc Giác Mãng"],
+    ["Xích Viêm Hổ", "Băng Tinh Chu"],
+    ["Lôi Ưng", "Huyền Quy"],
+    ["Tử Tinh Sư", "U Minh Lang"],
+    ["Phệ Hồn Điệp", "Kim Sí Điểu"],
+    ["Hư Không Thú", "Cửu Đầu Xà"],
+    ["Thôn Thiên Mãng", "Bạch Ngọc Kỳ Lân"],
+    ["Kiếp Lôi Giao", "Ma Viêm Hống"],
+    ["Tiên Hạc Đọa Ma", "Hắc Thủy Huyền Xà"],
+    ["Kim Giáp Thần Ngưu", "Thái Âm Ngọc Thỏ"],
+    ["Hỗn Độn Thú", "Cùng Kỳ"],
+    ["Thao Thiết", "Đế Giang"]
+  ],
+  "beasts": {
+    "thuong": { "label": "Yêu thú thường", "prefix": "" },
+    "tinhanh": { "label": "Yêu thú tinh anh", "prefix": "Tinh Anh " },
+    "boss": { "label": "Yêu Vương (rất mạnh)", "prefix": "Yêu Vương " }
+  },
+  "settings": {
+    "hp": 500,
+    "attack": 60,
+    "defense": 40,
+    "crit": 0.05,
+    "growth": 1.5,
+    "tierStep": 0.04,
+    "stat": 0.05,
+    "luckCrit": 0.01,
+    "maxCrit": 0.5,
+    "critDamage": 1.8,
+    "maxRounds": 40,
+    "spread": 0.5,
+    "maxHaste": 25,
+    "burnTurns": 3,
+    "slowTurns": 2,
+    "counter": 1.05
+  },
+  "pk": {
+    "frames": 8,
+    "frameMs": 1500,
+    "waitMs": 300000,
+    "answerMs": 120000,
+    "winScore": 2,
+    "loseScore": 1,
+    "points": 50
+  }
+}

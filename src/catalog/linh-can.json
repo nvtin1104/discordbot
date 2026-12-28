@@ -1,0 +1,45 @@
+{
+  "moTa": "Linh căn, phẩm cấp và phương thuốc thay đổi linh căn.",
+  "chuThich": {
+    "roots": "Theo số hệ, từ 5 hệ xuống 1. speed: hệ số tốc độ tu luyện",
+    "defaultRoot": "Vị trí trong roots của người mới (Tứ linh căn)",
+    "grades": "Phẩm cấp, speed nhân với hệ số theo số hệ",
+    "recipes": "item: dị vật cần dùng. Khóa được lưu trong cơ sở dữ liệu, không được đổi",
+    "settings.gradeCosts": "Số dị vật để nâng cấp, theo phẩm cấp hiện tại",
+    "settings.removeCosts": "Số dị vật để loại bỏ một hệ, theo số hệ hiện tại từ 5 xuống",
+    "settings.addCost": "Số dị vật để bổ sung một hệ",
+    "settings.changeCost": "Số dị vật để đổi một hệ",
+    "settings.cores": "Yêu Đan mỗi lần luyện",
+    "settings.secretRealmChance": "Tỉ lệ rơi Đan Phương hoặc dị vật ở bí cảnh, mỗi người",
+    "settings.bossChance": "Tỉ lệ rơi khi hạ Yêu Vương"
+  },
+  "roots": [
+    { "name": "Ngũ linh căn", "speed": 1 },
+    { "name": "Tứ linh căn", "speed": 1.1 },
+    { "name": "Tam linh căn", "speed": 1.2 },
+    { "name": "Song linh căn", "speed": 1.3 },
+    { "name": "Đơn linh căn", "speed": 1.4 }
+  ],
+  "defaultRoot": 1,
+  "grades": [
+    { "name": "Sơ cấp", "speed": 1 },
+    { "name": "Trung cấp", "speed": 1.1 },
+    { "name": "Cao cấp", "speed": 1.25 },
+    { "name": "Thiên cấp", "speed": 1.5 }
+  ],
+  "recipes": {
+    "nang": { "name": "Thăng Linh Phương", "emoji": "🌟", "item": "thien_linh_qua", "note": "nâng một phẩm cấp" },
+    "bo": { "name": "Bổ Linh Phương", "emoji": "➕", "item": "ngu_sac_thach", "note": "bổ sung một hệ còn thiếu" },
+    "tru": { "name": "Trừ Linh Phương", "emoji": "✂️", "item": "hoa_linh_hoa", "note": "loại bỏ một hệ" },
+    "hoan": { "name": "Hoán Linh Phương", "emoji": "🔄", "item": "hon_nguyen_dich", "note": "đổi một hệ sang hệ khác" }
+  },
+  "settings": {
+    "gradeCosts": [3, 8, 20],
+    "removeCosts": [1, 3, 8, 20],
+    "addCost": 2,
+    "changeCost": 2,
+    "cores": 1,
+    "secretRealmChance": 0.35,
+    "bossChance": 0.3
+  }
+}

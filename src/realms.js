@@ -1,43 +1,21 @@
+import roots from './catalog/linh-can.json' with { type: 'json' };
+import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
+import catalog from './catalog/canh-gioi.json' with { type: 'json' };
 import { config } from './config.js';
 import { BUFFS, ITEMS } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { ELEMENTS, elementsOf, techniqueBonus } from './techniques.js';
 
 /** Các cảnh giới từ thấp đến cao. `pill` là đan bắt buộc để đột phá LÊN cảnh giới đó. */
-export const REALMS = [
-  { name: 'Luyện Khí', world: 'Nhân giới' },
-  { name: 'Trúc Cơ', world: 'Nhân giới', pill: 'truc_co' },
-  { name: 'Kim Đan', world: 'Nhân giới', pill: 'ket_dan' },
-  { name: 'Nguyên Anh', world: 'Nhân giới', pill: 'ket_anh' },
-  { name: 'Hóa Thần', world: 'Nhân giới', pill: 'hoa_than' },
-  { name: 'Luyện Hư', world: 'Linh giới', pill: 'pha_hu' },
-  { name: 'Hợp Thể', world: 'Linh giới', pill: 'hop_the' },
-  { name: 'Đại Thừa', world: 'Linh giới', pill: 'dai_thua' },
-  { name: 'Độ Kiếp', world: 'Linh giới', pill: 'do_kiep' },
-  { name: 'Chân Tiên', world: 'Tiên giới', pill: 'phi_thang' },
-  { name: 'Kim Tiên', world: 'Tiên giới', pill: 'tien_dan' },
-  { name: 'Đại La', world: 'Tiên giới', pill: 'tien_dan' },
-  { name: 'Đạo Tổ', world: 'Tiên giới', pill: 'tien_dan' },
-];
-export const TIERS = 12;
+export const REALMS = catalog.realms;
+export const TIERS = catalog.tiers;
 
 /** Linh căn theo số hệ. Bậc đầu có đủ 5 hệ, mỗi bậc sau ít đi một hệ. */
-export const ROOTS = [
-  { name: 'Ngũ linh căn', speed: 1 },
-  { name: 'Tứ linh căn', speed: 1.1 },
-  { name: 'Tam linh căn', speed: 1.2 },
-  { name: 'Song linh căn', speed: 1.3 },
-  { name: 'Đơn linh căn', speed: 1.4 },
-];
+export const ROOTS = roots.roots;
 /** Ai cũng bắt đầu bằng Tứ linh căn sơ cấp. */
-export const DEFAULT_ROOT = 1;
+export const DEFAULT_ROOT = roots.defaultRoot;
 /** Phẩm cấp linh căn, `speed` nhân với tốc độ theo số hệ. */
-export const ROOT_GRADES = [
-  { name: 'Sơ cấp', speed: 1 },
-  { name: 'Trung cấp', speed: 1.1 },
-  { name: 'Cao cấp', speed: 1.25 },
-  { name: 'Thiên cấp', speed: 1.5 },
-];
+export const ROOT_GRADES = roots.grades;
 export const rootSpeed = ({ root, root_grade: grade }) => ROOTS[root].speed * ROOT_GRADES[grade].speed;
 
 /** Số hệ của một bậc linh căn. */
@@ -48,23 +26,14 @@ export const rootLabel = ({ root, root_grade: grade, elements }) =>
     .join(', ')})`;
 
 /** Chỉ số cộng bằng điểm tiềm năng. Khóa cũng là tên cột trong cơ sở dữ liệu. */
-export const STATS = {
-  ngo_tinh: { name: 'Ngộ tính', emoji: '🧠', note: 'linh khí khi nhắn tin, công' },
-  can_cot: { name: 'Căn cốt', emoji: '🦴', note: 'linh khí khi treo voice, thủ' },
-  khi_van: { name: 'Khí vận', emoji: '🍀', note: 'cơ duyên, tỉ lệ đột phá, chí mạng' },
-  the_phach: { name: 'Thể phách', emoji: '💪', note: 'HP, giảm linh khí mất khi đột phá thất bại' },
-};
+export const STATS = attributes.stats;
 
 /**
  * Cấp đột phá. `qi`: linh khí phải tích trữ và tiêu hao, so với yêu cầu gốc của cảnh giới.
  * `activities`: số loại hoạt động phải làm thêm. `chance`: cộng vào tỉ lệ thành công.
  * Còn lại là phần thưởng vĩnh viễn, cộng dồn qua mỗi lần đột phá (speed, hp, attack, defense tính theo %).
  */
-export const PATHS = {
-  nhan: { name: 'Nhân đạo', emoji: '🌱', qi: 1, activities: 0, chance: 0, potential: 3, speed: 0, hp: 5, attack: 3, defense: 3 },
-  dia: { name: 'Địa đạo', emoji: '⛰️', qi: 1.5, activities: 0, chance: -0.1, potential: 5, speed: 5, hp: 12, attack: 8, defense: 8 },
-  thien: { name: 'Thiên đạo', emoji: '⚡', qi: 2.2, activities: 1, chance: -0.2, potential: 8, speed: 12, hp: 25, attack: 15, defense: 15 },
-};
+export const PATHS = catalog.paths;
 
 /** Linh khí cần để đi hết một tầng (1-12) của cảnh giới. */
 export function tierCost(realm, tier) {
@@ -91,7 +60,7 @@ export function tierFromQi(realm, qi) {
   return { tier: TIERS, current: needed, needed, full: true, extra: current };
 }
 
-const STAGES = ['sơ kỳ', 'trung kỳ', 'hậu kỳ', 'đỉnh phong'];
+const STAGES = catalog.stages;
 export function realmName(realm, { tier, full }) {
   return `${REALMS[realm].name} ${full ? 'viên mãn' : `tầng ${tier} (${STAGES[Math.floor((tier - 1) / 3)]})`}`;
 }

@@ -1,0 +1,60 @@
+{
+  "moTa": "Kỹ năng chiến đấu. Khóa được lưu trong cơ sở dữ liệu, không được đổi.",
+  "chuThich": {
+    "types": "cooldown: số lượt của mình giữa hai lần tung. Bị động có tác dụng ngay khi học, không chiếm ô",
+    "defaultSkill": "Kỹ năng ai cũng có",
+    "skills": "power: nhân sát thương đòn đó. pierce: bỏ qua phần thủ. heal, shield: theo HP tối đa. slow: giảm tốc đánh đối thủ. burn: theo công, mỗi lượt. bonus: % của bị động",
+    "settings.prices": "Giá bán, loại khác học từ Ngọc Giản",
+    "settings.slotLevels": "Cấp công pháp mở từng ô",
+    "settings.expStep": "Cấp n cần thêm expStep × (n - 1) thuần thục",
+    "settings.levelBonus": "Mỗi cấp tăng tác dụng",
+    "settings.bookExp": "Thuần thục khi học trùng Ngọc Giản",
+    "settings.book": "Trọng số loại kỹ năng trong Ngọc Giản",
+    "settings.ownElement": "Tỉ lệ Ngọc Giản ra đúng hệ linh căn"
+  },
+  "types": {
+    "main": { "name": "Kỹ năng chính", "cooldown": 4 },
+    "sub": { "name": "Kỹ năng phụ", "cooldown": 6 },
+    "ultimate": { "name": "Tuyệt kỹ", "cooldown": 7 },
+    "passive": { "name": "Bị động" }
+  },
+  "defaultSkill": "vo_1",
+  "skills": {
+    "kim_1": { "name": "Kim Quang Trảm", "element": "kim", "type": "main", "power": 1.4, "pierce": 0.4 },
+    "kim_2": { "name": "Vạn Kiếm Tề Phát", "element": "kim", "type": "sub", "power": 1.55, "pierce": 0.4 },
+    "kim_3": { "name": "Kim Cang Phục Ma", "element": "kim", "type": "ultimate", "power": 1.8, "pierce": 0.5 },
+    "kim_tam": { "name": "Kiếm Tâm", "element": "kim", "type": "passive", "bonus": { "crit": 2 } },
+    "moc_1": { "name": "Vạn Đằng Triền", "element": "moc", "type": "main", "power": 1.1, "heal": 0.04 },
+    "moc_2": { "name": "Khô Mộc Phùng Xuân", "element": "moc", "type": "sub", "power": 1.2, "heal": 0.055 },
+    "moc_3": { "name": "Thanh Đế Ấn", "element": "moc", "type": "ultimate", "power": 1.35, "heal": 0.07 },
+    "moc_tam": { "name": "Sinh Cơ", "element": "moc", "type": "passive", "bonus": { "hp": 3 } },
+    "thuy_1": { "name": "Thủy Tiễn", "element": "thuy", "type": "main", "power": 1.35, "slow": 0.1 },
+    "thuy_2": { "name": "Băng Phong Thiên Lý", "element": "thuy", "type": "sub", "power": 1.7, "slow": 0.12 },
+    "thuy_3": { "name": "Bắc Minh Thôn Hải", "element": "thuy", "type": "ultimate", "power": 2, "slow": 0.15 },
+    "thuy_tam": { "name": "Nhu Thủy", "element": "thuy", "type": "passive", "bonus": { "defense": 5 } },
+    "hoa_1": { "name": "Hỏa Cầu Thuật", "element": "hoa", "type": "main", "power": 1.1, "burn": 0.14 },
+    "hoa_2": { "name": "Hỏa Long Phá", "element": "hoa", "type": "sub", "power": 1.2, "burn": 0.16 },
+    "hoa_3": { "name": "Cửu Dương Phần Thế", "element": "hoa", "type": "ultimate", "power": 1.35, "burn": 0.18 },
+    "hoa_tam": { "name": "Nhiệt Huyết", "element": "hoa", "type": "passive", "bonus": { "haste": 2 } },
+    "tho_1": { "name": "Địa Thứ", "element": "tho", "type": "main", "power": 1.1, "shield": 0.045 },
+    "tho_2": { "name": "Thái Sơn Áp Đỉnh", "element": "tho", "type": "sub", "power": 1.2, "shield": 0.06 },
+    "tho_3": { "name": "Thiên Băng Địa Liệt", "element": "tho", "type": "ultimate", "power": 1.25, "shield": 0.07 },
+    "tho_tam": { "name": "Bàn Thạch", "element": "tho", "type": "passive", "bonus": { "defense": 3 } },
+    "vo_1": { "name": "Linh Khí Chưởng", "element": null, "type": "main", "power": 1.5 },
+    "vo_2": { "name": "Tụ Linh Chỉ", "element": null, "type": "main", "power": 1.6 },
+    "vo_3": { "name": "Hư Không Chỉ", "element": null, "type": "sub", "power": 1.75 },
+    "vo_4": { "name": "Hỗn Nguyên Nhất Khí", "element": null, "type": "sub", "power": 1.85 },
+    "vo_5": { "name": "Hồng Mông Khai Thiên", "element": null, "type": "ultimate", "power": 2.15 },
+    "vo_tam": { "name": "Tĩnh Tâm", "element": null, "type": "passive", "bonus": { "hp": 2 } }
+  },
+  "settings": {
+    "prices": { "main": 600, "passive": 1000 },
+    "slotLevels": [1, 4, 8],
+    "maxLevel": 5,
+    "expStep": 150,
+    "levelBonus": 0.05,
+    "bookExp": 150,
+    "book": { "sub": 75, "ultimate": 25 },
+    "ownElement": 0.7
+  }
+}

@@ -1,3 +1,4 @@
+import catalog from './catalog/chien-dau.json' with { type: 'json' };
 import { config } from './config.js';
 import { gearBonus } from './gear.js';
 import { physiqueBonus } from './physiques.js';
@@ -6,18 +7,8 @@ import { SKILLS, skillAt } from './skills.js';
 import { TECHNIQUES, beats, techniqueBonus } from './techniques.js';
 
 /** Yêu thú theo cảnh giới của người gặp. */
-const MONSTERS = [
-  ['Thanh Lang', 'Hỏa Hồ'], ['Thiết Bối Hùng', 'Độc Giác Mãng'], ['Xích Viêm Hổ', 'Băng Tinh Chu'],
-  ['Lôi Ưng', 'Huyền Quy'], ['Tử Tinh Sư', 'U Minh Lang'], ['Phệ Hồn Điệp', 'Kim Sí Điểu'],
-  ['Hư Không Thú', 'Cửu Đầu Xà'], ['Thôn Thiên Mãng', 'Bạch Ngọc Kỳ Lân'], ['Kiếp Lôi Giao', 'Ma Viêm Hống'],
-  ['Tiên Hạc Đọa Ma', 'Hắc Thủy Huyền Xà'], ['Kim Giáp Thần Ngưu', 'Thái Âm Ngọc Thỏ'],
-  ['Hỗn Độn Thú', 'Cùng Kỳ'], ['Thao Thiết', 'Đế Giang'],
-];
-export const BEASTS = {
-  thuong: { label: 'Yêu thú thường', prefix: '' },
-  tinhanh: { label: 'Yêu thú tinh anh', prefix: 'Tinh Anh ' },
-  boss: { label: 'Yêu Vương (rất mạnh)', prefix: 'Yêu Vương ' },
-};
+const MONSTERS = catalog.monsters;
+export const BEASTS = catalog.beasts;
 
 /** Chỉ số gốc theo cảnh giới và tầng, chưa tính cộng thêm. */
 function base(row) {
