@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
+import { REALMS } from '../realms.js';
 import { button, fields, option, row, textInput } from './api.js';
 
 const ADMINISTRATOR = 1n << 3n;
@@ -11,7 +12,7 @@ export const isAdmin = (interaction) =>
 
 /** Kênh chọn được trên bảng cài đặt. */
 const CHANNELS = {
-  bot: 'Kênh bot (dùng lệnh, báo lên level)',
+  bot: 'Kênh bot (dùng lệnh, báo tu luyện)',
   welcome: 'Kênh chào mừng',
   predict: 'Kênh dự đoán',
 };
@@ -23,7 +24,7 @@ export function createSetup({ store, api, memberWelcome }) {
     name === 'bot' ? store.setChannel(guildId, value) : store.setOption(guildId, `${name}_channel`, value);
 
   function settingsEmbed(guildId) {
-    const roles = store.getLevelRoles(guildId).map((item) => `Level ${item.level}: <@&${item.role_id}>`);
+    const roles = store.getRealmRoles(guildId).map((item) => `${REALMS[item.realm].name}: <@&${item.role_id}>`);
     const { goal } = store.serverStatus(guildId, Date.now());
     const setup = getChannel(guildId, 'setup');
     const channels = Object.entries(CHANNELS).map(([name, label]) => {
@@ -140,12 +141,12 @@ export function createSetup({ store, api, memberWelcome }) {
     const guildId = interaction.guild_id;
     const target = option(interaction, 'thanhvien');
     if (interaction.data.resolved?.users?.[target]?.bot) {
-      await api.whisper(interaction, 'Bot không có điểm.');
+      await api.whisper(interaction, 'Bot không có linh thạch.');
       return;
     }
-    const change = store.adjust(guildId, target, option(interaction, 'sodiem'));
+    const change = store.adjust(guildId, target, option(interaction, 'soluong'));
     const { points } = store.getMember(guildId, target);
-    const text = `${change < 0 ? 'trừ' : 'cộng'} **${number(Math.abs(change))} điểm** của <@${target}>, hiện có **${number(points)}**.`;
+    const text = `${change < 0 ? 'trừ' : 'cộng'} **${number(Math.abs(change))} linh thạch** của <@${target}>, hiện có **${number(points)}**.`;
     await api.whisper(interaction, `Đã ${text}`);
     await notify(guildId, `📝 <@${interaction.member.user.id}> đã ${text}`);
   }
@@ -158,7 +159,7 @@ export function createSetup({ store, api, memberWelcome }) {
     async command(interaction, guild) {
       const sub = interaction.data.options[0].name;
       if (sub === 'setup') await openSetup(interaction, guild);
-      else if (sub === 'diem') await adjust(interaction);
+      else if (sub === 'linhthach') await adjust(interaction);
       else {
         await api.reply(interaction, { embeds: [settingsEmbed(interaction.guild_id)], flags: 64 });
       }

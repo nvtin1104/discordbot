@@ -1,6 +1,6 @@
 # discordbot
 
-Bot Discord điểm danh, tính level theo hoạt động, chào thành viên mới, chơi game và dự đoán bằng điểm ảo. Không cần boost máy chủ.
+Bot Discord tu tiên: nhắn tin, treo voice và điểm danh để tích linh khí, đột phá cảnh giới, mua đan dược. Có thêm chào thành viên mới, game và dự đoán bằng linh thạch ảo. Không cần boost máy chủ.
 
 ## Cài đặt
 
@@ -21,24 +21,29 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | Lệnh | Công dụng |
 |---|---|
 | `/diemdanh` | Điểm danh mỗi ngày, đổi ngày lúc 0h giờ Việt Nam |
-| `/level [thanhvien]` | Xem level, XP, điểm và chuỗi ngày |
-| `/top loai` | 10 người đứng đầu theo level hoặc điểm |
+| `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch, linh căn và chỉ số |
+| `/dotpha` | Xem điều kiện và đột phá lên cảnh giới mới |
+| `/canhgioi` | Danh sách cảnh giới và đan dược cần có |
+| `/chiso` | Cộng điểm tiềm năng vào chỉ số |
+| `/cuahang`, `/mua vatpham [soluong]` | Xem cửa hàng và mua đan dược |
+| `/tuido` | Dùng đan dược, bán vật phẩm nhặt được |
+| `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
 | `/xidach cuoc` | Chơi xì dách với bot |
 | `/banxidach cuoc [moi1-3]` | Mở bàn xì dách 2-6 người, mời người khác cùng đấu với nhà cái |
 | `/oantuti doithu cuoc` | Thách một người oẳn tù tì |
 | `/taixiu cua cuoc` | Đoán tổng 3 xúc xắc |
 | `/baucua con cuoc` | Bầu cua tôm cá |
-| `/chuyendiem thanhvien sodiem` | Chuyển điểm cho người khác |
-| `/lichsu` | Xem các lần cộng, trừ điểm gần đây |
+| `/chuyenlinhthach thanhvien soluong` | Chuyển linh thạch cho người khác |
+| `/lichsu` | Xem các lần cộng, trừ linh thạch gần đây |
 | `/chuoiserver` | Xem chuỗi điểm danh của cả máy chủ |
 | `/caidat setup [kenh]` | Tạo kênh setup có bảng cài đặt |
-| `/caidat diem` | Cộng hoặc trừ điểm của thành viên |
-| `/caidat kenh` | Chọn kênh bot: nơi dùng lệnh và nhận thông báo lên level |
-| `/caidat role-moc` | Tặng role khi đạt level |
+| `/caidat linhthach` | Cộng hoặc trừ linh thạch của thành viên |
+| `/caidat kenh` | Chọn kênh bot: nơi dùng lệnh và nhận thông báo tu luyện, cơ duyên |
+| `/caidat role-moc` | Tặng role khi đạt cảnh giới |
 | `/caidat xoa-moc` | Bỏ một mốc |
 | `/caidat xem` | Xem cài đặt |
 
-`/caidat` mặc định chỉ dành cho người có quyền Manage Server. Khi đã chọn kênh bot, mọi lệnh khác chỉ dùng được ở kênh đó, kể cả với quản trị viên. Nếu chưa chọn, lệnh dùng được ở mọi kênh và bot thông báo ngay tại kênh thành viên đang chat; lên level nhờ voice thì không thông báo.
+`/caidat` mặc định chỉ dành cho người có quyền Manage Server. Khi đã chọn kênh bot, mọi lệnh khác chỉ dùng được ở kênh đó, kể cả với quản trị viên. Nếu chưa chọn, lệnh dùng được ở mọi kênh và bot thông báo ngay tại kênh thành viên đang chat; lên tầng nhờ voice thì không thông báo và không có cơ duyên chung.
 
 Muốn dùng role mốc, hãy kéo role của bot lên trên các role đó. Bot không nhận role có quyền riêng.
 
@@ -52,18 +57,34 @@ Muốn dùng role mốc, hãy kéo role của bot lên trên các role đó. Bot
 
 Bot cũng báo ở đây khi có người đổi cài đặt hoặc khi dự đoán cần chốt. Chỉ người có quyền Manage Server bấm được các nút này.
 
-**Chào thành viên mới:** cần chọn kênh chào mừng. Bot dùng Server Members Intent nếu đã bật, bật xong hãy khởi động lại bot. Nếu chưa bật, bot dựa vào tin nhắn hệ thống báo có người vào, nên máy chủ phải bật tin nhắn này ở **Server Settings → Engagement** và bot phải xem được kênh đó. Người bot chưa từng gặp được tặng 100 điểm, vào lại không nhận thêm.
+**Chào thành viên mới:** cần chọn kênh chào mừng. Bot dùng Server Members Intent nếu đã bật, bật xong hãy khởi động lại bot. Nếu chưa bật, bot dựa vào tin nhắn hệ thống báo có người vào, nên máy chủ phải bật tin nhắn này ở **Server Settings → Engagement** và bot phải xem được kênh đó. Người bot chưa từng gặp được tặng 100 linh thạch, vào lại không nhận thêm.
 
-**Dự đoán:** quản trị nhập câu hỏi, 2-10 phương án, điểm thưởng và thời gian đóng. Bot đăng vào kênh dự đoán, thành viên bấm chọn miễn phí và đổi được cho đến khi đóng. Khi quản trị chốt kết quả, người đoán đúng được cộng điểm. Không hoàn tác được sau khi chốt. Tối đa 5 dự đoán chờ kết quả cùng lúc.
+**Dự đoán:** quản trị nhập câu hỏi, 2-10 phương án, linh thạch thưởng và thời gian đóng. Bot đăng vào kênh dự đoán, thành viên bấm chọn miễn phí và đổi được cho đến khi đóng. Khi quản trị chốt kết quả, người đoán đúng được cộng linh thạch. Không hoàn tác được sau khi chốt. Tối đa 5 dự đoán chờ kết quả cùng lúc.
 
-## XP và điểm
+## Tu luyện
 
-- **XP** quyết định level: nhắn tin 15–25 (tối đa một lần mỗi phút), voice 10 mỗi phút khi có từ 2 người, điểm danh 50.
-- **Điểm** dùng để chơi bài: điểm danh 100, thêm 10 cho mỗi ngày liên tiếp (tối đa thêm 100), lên level được level mới × 50.
-- **Mốc chuỗi:** điểm danh liên tiếp 7, 30, 100 ngày được thưởng thêm 200, 1.000, 5.000 điểm.
-- **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 3) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 điểm, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
+Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Kim Đan, Nguyên Anh, Hóa Thần, Luyện Hư, Hợp Thể, Đại Thừa, Độ Kiếp, Chân Tiên, Kim Tiên, Đại La, Đạo Tổ.
 
-Điểm chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`.
+**Linh khí** (trước khi nhân với tốc độ tu luyện):
+
+- Nhắn tin 150–250, tối đa một lần mỗi phút. Điểm danh 500.
+- Treo voice 100 mỗi phút. Ở một mình hoặc tắt tiếng được 50, kênh AFK không tính.
+- Tốc độ tăng theo cảnh giới, linh căn (ngẫu nhiên lúc đầu) và chỉ số.
+- Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
+
+**Đột phá** cần viên mãn, làm xong nhiệm vụ (nhắn đủ tin **hoặc** treo voice đủ phút, tính từ lúc viên mãn) và có đan dược ở một số cảnh giới. Có thể thất bại: mất đan và một phần linh khí, không tụt cảnh giới, chờ 1 giờ rồi thử lại với tỉ lệ cao hơn. Thành công được linh thạch và 3 điểm tiềm năng.
+
+**Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Nếu đã chọn kênh bot, mỗi 2–4 giờ lúc có người hoạt động, bot thả một cơ duyên ở đó, ai bấm trước thì được.
+
+## Linh thạch
+
+- Điểm danh 100, thêm 10 cho mỗi ngày liên tiếp (tối đa thêm 100). Lên tầng mới được 40 × thứ tự cảnh giới.
+- **Mốc chuỗi:** điểm danh liên tiếp 7, 30, 100 ngày được thưởng thêm 200, 1.000, 5.000 linh thạch.
+- **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 3) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 linh thạch, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
+
+Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`, đan dược và giá trong `src/items.js`, tên cảnh giới trong `src/realms.js`.
+
+**Nâng cấp từ bản level cũ:** điểm cũ thành linh thạch, chuỗi điểm danh giữ nguyên, mọi người tu luyện lại từ Luyện Khí tầng 1. Role mốc theo level không còn tác dụng, hãy đặt lại bằng `/caidat role-moc`.
 
 ## Luật xì dách
 

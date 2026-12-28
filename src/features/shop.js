@@ -1,0 +1,130 @@
+import { config } from '../config.js';
+import { COLOR, number } from '../format.js';
+import { ITEMS, itemLabel } from '../items.js';
+import { ROOTS, realmName } from '../realms.js';
+import { option, row } from './api.js';
+
+const EPHEMERAL = 64;
+
+/** Cửa hàng và túi đồ. `report` báo khi đan dược giúp lên tầng. */
+export function createShop({ store, api, report }) {
+  const sellable = Object.entries(ITEMS).filter(([, item]) => item.price);
+  const balance = (guildId, userId) => `💎 Hiện có: **${number(store.getMember(guildId, userId).points)} linh thạch**`;
+  const select = (customId, placeholder, options) =>
+    row({ type: 3, custom_id: customId, placeholder, options, min_values: 1, max_values: 1 });
+  const choice = (item, description) => ({
+    label: ITEMS[item].name,
+    value: item,
+    description,
+    emoji: { name: ITEMS[item].emoji },
+  });
+
+  function bagView(guildId, userId, note = '') {
+    const bag = store.bag(guildId, userId);
+    const usable = bag.filter(({ item }) => ITEMS[item].use);
+    const loot = bag.filter(({ item }) => ITEMS[item].sell);
+    const lines = bag.map(({ item, count }) => `${itemLabel(item)} ×**${number(count)}**: ${ITEMS[item].note}`);
+    return {
+      embeds: [
+        {
+          color: COLOR,
+          title: '🎒 Túi đồ',
+          description: `${note ? `${note}\n\n` : ''}${balance(guildId, userId)}\n\n${lines.join('\n') || 'Túi trống. Ghé `/cuahang` hoặc chờ cơ duyên nhé.'}`,
+        },
+      ],
+      components: [
+        ...(usable.length
+          ? [select('bag:use', 'Dùng 1 vật phẩm', usable.map(({ item }) => choice(item, ITEMS[item].note)))]
+          : []),
+        ...(loot.length
+          ? [
+              select(
+                'bag:sell',
+                'Bán hết một loại',
+                loot.map(({ item, count }) => choice(item, `Bán ${number(count)} được ${number(count * ITEMS[item].sell)} linh thạch`)),
+              ),
+            ]
+          : []),
+      ],
+    };
+  }
+
+  async function buy(interaction, item, count) {
+    const { guild_id: guildId, member } = interaction;
+    const userId = member.user.id;
+    if (!sellable.some(([key]) => key === item)) {
+      await api.whisper(interaction, 'Cửa hàng không bán món này.');
+      return;
+    }
+    const cost = number(ITEMS[item].price * count);
+    await api.whisper(
+      interaction,
+      store.buy(guildId, userId, item, count)
+        ? `Đã mua **${number(count)} ${itemLabel(item)}** với **${cost} linh thạch**. Xem ở \`/tuido\`.\n${balance(guildId, userId)}`
+        : `Không đủ linh thạch, cần **${cost}**.\n${balance(guildId, userId)}`,
+    );
+  }
+
+  return {
+    async open(interaction) {
+      await api.reply(interaction, {
+        embeds: [
+          {
+            color: COLOR,
+            title: '🏪 Cửa hàng đan dược',
+            description: [
+              balance(interaction.guild_id, interaction.member.user.id),
+              '',
+              ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(item.price)}** linh thạch. ${item.note}`),
+              `\nĐan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua nhiều một lần bằng \`/mua\`.`,
+            ].join('\n'),
+          },
+        ],
+        components: [
+          select('shop:buy', 'Mua 1 viên', sellable.map(([key, item]) => choice(key, `${number(item.price)} linh thạch`))),
+        ],
+        flags: EPHEMERAL,
+      });
+    },
+
+    buyCommand: (interaction) => buy(interaction, option(interaction, 'vatpham'), option(interaction, 'soluong') ?? 1),
+    buyOne: (interaction) => buy(interaction, interaction.data.values[0], 1),
+
+    async bag(interaction) {
+      await api.reply(interaction, { ...bagView(interaction.guild_id, interaction.member.user.id), flags: EPHEMERAL });
+    },
+
+    async bagAction(interaction, action) {
+      const { guild_id: guildId, channel_id: channelId, member } = interaction;
+      const userId = member.user.id;
+      const item = interaction.data.values[0];
+      if (!Object.hasOwn(ITEMS, item)) return;
+      const label = itemLabel(item);
+      if (action === 'sell') {
+        const { count, points } = ITEMS[item].sell ? store.sellAll(guildId, userId, item) : { count: 0 };
+        const note = count
+          ? `Đã bán ${number(count)} ${label}, được **${number(points)} linh thạch**.`
+          : 'Bạn không còn món này.';
+        await api.update(interaction, bagView(guildId, userId, note));
+        return;
+      }
+      const result = store.useItem(guildId, userId, item, Date.now());
+      const notes = {
+        none: 'Bạn không còn món này.',
+        limit: `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
+        active: `${label} vẫn đang có tác dụng, chưa cần dùng thêm.`,
+      };
+      let note = notes[result.status];
+      if (result.grant) {
+        const { amount, realm, after } = result.grant;
+        note = `Đã dùng ${label}, nhận **${number(amount)} linh khí**. Hiện tại: **${realmName(realm, after)}**.`;
+      } else if (result.status === 'ok') {
+        note = ITEMS[item].use.root
+          ? `Đã dùng ${label}, linh căn mới: **${ROOTS[result.row.root].name}**.`
+          : `Đã dùng ${label}, có tác dụng ở lần đột phá tới.`;
+      }
+      await api.update(interaction, bagView(guildId, userId, note));
+      if (result.grant) await report(guildId, userId, result.grant, channelId);
+    },
+  };
+}

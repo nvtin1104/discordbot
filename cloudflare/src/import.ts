@@ -5,6 +5,9 @@ export type ImportData = {
 	level_roles: Array<Row>;
 	guild_options?: Array<Row>;
 	server_streaks?: Array<Row>;
+	cultivators?: Array<Row>;
+	inventory?: Array<Row>;
+	realm_roles?: Array<Row>;
 };
 
 const COLUMNS = {
@@ -13,10 +16,43 @@ const COLUMNS = {
 	level_roles: ["guild_id", "level", "role_id"],
 	guild_options: ["guild_id", "name", "value"],
 	server_streaks: ["guild_id", "streak", "last_day"],
+	cultivators: [
+		"guild_id",
+		"user_id",
+		"realm",
+		"qi",
+		"best_tier",
+		"root",
+		"potential",
+		"ngo_tinh",
+		"can_cot",
+		"khi_van",
+		"the_phach",
+		"quest_messages",
+		"quest_minutes",
+		"fails",
+		"retry_at",
+		"boost",
+		"guard",
+		"day",
+		"pills_today",
+		"finds_today",
+	],
+	inventory: ["guild_id", "user_id", "item", "count"],
+	realm_roles: ["guild_id", "realm", "role_id"],
 } as const;
-const TABLES = ["members", "settings", "level_roles", "guild_options", "server_streaks"] as const;
+const TABLES = [
+	"members",
+	"settings",
+	"level_roles",
+	"guild_options",
+	"server_streaks",
+	"cultivators",
+	"inventory",
+	"realm_roles",
+] as const;
 
-/** Nhận dữ liệu từ bot cũ, chỉ khi nơi này chưa có thành viên nào để không ghi đè điểm. */
+/** Nhận dữ liệu từ bot cũ, chỉ khi nơi này chưa có thành viên nào để không ghi đè dữ liệu. */
 export function importData(storage: DurableObjectStorage, data: ImportData): string {
 	const { sql } = storage;
 	return storage.transactionSync(() => {
@@ -34,7 +70,7 @@ export function importData(storage: DurableObjectStorage, data: ImportData): str
 				);
 			}
 		}
-		return `Đã nhập ${data.members.length} thành viên, ${data.settings.length} cài đặt, ${data.level_roles.length} role mốc.`;
+		return `Đã nhập ${data.members.length} thành viên, ${data.settings.length} cài đặt, ${data.realm_roles?.length ?? 0} role mốc.`;
 	});
 }
 

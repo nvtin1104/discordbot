@@ -12,11 +12,11 @@ import { autoFinish, canStand, compare, hit, kind, payout, score, stand, startGa
 
 export const data = new SlashCommandBuilder()
   .setName('xidach')
-  .setDescription('Chơi xì dách với bot bằng điểm')
+  .setDescription('Chơi xì dách với bot bằng linh thạch')
   .addIntegerOption((option) =>
     option
       .setName('cuoc')
-      .setDescription('Số điểm cược')
+      .setDescription('Số linh thạch cược')
       .setRequired(true)
       .setMinValue(config.blackjack.minBet)
       .setMaxValue(config.blackjack.maxBet),
@@ -36,7 +36,7 @@ function view(hand, points, note) {
   const embed = new EmbedBuilder()
     .setColor(COLOR)
     .setTitle('🃏 Xì dách')
-    .setDescription(`<@${userId}> cược **${number(bet)} điểm**`)
+    .setDescription(`<@${userId}> cược **${number(bet)} linh thạch**`)
     .addFields(
       { name: `Bài của bạn (${summary(game.player)})`, value: show(game.player) },
       game.over
@@ -54,7 +54,7 @@ function view(hand, points, note) {
     );
     return { embeds: [embed], components: [row] };
   }
-  embed.addFields({ name: 'Kết quả', value: `${note}\n💰 Điểm hiện có: **${number(points)}**` });
+  embed.addFields({ name: 'Kết quả', value: `${note}\n💎 Linh thạch hiện có: **${number(points)}**` });
   return { embeds: [embed], components: [] };
 }
 
@@ -70,9 +70,9 @@ function render(store, hand) {
   const total = payout(game.player, game.dealer, bet);
   const settled = store.settleHand(hand.id, total);
   const notes = {
-    win: `🎉 Bạn thắng, lãi **${number(total - bet)} điểm**!`,
-    tie: `🤝 Hòa, bạn nhận lại **${number(total)}** trong **${number(bet)} điểm** cược.`,
-    lose: `😢 Bạn thua **${number(bet)} điểm**.`,
+    win: `🎉 Bạn thắng, lãi **${number(total - bet)} linh thạch**!`,
+    tie: `🤝 Hòa, bạn nhận lại **${number(total)}** trong **${number(bet)} linh thạch** cược.`,
+    lose: `😢 Bạn thua **${number(bet)} linh thạch**.`,
   };
   const note = settled ? notes[compare(game.player, game.dealer)] : 'Ván này đã được hoàn cược trước đó.';
   return view(hand, store.getMember(guildId, userId).points, note);
@@ -95,7 +95,7 @@ export async function execute(interaction, { store }, deck) {
     const content =
       status === 'busy'
         ? 'Bạn đang có một ván chưa xong.'
-        : `Bạn không đủ điểm, hiện có **${number(store.getMember(guildId, user.id).points)}**. Dùng /diemdanh để nhận thêm.`;
+        : `Bạn không đủ linh thạch, hiện có **${number(store.getMember(guildId, user.id).points)}**. Dùng /diemdanh để nhận thêm.`;
     await interaction.reply({ content, flags: MessageFlags.Ephemeral });
     return;
   }

@@ -1,7 +1,8 @@
 import { attendanceDays, attendancePoints, serverBonus } from './attendance.js';
 import { config } from './config.js';
-import { levelFromXp, levelReward } from './leveling.js';
+import { createCultivation } from './cultivationStore.js';
 
+// Cột `xp` và bảng `level_roles` thuộc hệ level cũ, giữ lại để không mất dữ liệu nhưng không còn dùng.
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS members (
     guild_id TEXT NOT NULL,
@@ -84,10 +85,10 @@ const SCHEMA = `
 `;
 
 /**
- * Mọi câu SQL của bot chỉ nằm trong file này, dùng chung cho Node và Cloudflare.
+ * Mọi câu SQL của bot chỉ nằm trong file này và cultivationStore.js, dùng chung cho Node và Cloudflare.
  * `db` là driver: exec(text), prepare(text) -> { run, get, all }, transaction(work), close().
  */
-export function createStore(db) {
+export function createStore(db, random = Math.random) {
   db.exec(SCHEMA);
   const sql = (text) => db.prepare(text);
   const transaction = (work) => db.transaction(work);
@@ -96,7 +97,7 @@ export function createStore(db) {
     sql('INSERT OR IGNORE INTO members (guild_id, user_id) VALUES (?, ?)').run(guildId, userId);
 
   const read = (guildId, userId) =>
-    sql('SELECT xp, points, streak, last_day FROM members WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
+    sql('SELECT points, streak, last_day FROM members WHERE guild_id = ? AND user_id = ?').get(guildId, userId);
 
   function log(guildId, userId, amount, reason) {
     if (!amount) return;
@@ -121,7 +122,7 @@ export function createStore(db) {
     log(guildId, userId, amount, reason);
   }
 
-  /** Trừ điểm, trả về false nếu không đủ. */
+  /** Trừ linh thạch, trả về false nếu không đủ. */
   function takePoints(guildId, userId, amount, reason) {
     const { changes } = sql(
       'UPDATE members SET points = points - ? WHERE guild_id = ? AND user_id = ? AND points >= ?',
@@ -186,44 +187,35 @@ export function createStore(db) {
     return 'ok';
   }
 
-  // Chỉ gọi bên trong transaction, sau ensure().
-  function grantXp(guildId, userId, amount) {
-    const { xp } = read(guildId, userId);
-    const before = levelFromXp(xp).level;
-    const after = levelFromXp(xp + amount).level;
-    const reward = levelReward(before, after);
-    sql('UPDATE members SET xp = xp + ?, points = points + ? WHERE guild_id = ? AND user_id = ?').run(
-      amount,
-      reward,
-      guildId,
-      userId,
-    );
-    log(guildId, userId, reward, `Lên level ${after}`);
-    return { before, after, reward };
+  /** Đặt cài đặt, hoặc xóa nếu value là null. */
+  function setOption(guildId, name, value) {
+    if (value === null) {
+      sql('DELETE FROM guild_options WHERE guild_id = ? AND name = ?').run(guildId, name);
+      return;
+    }
+    sql(
+      'INSERT INTO guild_options (guild_id, name, value) VALUES (?, ?, ?) ON CONFLICT (guild_id, name) DO UPDATE SET value = excluded.value',
+    ).run(guildId, name, String(value));
   }
+
+  const cultivation = createCultivation({
+    db,
+    sql,
+    transaction,
+    ensure,
+    addPoints,
+    takePoints,
+    getOption,
+    setOption,
+    random,
+  });
 
   return {
     getMember(guildId, userId) {
-      return read(guildId, userId) ?? { xp: 0, points: 0, streak: 0, last_day: '' };
+      return read(guildId, userId) ?? { points: 0, streak: 0, last_day: '' };
     },
 
-    addXp(guildId, userId, amount) {
-      return transaction(() => {
-        ensure(guildId, userId);
-        return grantXp(guildId, userId, amount);
-      });
-    },
-
-    /** Trả về null nếu chưa hết thời gian chờ. */
-    addMessageXp(guildId, userId, amount, now) {
-      return transaction(() => {
-        ensure(guildId, userId);
-        const { changes } = sql(
-          'UPDATE members SET last_message_at = ? WHERE guild_id = ? AND user_id = ? AND last_message_at <= ?',
-        ).run(now, guildId, userId, now - config.message.cooldownMs);
-        return changes ? grantXp(guildId, userId, amount) : null;
-      });
-    },
+    ...cultivation.methods,
 
     /** Trả về null nếu hôm nay đã điểm danh. */
     checkIn(guildId, userId, now) {
@@ -243,18 +235,16 @@ export function createStore(db) {
         const milestone = config.attendance.milestones[streak] ?? 0;
         addPoints(guildId, userId, milestone, `Mốc chuỗi ${streak} ngày`);
         const server = serverCheckIn(guildId, userId, now);
-        return { streak, points, milestone, server, levelUp: grantXp(guildId, userId, config.attendance.xp) };
+        return { streak, points, milestone, server, grant: cultivation.grantCheckIn(guildId, userId) };
       });
     },
 
-    top(guildId, by) {
-      const column = by === 'points' ? 'points' : 'xp';
-      return sql(
-        `SELECT user_id, xp, points FROM members WHERE guild_id = ? AND ${column} > 0 ORDER BY ${column} DESC, user_id LIMIT ?`,
-      ).all(guildId, config.topSize);
-    },
+    topPoints: (guildId) =>
+      sql(
+        'SELECT user_id, points FROM members WHERE guild_id = ? AND points > 0 ORDER BY points DESC, user_id LIMIT ?',
+      ).all(guildId, config.topSize),
 
-    /** Trừ cược và tạo ván: 'ok', 'busy' (đang có ván) hoặc 'poor' (thiếu điểm). */
+    /** Trừ cược và tạo ván: 'ok', 'busy' (đang có ván) hoặc 'poor' (thiếu linh thạch). */
     openHand(id, guildId, userId, bet) {
       return transaction(() => {
         if (sql('SELECT 1 FROM hands WHERE guild_id = ? AND user_id = ?').get(guildId, userId)) return 'busy';
@@ -294,33 +284,8 @@ export function createStore(db) {
       ).run(guildId, channelId);
     },
 
-    getLevelRoles(guildId) {
-      return sql('SELECT level, role_id FROM level_roles WHERE guild_id = ? ORDER BY level').all(guildId);
-    },
-
-    setLevelRole(guildId, level, roleId) {
-      sql(
-        'INSERT INTO level_roles (guild_id, level, role_id) VALUES (?, ?, ?) ON CONFLICT (guild_id, level) DO UPDATE SET role_id = excluded.role_id',
-      ).run(guildId, level, roleId);
-    },
-
-    removeLevelRole(guildId, level) {
-      return sql('DELETE FROM level_roles WHERE guild_id = ? AND level = ?').run(guildId, level).changes > 0;
-    },
-
     getOption,
-
-    /** Đặt cài đặt, hoặc xóa nếu value là null. */
-    setOption(guildId, name, value) {
-      if (value === null) {
-        sql('DELETE FROM guild_options WHERE guild_id = ? AND name = ?').run(guildId, name);
-        return;
-      }
-      sql(
-        'INSERT INTO guild_options (guild_id, name, value) VALUES (?, ?, ?) ON CONFLICT (guild_id, name) DO UPDATE SET value = excluded.value',
-      ).run(guildId, name, String(value));
-    },
-
+    setOption,
     serverStatus,
 
     history(guildId, userId) {
@@ -329,7 +294,7 @@ export function createStore(db) {
       ).all(guildId, userId, config.historySize);
     },
 
-    /** Tặng điểm cho người mới. Trả về 0 nếu bot đã biết người này, để vào lại không nhận thêm. */
+    /** Tặng linh thạch cho người mới. Trả về 0 nếu bot đã biết người này, để vào lại không nhận thêm. */
     welcome(guildId, userId) {
       return transaction(() => {
         if (!ensure(guildId, userId).changes) return 0;
@@ -340,14 +305,14 @@ export function createStore(db) {
 
     transfer(guildId, from, to, amount) {
       return transaction(() => {
-        if (!takePoints(guildId, from, amount, 'Chuyển điểm')) return false;
+        if (!takePoints(guildId, from, amount, 'Chuyển linh thạch')) return false;
         ensure(guildId, to);
-        addPoints(guildId, to, amount, 'Được chuyển điểm');
+        addPoints(guildId, to, amount, 'Được chuyển linh thạch');
         return true;
       });
     },
 
-    /** Quản trị cộng hoặc trừ điểm, không xuống dưới 0. Trả về số điểm thật sự thay đổi. */
+    /** Quản trị cộng hoặc trừ linh thạch, không xuống dưới 0. Trả về số linh thạch thật sự thay đổi. */
     adjust(guildId, userId, amount) {
       return transaction(() => {
         ensure(guildId, userId);
@@ -357,7 +322,7 @@ export function createStore(db) {
       });
     },
 
-    /** Trò chơi có kết quả ngay: trừ cược rồi cộng `payout` (đã gồm tiền cược). False nếu thiếu điểm. */
+    /** Trò chơi có kết quả ngay: trừ cược rồi cộng `payout` (đã gồm tiền cược). False nếu thiếu linh thạch. */
     play(guildId, userId, bet, payout, name) {
       return transaction(() => {
         if (!takePoints(guildId, userId, bet, `Cược ${name}`)) return false;
@@ -404,7 +369,7 @@ export function createStore(db) {
       });
     },
 
-    /** Xóa ván và trả thưởng theo { userId: điểm }, hoặc hoàn cược mọi người nếu không truyền payouts. */
+    /** Xóa ván và trả thưởng theo { userId: linh thạch }, hoặc hoàn cược mọi người nếu không truyền payouts. */
     finishGame(id, payouts = null) {
       return transaction(() => {
         const game = sql('DELETE FROM games WHERE id = ? RETURNING guild_id').get(id);
@@ -474,7 +439,7 @@ export function createStore(db) {
       });
     },
 
-    /** Chốt kết quả và cộng điểm người đoán đúng; choice là null thì hủy. Trả về người thắng, hoặc null nếu đã chốt. */
+    /** Chốt kết quả và cộng linh thạch cho người đoán đúng; choice là null thì hủy. Trả về người thắng, hoặc null nếu đã chốt. */
     resolvePrediction(id, choice) {
       return transaction(() => {
         const row = sql(
@@ -502,6 +467,7 @@ export function createStore(db) {
         SELECT MIN(at) AS at FROM (
           SELECT MIN(deadline) AS at FROM games
           UNION ALL SELECT MIN(closes_at) FROM predictions WHERE status = 'open'
+          UNION ALL SELECT MIN(expires_at) FROM world_events
         )
       `).get();
       return at ?? Infinity;

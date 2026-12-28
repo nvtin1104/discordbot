@@ -59,9 +59,9 @@ test('tài xỉu và bầu cua trả thưởng đúng', () => {
   assert.equal(baucuaPayout([0, 0, 1], 'nai', 10), 0);
 });
 
-test('/taixiu: thiếu điểm thì từ chối, thắng thua ghi vào lịch sử', async () => {
+test('/taixiu: thiếu linh thạch thì từ chối, thắng thua ghi vào lịch sử', async () => {
   const { run, rich, points } = setup({ roll: () => [4, 4, 0] });
-  assert.match(await run('a', 'taixiu', { cua: 'tai', cuoc: 50 }), /không đủ điểm/);
+  assert.match(await run('a', 'taixiu', { cua: 'tai', cuoc: 50 }), /không đủ linh thạch/);
   rich('a', 100);
   assert.match(await run('a', 'taixiu', { cua: 'tai', cuoc: 50 }), /lãi \*\*50/);
   assert.equal(points('a'), 150);
@@ -84,7 +84,7 @@ test('oẳn tù tì: giấu lựa chọn, người thắng ăn cả, người ng
   assert.match(await run('a', 'oantuti', { doithu: 'a', cuoc: 100 }), /thành viên khác/);
   const duel = id(await run('a', 'oantuti', { doithu: 'b', cuoc: 100 }), 'duel:bua');
   assert.equal(points('a'), 900);
-  assert.equal(points('b'), 1000); // chưa nhận lời thì chưa mất điểm
+  assert.equal(points('b'), 1000); // chưa nhận lời thì chưa mất linh thạch
   assert.match(await press('c', `duel:bua:${duel}`), /không ở trong ván/);
   assert.doesNotMatch((await press('a', `duel:bua:${duel}`)).split('components')[0], /Búa/);
   assert.match(await press('a', `duel:bao:${duel}`), /đã chọn rồi/);
@@ -119,7 +119,7 @@ test('bàn xì dách: mời, vào bàn, mỗi người một kết quả', async
   const table = id(opened, 'table:join');
   assert.match(await run('a', 'banxidach', { cuoc: 100 }), /ván nhóm chưa xong/);
   assert.match(await press('a', `table:start:${table}`), /từ 2 người/);
-  assert.match(await press('ngheo', `table:join:${table}`), /không đủ điểm/);
+  assert.match(await press('ngheo', `table:join:${table}`), /không đủ linh thạch/);
   await press('b', `table:join:${table}`);
   assert.match(await press('b', `table:start:${table}`), /Chỉ chủ bàn/);
   const started = await press('a', `table:start:${table}`);
@@ -174,13 +174,13 @@ test('mốc chuỗi 7 ngày được thưởng thêm', () => {
   assert.equal(result.milestone, 200);
 });
 
-test('chuyển điểm và quản trị điều chỉnh', async () => {
+test('chuyển linh thạch và quản trị điều chỉnh', async () => {
   const { run, rich, points } = setup();
   rich('a', 100);
-  assert.match(await run('a', 'chuyendiem', { thanhvien: 'b', sodiem: 101 }), /không đủ/);
-  await run('a', 'chuyendiem', { thanhvien: 'b', sodiem: 60 });
+  assert.match(await run('a', 'chuyenlinhthach', { thanhvien: 'b', soluong: 101 }), /không đủ/);
+  await run('a', 'chuyenlinhthach', { thanhvien: 'b', soluong: 60 });
   assert.deepEqual([points('a'), points('b')], [40, 60]);
-  assert.match(await run('admin', 'caidat', { thanhvien: 'a', sodiem: -500 }, 'diem'), /trừ \*\*40/);
+  assert.match(await run('admin', 'caidat', { thanhvien: 'a', soluong: -500 }, 'linhthach'), /trừ \*\*40/);
   assert.equal(points('a'), 0);
 });
 
@@ -212,7 +212,7 @@ test('đọc form dự đoán', () => {
   }
 });
 
-test('dự đoán: tạo, chọn, đổi, đóng, chốt một lần và cộng điểm', async () => {
+test('dự đoán: tạo, chọn, đổi, đóng, chốt một lần và cộng linh thạch', async () => {
   const { store, features, submit, press, points } = setup();
   const form = { question: 'Ai thắng?', options: 'A\nB', reward: '50', duration: '1h' };
   assert.match(await submit('admin', 'predict:new', form), /Chưa có kênh dự đoán/);
@@ -239,7 +239,7 @@ test('dự đoán: tạo, chọn, đổi, đóng, chốt một lần và cộng 
   assert.deepEqual([points('a'), points('b')], [50, 0]);
 });
 
-test('hủy dự đoán thì không ai được cộng điểm', async () => {
+test('hủy dự đoán thì không ai được cộng linh thạch', async () => {
   const { store, submit, press, points } = setup();
   store.setOption(G, 'predict_channel', 'p');
   const pid = id(await submit('admin', 'predict:new', { question: 'Q', options: 'A\nB', reward: '5', duration: '1h' }), 'predict:pick');
@@ -274,8 +274,8 @@ test('đổi interaction thật của discord.js về dạng thô', async () => 
       });
     });
   const command = await receive(InteractionType.ApplicationCommand, {
-    id: '3', name: 'chuyendiem', type: 1,
-    options: [{ name: 'thanhvien', type: 6, value: '102' }, { name: 'sodiem', type: 4, value: 5 }],
+    id: '3', name: 'chuyenlinhthach', type: 1,
+    options: [{ name: 'thanhvien', type: 6, value: '102' }, { name: 'soluong', type: 4, value: 5 }],
     resolved: { users: { 102: { ...user(2), bot: true } } },
   });
   assert.equal(command.member.permissions, '32');

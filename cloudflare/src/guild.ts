@@ -2,8 +2,7 @@ import { PERMISSION } from "./discord.ts";
 import type { Channel, GuildCreate, Member, Role, VoiceState } from "./discord.ts";
 import { config } from "../../src/config.js";
 
-type Voice = { channelId: string; deaf: boolean; bot: boolean; roles: Array<string> };
-export type Person = { id: string; roles: Array<string> };
+type Voice = { channelId: string; deaf: boolean; bot: boolean };
 
 const ALL = ~0n;
 
@@ -52,22 +51,21 @@ export class Guild {
 			channelId: state.channel_id,
 			deaf: state.deaf || state.self_deaf,
 			bot: member.user?.bot ?? false,
-			roles: member.roles,
 		});
 	}
 
-	/** Những người đang đủ điều kiện nhận XP voice. */
-	eligibleVoice(): Array<Person> {
-		const channels = new Map<string, Array<Person>>();
-		for (const [id, { channelId, deaf, bot, roles }] of this.voice) {
-			if (deaf || bot || channelId === this.afkChannelId) {
-				continue;
-			}
-			channels.set(channelId, [...(channels.get(channelId) ?? []), { id, roles }]);
-		}
-		return [...channels.values()]
-			.filter((people) => people.length >= config.voice.minPeople)
-			.flat();
+	/** Những người đang treo voice. Ở một mình hoặc tắt tiếng thì `rate` thấp hơn. */
+	idlePeople(): Array<{ id: string; rate: number }> {
+		const { minPeople, idleRate } = config.voice;
+		const people = [...this.voice].filter(
+			([, { bot, channelId }]) => !bot && channelId !== this.afkChannelId,
+		);
+		const active = (id: string): number =>
+			people.filter(([, { channelId, deaf }]) => channelId === id && !deaf).length;
+		return people.map(([id, { channelId, deaf }]) => ({
+			id,
+			rate: !deaf && active(channelId) >= minPeople ? 1 : idleRate,
+		}));
 	}
 
 	/** Quyền của bot, tính cả quyền riêng của kênh nếu có. */
@@ -113,7 +111,7 @@ export class Guild {
 		}
 		const everyone = BigInt(this.roles.get(this.id)?.permissions ?? 0);
 		if (BigInt(role.permissions) & ~everyone) {
-			return "Role này có quyền riêng, không nên phát tự động theo level.";
+			return "Role này có quyền riêng, không nên phát tự động theo cảnh giới.";
 		}
 		if (!(this.botPermissions() & PERMISSION.ManageRoles) || !this.isBelowBot(role)) {
 			return "Bot cần quyền Manage Roles và role của bot phải nằm trên role này.";

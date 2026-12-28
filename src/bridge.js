@@ -4,8 +4,9 @@ import { PermissionFlagsBits } from 'discord.js';
 export function toRaw(interaction) {
   const { user, options } = interaction;
   const nested = options?.data?.[0]?.options ?? options?.data ?? [];
+  const rawUser = ({ id, username, globalName, avatar, bot }) => ({ id, username, global_name: globalName, avatar, bot });
   const users = Object.fromEntries(
-    nested.filter((item) => item.user).map((item) => [item.user.id, { id: item.user.id, bot: item.user.bot }]),
+    nested.filter((item) => item.user).map((item) => [item.user.id, rawUser(item.user)]),
   );
   return {
     id: interaction.id,
@@ -15,7 +16,7 @@ export function toRaw(interaction) {
     guild_id: interaction.guildId,
     channel_id: interaction.channelId,
     member: {
-      user: { id: user.id, username: user.username, bot: user.bot },
+      user: rawUser(user),
       permissions: String(interaction.memberPermissions?.bitfield ?? 0),
     },
     data: {

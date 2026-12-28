@@ -1,11 +1,4 @@
-import {
-	commandData,
-	levelReply,
-	option,
-	requiredChannel,
-	settingsReply,
-	topReply,
-} from "./commands.ts";
+import { commandData, option, requiredChannel, settingsReply } from "./commands.ts";
 import { EPHEMERAL } from "./discord.ts";
 import type {
 	Channel,
@@ -19,17 +12,16 @@ import type {
 	VoiceState,
 } from "./discord.ts";
 import { Guild } from "./guild.ts";
-import type { Person } from "./guild.ts";
-import type { CheckIn, LevelUp, Store } from "./store.ts";
+import type { Store } from "./store.ts";
 import type { XiDach } from "./xidach.ts";
-import { checkInLines, createApi, createFeatures } from "../../src/features/index.js";
-import { config } from "../../src/config.js";
-import { COLOR, number } from "../../src/format.js";
-import { levelFromXp } from "../../src/leveling.js";
+import { createApi, createFeatures } from "../../src/features/index.js";
+import { REALMS } from "../../src/realms.js";
 
 // Tin nhắn thường, trả lời và lệnh. Các loại khác là thông báo hệ thống.
 const USER_MESSAGE_TYPES = new Set([0, 19, 20, 23]);
 const USER_JOIN = 7;
+
+type RoleTarget = { guildId: string; userId: string; realm: number; roles: Array<string> };
 
 /** Toàn bộ hành vi của bot, không phụ thuộc cách nhận sự kiện. */
 export class Bot {
@@ -49,7 +41,12 @@ export class Bot {
 		const api = createApi((method: string, path: string, body?: unknown) =>
 			rest.request(method, path, body),
 		);
-		this.features = createFeatures({ store, api, ...testing });
+		this.features = createFeatures({
+			store,
+			api,
+			syncRoles: (target: RoleTarget) => this.syncRoles(target),
+			...testing,
+		});
 	}
 
 	/** Xử lý một sự kiện Gateway. Không bao giờ ném lỗi. */
@@ -63,10 +60,7 @@ export class Bot {
 
 	async tickVoice(): Promise<void> {
 		for (const guild of this.guilds.values()) {
-			for (const person of guild.eligibleVoice()) {
-				const result = this.store.addXp(guild.id, person.id, config.voice.xpPerMinute);
-				await this.levelUp(guild, person, result);
-			}
+			await this.features.idled(guild.id, guild.idlePeople());
 		}
 	}
 
@@ -158,7 +152,7 @@ export class Bot {
 
 	private async message(message: Message): Promise<void> {
 		const guild = this.guilds.get(message.guild_id ?? "");
-		const { author, member } = message;
+		const { author } = message;
 		if (guild && message.type === USER_JOIN && !this.membersIntent) {
 			await this.features.joined(guild.id, guild.name, author);
 			return;
@@ -166,11 +160,7 @@ export class Bot {
 		if (!guild || author.bot || message.webhook_id || !USER_MESSAGE_TYPES.has(message.type)) {
 			return;
 		}
-		const { minXp, maxXp } = config.message;
-		const xp = minXp + Math.floor(Math.random() * (maxXp - minXp + 1));
-		const result: LevelUp | null = this.store.addMessageXp(guild.id, author.id, xp, Date.now());
-		const person = { id: author.id, roles: member?.roles ?? [] };
-		await this.levelUp(guild, person, result, message.channel_id);
+		await this.features.chatted(guild.id, author.id, message.channel_id);
 	}
 
 	private async interaction(interaction: Interaction): Promise<void> {
@@ -186,21 +176,21 @@ export class Bot {
 			});
 			return;
 		}
-		const person = { id: member.user.id, roles: member.roles };
+		const userId = member.user.id;
 		if (interaction.type === 3) {
 			if (data.custom_id?.startsWith("xidach:")) {
-				await this.xidach.press(person.id, interaction);
+				await this.xidach.press(userId, interaction);
 				return;
 			}
 		}
 		if (interaction.type === 2) {
-			await this.command(guild, person, interaction);
+			await this.command(guild, userId, interaction);
 			return;
 		}
 		await this.features.handle(interaction, guild);
 	}
 
-	private async command(guild: Guild, person: Person, interaction: Interaction): Promise<void> {
+	private async command(guild: Guild, userId: string, interaction: Interaction): Promise<void> {
 		const channelId = requiredChannel(this.store, guild, interaction);
 		if (channelId) {
 			await this.rest.reply(interaction, {
@@ -213,103 +203,39 @@ export class Bot {
 			return;
 		}
 		switch (interaction.data?.name) {
-			case "diemdanh":
-				await this.checkIn(guild, person, interaction);
-				break;
-			case "level":
-				await this.rest.reply(interaction, levelReply(this.store, guild, interaction));
-				break;
-			case "top":
-				await this.rest.reply(interaction, topReply(this.store, guild, interaction));
-				break;
 			case "caidat":
 				await this.rest.reply(interaction, settingsReply(this.store, guild, interaction));
-				await this.features.settingsChanged(guild.id, person.id);
+				await this.features.settingsChanged(guild.id, userId);
 				break;
 			case "xidach": {
 				const bet = Number(option(interaction.data.options, "cuoc"));
-				await this.xidach.start(guild.id, person.id, bet, interaction);
+				await this.xidach.start(guild.id, userId, bet, interaction);
 				break;
 			}
 			default:
 		}
 	}
 
-	private async checkIn(guild: Guild, person: Person, interaction: Interaction): Promise<void> {
-		const result: CheckIn | null = this.store.checkIn(guild.id, person.id, Date.now());
-		const { points, streak, xp } = this.store.getMember(guild.id, person.id);
-		if (!result) {
-			await this.rest.reply(interaction, {
-				content: `Hôm nay bạn đã điểm danh rồi. Chuỗi hiện tại: **${streak} ngày**. Quay lại sau 0h (giờ Việt Nam) nhé!`,
-			});
-			return;
-		}
-		const { levelUp } = result;
-		const lines = [
-			`Nhận **${number(result.points)} điểm** và **${config.attendance.xp} XP**.`,
-			`🔥 Chuỗi: **${number(streak)} ngày**`,
-		];
-		if (levelUp.after > levelUp.before) {
-			lines.push(
-				`⬆️ Lên **level ${levelUp.after}**, thưởng thêm **${number(levelUp.reward)} điểm**`,
-			);
-		}
-		lines.push(...checkInLines(result), `💰 Tổng điểm: **${number(points)}**`);
-		try {
-			await this.rest.reply(interaction, {
-				embeds: [{ color: COLOR, title: "✅ Điểm danh thành công", description: lines.join("\n") }],
-			});
-		} finally {
-			await this.features.checkedIn(guild.id, result, interaction.channel_id);
-			await this.levelUp(guild, person, levelUp);
-			// Bù role cho người đã đạt mốc trước khi admin cài role mốc.
-			await this.syncRoles(guild, person, levelFromXp(xp).level);
-		}
-	}
-
-	/** Thông báo và gán role khi vừa lên level. Không bao giờ ném lỗi. */
-	private async levelUp(
-		guild: Guild,
-		person: Person,
-		result: LevelUp | null,
-		fallbackChannel?: string,
-	): Promise<void> {
-		if (!result || result.after <= result.before) {
-			return;
-		}
-		await this.syncRoles(guild, person, result.after);
-		const botChannel: string | null = this.store.getChannel(guild.id);
-		const channelId = botChannel ?? fallbackChannel;
-		if (!channelId || (botChannel && !guild.channels.has(botChannel))) {
-			return;
-		}
-		try {
-			await this.rest.send(channelId, {
-				content: `🎉 <@${person.id}> đã lên **level ${result.after}** và nhận **${number(result.reward)} điểm**!`,
-				allowed_mentions: { users: [person.id] },
-			});
-		} catch (error) {
-			console.error(`[${guild.name}] Không gửi được thông báo lên level:`, error);
-		}
-	}
-
 	/** Gán các role mốc thành viên đã đạt nhưng chưa có. Lỗi chỉ được ghi log. */
-	private async syncRoles(guild: Guild, person: Person, level: number): Promise<void> {
-		const rows: Array<{ level: number; role_id: string }> = this.store.getLevelRoles(guild.id);
-		for (const { level: required, role_id: roleId } of rows) {
-			if (required > level || person.roles.includes(roleId)) {
+	private async syncRoles({ guildId, userId, realm, roles }: RoleTarget): Promise<void> {
+		const guild = this.guilds.get(guildId);
+		if (!guild) {
+			return;
+		}
+		for (const { realm: required, role_id: roleId } of this.store.getRealmRoles(guildId)) {
+			if (required > realm || roles.includes(roleId)) {
 				continue;
 			}
+			const name = REALMS[required]?.name ?? "";
 			const problem = guild.roleProblem(roleId);
 			if (problem) {
-				console.warn(`[${guild.name}] Bỏ qua role mốc level ${required}: ${problem}`);
+				console.warn(`[${guild.name}] Bỏ qua role mốc ${name}: ${problem}`);
 				continue;
 			}
 			try {
-				await this.rest.addRole(guild.id, person.id, roleId, `Đạt level ${required}`);
-				person.roles.push(roleId);
+				await this.rest.addRole(guildId, userId, roleId, `Đạt cảnh giới ${name}`);
 			} catch (error) {
-				console.error(`[${guild.name}] Không gán được role mốc level ${required}:`, error);
+				console.error(`[${guild.name}] Không gán được role mốc ${name}:`, error);
 			}
 		}
 	}

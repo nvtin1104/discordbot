@@ -6,10 +6,10 @@ import { option } from './api.js';
 /** Các dòng thêm vào tin nhắn điểm danh: mốc chuỗi và chuỗi máy chủ. */
 export function checkInLines({ milestone, server }) {
   const lines = [];
-  if (milestone) lines.push(`🏅 Đạt mốc chuỗi, thưởng thêm **${number(milestone)} điểm**`);
+  if (milestone) lines.push(`🏅 Đạt mốc chuỗi, thưởng thêm **${number(milestone)} linh thạch**`);
   lines.push(
     server.done
-      ? `🏠 Chuỗi máy chủ: **${number(server.streak)} ngày**, thưởng thêm **${number(server.bonus)} điểm**`
+      ? `🏠 Chuỗi máy chủ: **${number(server.streak)} ngày**, thưởng thêm **${number(server.bonus)} linh thạch**`
       : `🏠 Hôm nay đã có **${server.count}/${server.goal}** người điểm danh để giữ chuỗi máy chủ`,
   );
   return lines;
@@ -20,7 +20,7 @@ export function createMembers({ store, api }) {
     const text = (store.getOption(guildId, 'welcome_text') ?? config.welcome.text)
       .replaceAll('{user}', () => `<@${userId}>`)
       .replaceAll('{server}', () => guildName);
-    const note = gift ? `\n🎁 Tặng bạn **${number(gift)} điểm**. Dùng \`/diemdanh\` mỗi ngày để nhận thêm nhé!` : '';
+    const note = gift ? `\n🎁 Tặng bạn **${number(gift)} linh thạch**. Dùng \`/diemdanh\` mỗi ngày để nhận thêm nhé!` : '';
     return { content: (text + note).slice(0, 2000), allowed_mentions: { users: [userId] } };
   }
 
@@ -39,7 +39,7 @@ export function createMembers({ store, api }) {
     async checkedIn(guildId, { server }, currentChannel) {
       if (!server.reached) return;
       await api.send(store.getChannel(guildId) ?? currentChannel, {
-        content: `🏠🔥 Đủ **${number(server.goal)} người** điểm danh hôm nay! Chuỗi máy chủ: **${number(server.streak)} ngày**. Ai đã điểm danh được thưởng **${number(server.bonus)} điểm**, ai điểm danh sau vẫn được nhận.`,
+        content: `🏠🔥 Đủ **${number(server.goal)} người** điểm danh hôm nay! Chuỗi máy chủ: **${number(server.streak)} ngày**. Ai đã điểm danh được thưởng **${number(server.bonus)} linh thạch**, ai điểm danh sau vẫn được nhận.`,
       });
     },
 
@@ -55,8 +55,8 @@ export function createMembers({ store, api }) {
               `🔥 Chuỗi hiện tại: **${number(status.streak)} ngày**`,
               `👥 Hôm nay: **${number(status.count)}/${number(status.goal)}** người`,
               status.done
-                ? `✅ Đã đạt mục tiêu, mỗi người điểm danh được thưởng **${number(bonus)} điểm**.`
-                : `Đạt mục tiêu trước 0h thì mỗi người điểm danh được thưởng **${number(bonus)} điểm**.`,
+                ? `✅ Đã đạt mục tiêu, mỗi người điểm danh được thưởng **${number(bonus)} linh thạch**.`
+                : `Đạt mục tiêu trước 0h thì mỗi người điểm danh được thưởng **${number(bonus)} linh thạch**.`,
             ].join('\n'),
           },
         ],
@@ -66,18 +66,18 @@ export function createMembers({ store, api }) {
     async transfer(interaction) {
       const from = interaction.member.user.id;
       const to = option(interaction, 'thanhvien');
-      const amount = option(interaction, 'sodiem');
+      const amount = option(interaction, 'soluong');
       if (to === from || interaction.data.resolved?.users?.[to]?.bot) {
         await api.whisper(interaction, 'Hãy chọn một thành viên khác, không phải bot.');
         return;
       }
       if (!store.transfer(interaction.guild_id, from, to, amount)) {
         const { points } = store.getMember(interaction.guild_id, from);
-        await api.whisper(interaction, `Bạn không đủ điểm, hiện có **${number(points)}**.`);
+        await api.whisper(interaction, `Bạn không đủ linh thạch, hiện có **${number(points)}**.`);
         return;
       }
       await api.reply(interaction, {
-        content: `💸 <@${from}> đã chuyển **${number(amount)} điểm** cho <@${to}>.`,
+        content: `💸 <@${from}> đã chuyển **${number(amount)} linh thạch** cho <@${to}>.`,
         allowed_mentions: { users: [to] },
       });
     },
@@ -94,8 +94,8 @@ export function createMembers({ store, api }) {
         embeds: [
           {
             color: COLOR,
-            title: '📒 Lịch sử điểm',
-            description: `💰 Hiện có: **${number(points)} điểm**\n\n${lines.join('\n') || 'Chưa có gì.'}`,
+            title: '📒 Lịch sử linh thạch',
+            description: `💎 Hiện có: **${number(points)} linh thạch**\n\n${lines.join('\n') || 'Chưa có gì.'}`,
           },
         ],
         flags: 64,

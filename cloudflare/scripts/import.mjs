@@ -13,7 +13,7 @@ const stakes = has("stakes")
 	? "(SELECT COALESCE(SUM(amount), 0) FROM stakes s WHERE s.guild_id = m.guild_id AND s.user_id = m.user_id)"
 	: "0";
 const data = {
-	// Ván đang dở được hoàn cược vào điểm.
+	// Ván đang dở được hoàn cược vào linh thạch.
 	members: db
 		.prepare(
 			`SELECT m.guild_id, m.user_id, m.xp, m.points + COALESCE(h.bet, 0) + ${stakes} AS points,
@@ -25,6 +25,9 @@ const data = {
 	level_roles: db.prepare("SELECT guild_id, level, role_id FROM level_roles").all(),
 	guild_options: all("guild_options", "SELECT guild_id, name, value FROM guild_options"),
 	server_streaks: all("server_streaks", "SELECT guild_id, streak, last_day FROM server_streaks"),
+	cultivators: all("cultivators", "SELECT * FROM cultivators"),
+	inventory: all("inventory", "SELECT * FROM inventory"),
+	realm_roles: all("realm_roles", "SELECT * FROM realm_roles"),
 };
 const response = await fetch(new URL("/import", url), {
 	method: "POST",

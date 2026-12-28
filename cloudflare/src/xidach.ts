@@ -66,7 +66,7 @@ function view(hand: Hand, result?: string): Reply {
 			{
 				color: COLOR,
 				title: "🃏 Xì dách",
-				description: `<@${userId}> cược **${number(bet)} điểm**`,
+				description: `<@${userId}> cược **${number(bet)} linh thạch**`,
 				fields,
 			},
 		],
@@ -93,7 +93,7 @@ export class XiDach {
 				whisper(
 					status === "busy"
 						? "Bạn đang có một ván chưa xong."
-						: `Bạn không đủ điểm, hiện có **${number(points)}**. Dùng /diemdanh để nhận thêm.`,
+						: `Bạn không đủ linh thạch, hiện có **${number(points)}**. Dùng /diemdanh để nhận thêm.`,
 				),
 			);
 			return;
@@ -177,14 +177,14 @@ export class XiDach {
 		const settled: boolean = this.store.settleHand(id, total);
 		this.kv.delete(PREFIX + id);
 		const notes: Record<string, string> = {
-			win: `🎉 Bạn thắng, lãi **${number(total - bet)} điểm**!`,
-			tie: `🤝 Hòa, bạn nhận lại **${number(total)}** trong **${number(bet)} điểm** cược.`,
-			lose: `😢 Bạn thua **${number(bet)} điểm**.`,
+			win: `🎉 Bạn thắng, lãi **${number(total - bet)} linh thạch**!`,
+			tie: `🤝 Hòa, bạn nhận lại **${number(total)}** trong **${number(bet)} linh thạch** cược.`,
+			lose: `😢 Bạn thua **${number(bet)} linh thạch**.`,
 		};
 		const note = settled
 			? notes[compare(game.player, game.dealer)]
 			: "Ván này đã được hoàn cược trước đó.";
 		const { points } = this.store.getMember(guildId, userId);
-		return view(hand, `${note}\n💰 Điểm hiện có: **${number(points)}**`);
+		return view(hand, `${note}\n💎 Linh thạch hiện có: **${number(points)}**`);
 	}
 }

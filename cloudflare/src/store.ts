@@ -1,44 +1,27 @@
 import { createStore } from "../../src/store.js";
 
-export type LevelUp = { before: number; after: number; reward: number };
-export type MemberRow = { xp: number; points: number; streak: number; last_day: string };
+export type MemberRow = { points: number; streak: number; last_day: string };
+export type Cultivator = { realm: number; qi: number; root: number };
 
-export type CheckIn = {
-	streak: number;
-	points: number;
-	milestone: number;
-	server: {
-		streak: number;
-		count: number;
-		goal: number;
-		bonus: number;
-		done: boolean;
-		reached: boolean;
-	};
-	levelUp: LevelUp;
-};
-
-/** Kiểu của createStore, vì file gốc là JavaScript dùng chung với bản Node. */
+/** Phần của createStore mà bản Cloudflare gọi trực tiếp, vì file gốc là JavaScript dùng chung với bản Node. */
 export type Store = {
 	getMember(guildId: string, userId: string): MemberRow;
-	addXp(guildId: string, userId: string, amount: number): LevelUp;
-	addMessageXp(guildId: string, userId: string, amount: number, now: number): LevelUp | null;
-	checkIn(guildId: string, userId: string, now: number): CheckIn | null;
-	top(guildId: string, by: "points" | "xp"): Array<{ user_id: string; xp: number; points: number }>;
+	getCultivator(guildId: string, userId: string): Cultivator;
+	adjust(guildId: string, userId: string, amount: number): number;
 	openHand(id: string, guildId: string, userId: string, bet: number): "ok" | "busy" | "poor";
 	settleHand(id: string, payout: number): boolean;
 	getChannel(guildId: string): string | null;
 	setChannel(guildId: string, channelId: string | null): void;
 	setOption(guildId: string, name: string, value: string | number | null): void;
-	getLevelRoles(guildId: string): Array<{ level: number; role_id: string }>;
-	setLevelRole(guildId: string, level: number, roleId: string): void;
-	removeLevelRole(guildId: string, level: number): boolean;
+	getRealmRoles(guildId: string): Array<{ realm: number; role_id: string }>;
+	setRealmRole(guildId: string, realm: number, roleId: string): void;
+	removeRealmRole(guildId: string, realm: number): boolean;
 };
 
 /** Bọc SQLite của Durable Object thành driver mà createStore cần. */
-export function openStore(storage: DurableObjectStorage): Store {
+export function openStore(storage: DurableObjectStorage, random = Math.random): Store {
 	const { sql } = storage;
-	return createStore({
+	const driver = {
 		exec: (text: string) => sql.exec(text),
 		prepare: (text: string) => ({
 			run(...params: Array<unknown>) {
@@ -50,5 +33,6 @@ export function openStore(storage: DurableObjectStorage): Store {
 		}),
 		transaction: <T>(work: () => T) => storage.transactionSync(work),
 		close() {},
-	});
+	};
+	return createStore(driver, random);
 }

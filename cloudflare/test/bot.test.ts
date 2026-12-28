@@ -91,7 +91,7 @@ async function setup(
 ) {
 	const stub = exports.DiscordBot.getByName(name);
 	await runInDurableObject(stub, async (_instance, { storage }) => {
-		const store = openStore(storage);
+		const store = openStore(storage, () => 0.5);
 		const rest = new FakeRest();
 		const newXiDach = () =>
 			new XiDach(store, storage.kv, rest, () => {
@@ -149,13 +149,13 @@ describe("lệnh", () => {
 		});
 	});
 
-	it("điểm danh một lần mỗi ngày, xem level và bảng xếp hạng", async () => {
+	it("điểm danh một lần mỗi ngày, xem hồ sơ và bảng xếp hạng", async () => {
 		await setup("checkin", async ({ run }) => {
-			expect(await run("101", "diemdanh")).toMatch(/100 điểm/);
+			expect(await run("101", "diemdanh")).toMatch(/100 linh thạch/);
 			expect(await run("101", "diemdanh")).toMatch(/đã điểm danh/);
-			expect(await run("101", "level")).toMatch(/50\/100 XP/);
-			expect(await run("101", "top", [{ name: "loai", value: "diem" }])).toMatch(
-				/<@101>: 100 điểm/,
+			expect(await run("101", "hoso")).toMatch(/Luyện Khí tầng 1/);
+			expect(await run("101", "top", [{ name: "loai", value: "linhthach" }])).toMatch(
+				/<@101>: 100 linh thạch/,
 			);
 		});
 	});
@@ -184,24 +184,24 @@ describe("lệnh", () => {
 					"101",
 					"caidat",
 					sub("role-moc", [
-						{ name: "level", value: 1 },
+						{ name: "canhgioi", value: 1 },
 						{ name: "role", value: roleId },
 					]),
 				);
 			expect(await set("53")).toMatch(/quyền riêng/);
 			expect(await set("52")).toMatch(/nằm trên role này/);
 			expect(await set("50")).toMatch(/quản lý/);
-			expect(store.getLevelRoles("1")).toHaveLength(0);
+			expect(store.getRealmRoles("1")).toHaveLength(0);
 			expect(await set("51")).toMatch(/sẽ nhận/);
-			expect(await run("101", "caidat", sub("xoa-moc", [{ name: "level", value: 1 }]))).toMatch(
+			expect(await run("101", "caidat", sub("xoa-moc", [{ name: "canhgioi", value: 1 }]))).toMatch(
 				/Đã bỏ/,
 			);
 		});
 	});
 });
 
-describe("XP", () => {
-	it("tin nhắn: chờ 60 giây, bỏ qua bot, lên level thì thông báo và gán role", async () => {
+describe("linh khí", () => {
+	it("tin nhắn: chờ 60 giây, bỏ qua bot, lên tầng thì thông báo", async () => {
 		await setup("message", async ({ bot, rest, store }) => {
 			const say = (id: string, isBot = false) =>
 				bot.dispatch("MESSAGE_CREATE", {
@@ -211,22 +211,32 @@ describe("XP", () => {
 					author: { id, username: id, bot: isBot },
 					member: { roles: [] },
 				});
-			store.addXp("1", "101", 90);
-			store.setLevelRole("1", 1, "51");
 			await say("101");
-			const { xp } = store.getMember("1", "101");
-			expect(xp).toBeGreaterThanOrEqual(105);
-			expect(xp).toBeLessThanOrEqual(115);
-			expect(rest.sent.at(-2)?.to).toBe("/guilds/1/members/101/roles/51");
-			expect(rest.last?.to).toBe("/channels/10/messages");
+			const { qi } = store.getCultivator("1", "101");
+			expect(qi).toBeGreaterThanOrEqual(150);
 			await say("101");
-			expect(store.getMember("1", "101").xp).toBe(xp);
+			expect(store.getCultivator("1", "101").qi).toBe(qi);
 			await say("103", true);
-			expect(store.getMember("1", "103").xp).toBe(0);
+			expect(store.getCultivator("1", "103").qi).toBe(0);
+			for (let i = 0; i < 40 && rest.sent.length === 1; i += 1) {
+				await bot.features.chatted("1", "101", "10", Date.now() + (i + 1) * 60_000);
+			}
+			expect(rest.last?.to).toBe("/channels/10/messages");
+			expect(text(rest.last)).toMatch(/Luyện Khí tầng 4/);
 		});
 	});
 
-	it("voice: cần 2 người nghe được, bỏ bot và kênh AFK", async () => {
+	it("gán role mốc khi điểm danh", async () => {
+		await setup("milestone", async ({ rest, run, store }) => {
+			store.setRealmRole("1", 0, "51");
+			store.setRealmRole("1", 1, "53");
+			await run("101", "diemdanh");
+			const roles = rest.sent.filter(({ to }) => to.includes("/roles/"));
+			expect(roles.map(({ to }) => to)).toEqual(["/guilds/1/members/101/roles/51"]);
+		});
+	});
+
+	it("voice: bỏ bot và kênh AFK, một mình hoặc tắt tiếng được một nửa", async () => {
 		await setup("voice", async ({ bot, store }) => {
 			const join = (id: string, channel: string | null, deaf = false, isBot = false) =>
 				bot.dispatch("VOICE_STATE_UPDATE", {
@@ -237,20 +247,23 @@ describe("XP", () => {
 					self_deaf: deaf,
 					member: { user: { id, username: id, bot: isBot }, roles: [] },
 				});
+			const qi = (id: string) => store.getCultivator("1", id).qi;
 			await join("201", "80", true);
 			await join("202", "80", false, true);
 			await join("203", "90");
-			await join("204", "90");
 			await bot.tickVoice();
-			expect(store.getMember("1", "101").xp).toBe(0);
+			const half = qi("101");
+			expect(half).toBeGreaterThanOrEqual(50);
+			expect(qi("201")).toBe(half);
+			expect(qi("202")).toBe(0);
+			expect(qi("203")).toBe(0);
 			await join("201", "80");
 			await bot.tickVoice();
-			expect(store.getMember("1", "101").xp).toBe(10);
-			expect(store.getMember("1", "201").xp).toBe(10);
-			expect(store.getMember("1", "203").xp).toBe(0);
+			expect(qi("101")).toBe(half * 3);
+			expect(qi("201")).toBe(half * 3);
 			await join("201", null);
 			await bot.tickVoice();
-			expect(store.getMember("1", "101").xp).toBe(10);
+			expect(qi("201")).toBe(half * 3);
 		});
 	});
 });
@@ -258,8 +271,8 @@ describe("XP", () => {
 describe("xì dách", () => {
 	it("chơi hết ván, chỉ trả thưởng một lần, giấu bài úp", async () => {
 		await setup("play", async ({ run, press, store }) => {
-			expect(await run("101", "xidach", bet(50))).toMatch(/không đủ điểm/);
-			store.addXp("1", "101", 100); // 50 điểm
+			expect(await run("101", "xidach", bet(50))).toMatch(/không đủ linh thạch/);
+			store.adjust("1", "101", 50);
 			const opened = await run("101", "xidach", bet(50));
 			expect(opened).not.toMatch(/8♠/);
 			expect(await run("101", "xidach", bet(10))).toMatch(/một ván chưa xong/);
@@ -279,7 +292,7 @@ describe("xì dách", () => {
 		await setup(
 			"timeout",
 			async ({ run, rest, restart, store }) => {
-				store.addXp("1", "101", 100);
+				store.adjust("1", "101", 50);
 				await run("101", "xidach", bet(10));
 				const after = restart();
 				const deadline = after.nextDeadline();
@@ -298,7 +311,7 @@ describe("xì dách", () => {
 
 	it("không gửi được bài thì hoàn cược", async () => {
 		await setup("refund", async ({ run, rest, store, xidach }) => {
-			store.addXp("1", "101", 100);
+			store.adjust("1", "101", 50);
 			rest.fail = true;
 			await run("101", "xidach", bet(10));
 			expect(store.getMember("1", "101").points).toBe(50);
@@ -318,10 +331,10 @@ describe("tính năng dùng chung", () => {
 				type: 7,
 				author: user,
 			});
-			expect(text(rest.last)).toMatch(/Chào mừng <@300>.*100 điểm/);
+			expect(text(rest.last)).toMatch(/Chào mừng <@300>.*100 linh thạch/);
 			bot.membersIntent = true;
 			await bot.dispatch("GUILD_MEMBER_ADD", { guild_id: "1", user, roles: [] });
-			expect(text(rest.last)).not.toMatch(/100 điểm/);
+			expect(text(rest.last)).not.toMatch(/100 linh thạch/);
 			expect(store.getMember("1", "300").points).toBe(100);
 		});
 	});
@@ -351,7 +364,7 @@ describe("tính năng dùng chung", () => {
 
 	it("ván nhóm hết giờ thì hoàn cược", async () => {
 		await setup("group", async ({ bot, run, store }) => {
-			store.addXp("1", "101", 100);
+			store.adjust("1", "101", 50);
 			expect(await run("101", "banxidach", bet(10))).toMatch(/Bàn xì dách/);
 			expect(store.getMember("1", "101").points).toBe(40);
 			await bot.features.tick(bot.features.nextDeadline());
@@ -369,10 +382,13 @@ describe("nhập dữ liệu", () => {
 				members: [{ ...member, last_day: "2026-12-28", last_message_at: 0 }],
 				settings: [{ guild_id: "1", channel_id: "10" }],
 				level_roles: [],
+				inventory: [{ guild_id: "1", user_id: "5", item: "truc_co", count: 2 }],
+				realm_roles: [{ guild_id: "1", realm: 2, role_id: "51" }],
 			};
 			expect(importData(storage, data)).toMatch(/Đã nhập 1/);
 			expect(store.getMember("1", "5").points).toBe(100);
 			expect(store.getChannel("1")).toBe("10");
+			expect(store.getRealmRoles("1")).toHaveLength(1);
 			expect(importData(storage, data)).toMatch(/Không nhập/);
 			await Promise.resolve();
 		});

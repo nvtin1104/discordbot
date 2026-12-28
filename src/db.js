@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createStore } from './store.js';
 
 /** Mở cơ sở dữ liệu bằng SQLite có sẵn trong Node. */
-export function openStore(path) {
+export function openStore(path, random = Math.random) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL');
@@ -28,5 +28,5 @@ export function openStore(path) {
       }
     },
     close: () => db.close(),
-  });
+  }, random);
 }

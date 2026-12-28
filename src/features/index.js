@@ -1,33 +1,67 @@
+import { createCultivation } from './cultivation.js';
 import { createGames } from './games.js';
 import { createMembers } from './members.js';
 import { createPredictions } from './predictions.js';
 import { createSetup, isAdmin } from './setup.js';
+import { createShop } from './shop.js';
 
 export { createApi } from './api.js';
-export { commandData, settingsSubcommands } from './commands.js';
-export { checkInLines } from './members.js';
+export { commandData, realmChoices, settingsSubcommands } from './commands.js';
 
 const TYPE = { command: 2, component: 3, modal: 5 };
-const SETTINGS = new Set(['setup', 'diem', 'xem']);
+const SETTINGS = new Set(['setup', 'linhthach', 'xem']);
 
 /**
  * Tính năng dùng chung cho bản Node và Cloudflare. `interaction` luôn ở dạng JSON thô của Discord.
+ * `syncRoles` gán role mốc theo cảnh giới, xem cultivation.js.
  * `guild` là { name, hasChannel(id), canSend(id) } do mỗi bản cung cấp.
  */
-export function createFeatures({ store, api, ...testing }) {
+export function createFeatures({ store, api, syncRoles = async (_target) => {}, ...testing }) {
   const members = createMembers({ store, api });
   const setup = createSetup({ store, api, memberWelcome: members.memberWelcome });
   const predictions = createPredictions({ store, api, setup });
   const games = createGames({ store, api, ...testing });
 
+  const cultivation = createCultivation({ store, api, syncRoles });
+  const shop = createShop({ store, api, report: cultivation.report });
+
+  async function checkIn(interaction) {
+    const done = await cultivation.checkIn(interaction);
+    if (!done) return;
+    const { guildId, channelId, result } = done;
+    await quietly(members.checkedIn(guildId, result, channelId));
+    // Điểm danh đã báo tầng mới, chỉ gửi thêm ra kênh khi đạt mốc.
+    await quietly(cultivation.report(guildId, interaction.member.user.id, result.grant, channelId));
+  }
+
   const commands = {
+    diemdanh: checkIn,
+    hoso: cultivation.profile,
+    top: cultivation.top,
+    canhgioi: cultivation.realms,
+    chiso: cultivation.stats,
+    dotpha: cultivation.breakthroughInfo,
+    cuahang: shop.open,
+    mua: shop.buyCommand,
+    tuido: shop.bag,
     banxidach: games.openTable,
     oantuti: games.duel,
     taixiu: games.taixiu,
     baucua: games.baucua,
-    chuyendiem: members.transfer,
+    chuyenlinhthach: members.transfer,
     lichsu: members.history,
     chuoiserver: members.serverStreak,
+  };
+
+  /** Các nút và menu ai cũng dùng được, theo phần đầu của custom_id. */
+  const components = {
+    duel: games.press,
+    table: games.press,
+    dotpha: cultivation.breakthrough,
+    stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
+    drop: (interaction, [, , id]) => cultivation.claimDrop(interaction, id),
+    shop: shop.buyOne,
+    bag: (interaction, [, action]) => shop.bagAction(interaction, action),
   };
 
   /** Hàm xử lý tương tác này, hoặc null nếu không thuộc phần dùng chung. */
@@ -37,8 +71,8 @@ export function createFeatures({ store, api, ...testing }) {
       return Object.hasOwn(commands, data.name) ? commands[data.name] : null;
     }
     const [area, action, ...rest] = (data.custom_id ?? '').split(':');
-    if (type === TYPE.component && (area === 'duel' || area === 'table')) {
-      return (interaction) => games.press(interaction, [area, action, ...rest]);
+    if (type === TYPE.component && Object.hasOwn(components, area)) {
+      return (interaction) => components[area](interaction, [area, action, ...rest]);
     }
     if (type === TYPE.component && area === 'predict' && action === 'pick') {
       return (interaction) => predictions.pick(interaction, rest[0], Number(rest[1]));
@@ -80,13 +114,18 @@ export function createFeatures({ store, api, ...testing }) {
     },
 
     joined: (guildId, guildName, user) => quietly(members.joined(guildId, guildName, user)),
-    checkedIn: (guildId, result, channelId) => quietly(members.checkedIn(guildId, result, channelId)),
+    /** Gọi khi thành viên nhắn tin. */
+    chatted: (guildId, userId, channelId, now = Date.now()) =>
+      quietly(cultivation.chatted(guildId, userId, channelId, now)),
+    /** Gọi mỗi phút với những người đang treo voice, dạng [{ id, rate }]. */
+    idled: (guildId, people, now = Date.now()) => quietly(cultivation.idled(guildId, people, now)),
     /** Gọi sau khi /caidat của mỗi bản đổi kênh hoặc role mốc. */
     settingsChanged: (guildId, userId) => setup.changed(guildId, userId, 'đã đổi cài đặt bằng lệnh `/caidat`.'),
 
     async tick(now) {
       await games.tick(now);
       await predictions.tick(now);
+      await cultivation.tick(now);
     },
     nextDeadline: () => store.nextDeadline(),
   };

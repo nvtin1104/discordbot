@@ -4,19 +4,17 @@ import { onMessage, tickVoice } from './activity.js';
 import { guildInfo, toRaw } from './bridge.js';
 import { requiredChannel } from './channelGate.js';
 import * as caidat from './commands/caidat.js';
-import * as diemdanh from './commands/diemdanh.js';
-import * as level from './commands/level.js';
-import * as top from './commands/top.js';
 import * as xidach from './commands/xidach.js';
 import { openStore } from './db.js';
 import { commandData as sharedCommands, createApi, createFeatures, hasMembersIntent, settingsSubcommands } from './features/index.js';
+import { syncRealmRoles } from './roles.js';
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('Thiếu DISCORD_TOKEN trong file .env');
   process.exit(1);
 }
 
-const commands = new Map([diemdanh, level, top, xidach, caidat].map((command) => [command.data.name, command]));
+const commands = new Map([xidach, caidat].map((command) => [command.data.name, command]));
 const settingsData = caidat.data.toJSON();
 settingsData.options.push(...settingsSubcommands);
 const commandData = [
@@ -30,7 +28,14 @@ const store = openStore(fileURLToPath(new URL(`../${dbFile}`, import.meta.url)))
 
 const rest = new REST().setToken(process.env.DISCORD_TOKEN);
 const request = (method, path, body) => rest.request({ method, fullRoute: path, body });
-const features = createFeatures({ store, api: createApi(request) });
+const features = createFeatures({
+  store,
+  api: createApi(request),
+  async syncRoles({ guildId, userId, realm }) {
+    const guild = client.guilds.cache.get(guildId);
+    if (guild) await syncRealmRoles(store, guild, userId, realm);
+  },
+});
 const context = { store, features };
 
 const membersIntent = await hasMembersIntent(request);
@@ -61,7 +66,7 @@ async function tickFeatures() {
 client.once(Events.ClientReady, async (ready) => {
   const refunded = store.refundOpenHands();
   if (refunded) console.log(`Đã hoàn cược ${refunded} ván dở.`);
-  setInterval(() => tickVoice(store, ready.guilds.cache.values()).catch(console.error), 60_000);
+  setInterval(() => tickVoice(features, ready.guilds.cache.values()).catch(console.error), 60_000);
   void tickFeatures();
   await Promise.all(ready.guilds.cache.map(register));
   console.log(`Đã đăng nhập: ${ready.user.tag}`);
@@ -72,7 +77,7 @@ client.on(Events.MessageCreate, (message) => {
     void features.joined(message.guildId, message.guild.name, message.author);
     return;
   }
-  onMessage(store, message).catch(console.error);
+  onMessage(features, message).catch(console.error);
 });
 client.on(Events.GuildMemberAdd, (member) => void features.joined(member.guild.id, member.guild.name, member.user));
 client.on(Events.Error, console.error);

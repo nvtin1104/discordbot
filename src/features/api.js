@@ -39,6 +39,14 @@ export const row = (...components) => ({ type: 1, components });
 export const textInput = (customId, label, extra = {}) =>
   row({ type: 4, custom_id: customId, label, style: 1, required: true, ...extra });
 
+/** Ảnh đại diện từ dữ liệu người dùng thô của Discord. */
+export function avatarUrl({ id, avatar }) {
+  const base = 'https://cdn.discordapp.com';
+  return avatar
+    ? `${base}/avatars/${id}/${avatar}.webp`
+    : `${base}/embed/avatars/${/^\d+$/.test(id) ? (BigInt(id) >> 22n) % 6n : 0}.png`;
+}
+
 export const option = (interaction, name) =>
   (interaction.data.options?.[0]?.options ?? interaction.data.options)?.find((item) => item.name === name)?.value;
 

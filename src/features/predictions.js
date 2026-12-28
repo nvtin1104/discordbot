@@ -27,7 +27,7 @@ export function parseForm({ question, options, reward, duration }) {
   if (list.some((item) => item.length > 80)) return { error: 'Mỗi phương án tối đa 80 ký tự.' };
   const points = Number(reward);
   if (!Number.isInteger(points) || points < 1 || points > maxReward) {
-    return { error: `Điểm thưởng phải là số nguyên từ 1 đến ${number(maxReward)}.` };
+    return { error: `Linh thạch thưởng phải là số nguyên từ 1 đến ${number(maxReward)}.` };
   }
   const time = parseDuration(duration);
   if (!time || time > maxDurationMs) return { error: 'Thời gian không hợp lệ. Ví dụ: 30p, 2h, 1d (tối đa 30 ngày).' };
@@ -53,7 +53,7 @@ export function createPredictions({ store, api, setup }) {
           color: COLOR,
           title: `🔮 ${question}`,
           description: [
-            `Đoán đúng được **${number(reward)} điểm**.`,
+            `Đoán đúng được **${number(reward)} linh thạch**.`,
             ...lines,
             `👥 ${number(total)} người tham gia`,
             note,
@@ -75,7 +75,7 @@ export function createPredictions({ store, api, setup }) {
       placeholder: cut(`Kết quả: ${question}`, 150),
       options: [
         ...options.map((label, i) => ({ label, value: String(i) })),
-        { label: 'Hủy dự đoán này', value: 'cancel', description: 'Không ai được cộng điểm', emoji: { name: '🚫' } },
+        { label: 'Hủy dự đoán này', value: 'cancel', description: 'Không ai được cộng linh thạch', emoji: { name: '🚫' } },
       ],
     });
 
@@ -110,7 +110,7 @@ export function createPredictions({ store, api, setup }) {
           max_length: 900,
           placeholder: 'Đội A\nĐội B\nHòa',
         }),
-        textInput('reward', 'Điểm thưởng cho mỗi người đoán đúng', { max_length: 7, value: '100' }),
+        textInput('reward', 'Linh thạch thưởng cho mỗi người đoán đúng', { max_length: 7, value: '100' }),
         textInput('duration', 'Đóng sau bao lâu (30p, 2h, 1d)', { max_length: 20, value: '1h' }),
       ],
     });
@@ -168,7 +168,7 @@ export function createPredictions({ store, api, setup }) {
     });
   }
 
-  /** Hỏi lại trước khi cộng điểm, vì không hoàn tác được. */
+  /** Hỏi lại trước khi cộng linh thạch, vì không hoàn tác được. */
   async function confirm(interaction, id) {
     const prediction = store.getPrediction(id);
     const value = interaction.data.values[0];
@@ -179,8 +179,8 @@ export function createPredictions({ store, api, setup }) {
     const cancel = value === 'cancel';
     await api.reply(interaction, {
       content: cancel
-        ? `Hủy dự đoán **${prediction.question}**? Không ai được cộng điểm.`
-        : `Chốt **${prediction.question}** với kết quả **${prediction.options[value]}**? Người đoán đúng sẽ được cộng điểm ngay.`,
+        ? `Hủy dự đoán **${prediction.question}**? Không ai được cộng linh thạch.`
+        : `Chốt **${prediction.question}** với kết quả **${prediction.options[value]}**? Người đoán đúng sẽ được cộng linh thạch ngay.`,
       components: [row(button(`predict:confirm:${id}:${value}`, 'Xác nhận', cancel ? 'danger' : 'success'))],
       flags: 64,
       allowed_mentions: { parse: [] },
@@ -196,7 +196,7 @@ export function createPredictions({ store, api, setup }) {
       await api.update(interaction, { content: 'Dự đoán này đã được chốt.', components: [] });
       return;
     }
-    await api.update(interaction, { content: choice === null ? 'Đã hủy.' : 'Đã chốt và cộng điểm.', components: [] });
+    await api.update(interaction, { content: choice === null ? 'Đã hủy.' : 'Đã chốt và cộng linh thạch.', components: [] });
     await redraw(prediction, { choice, counts });
 
     const { question, options, reward, channel_id: channelId, guild_id: guildId } = prediction;
@@ -206,7 +206,7 @@ export function createPredictions({ store, api, setup }) {
     if (choice !== null) {
       const names = named.map((userId) => `<@${userId}>`).join(', ') + (rest ? ` và ${number(rest)} người khác` : '');
       text = `🏁 **${question}**\nKết quả: **${options[choice]}**\n${
-        winners.length ? `🎉 ${names} đoán đúng, mỗi người được **${number(reward)} điểm**!` : 'Không ai đoán đúng.'
+        winners.length ? `🎉 ${names} đoán đúng, mỗi người được **${number(reward)} linh thạch**!` : 'Không ai đoán đúng.'
       }`;
     }
     try {
@@ -218,7 +218,7 @@ export function createPredictions({ store, api, setup }) {
       guildId,
       choice === null
         ? `🚫 <@${interaction.member.user.id}> đã hủy dự đoán **${question}**.`
-        : `🏁 <@${interaction.member.user.id}> đã chốt **${question}**: **${options[choice]}**, ${number(winners.length)} người được cộng ${number(reward)} điểm.`,
+        : `🏁 <@${interaction.member.user.id}> đã chốt **${question}**: **${options[choice]}**, ${number(winners.length)} người được cộng ${number(reward)} linh thạch.`,
     );
   }
 

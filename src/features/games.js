@@ -46,7 +46,7 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
       interaction,
       status === 'busy'
         ? 'Bạn đang ở trong một ván nhóm chưa xong.'
-        : `Bạn không đủ điểm, hiện có **${number(points)}**. Dùng /diemdanh để nhận thêm.`,
+        : `Bạn không đủ linh thạch, hiện có **${number(points)}**. Dùng /diemdanh để nhận thêm.`,
     );
   }
 
@@ -100,9 +100,9 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
           description: [
             text,
             total
-              ? `🎉 ${mention(userId)} thắng, lãi **${number(total - bet)} điểm**!`
-              : `😢 ${mention(userId)} thua **${number(bet)} điểm**.`,
-            `💰 Điểm hiện có: **${number(points)}**`,
+              ? `🎉 ${mention(userId)} thắng, lãi **${number(total - bet)} linh thạch**!`
+              : `😢 ${mention(userId)} thua **${number(bet)} linh thạch**.`,
+            `💎 Linh thạch hiện có: **${number(points)}**`,
           ].join('\n'),
         },
       ],
@@ -147,10 +147,10 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
           color: COLOR,
           title: '✊ Oẳn tù tì',
           description: [
-            `Mỗi người cược **${number(state.bet)} điểm**, người thắng lấy hết.`,
+            `Mỗi người cược **${number(state.bet)} linh thạch**, người thắng lấy hết.`,
             line(state.host),
             line(state.rival),
-            ...(result ? [`\n${result}`] : ['\nĐối thủ chọn là nhận lời, lúc đó mới bị trừ điểm cược.']),
+            ...(result ? [`\n${result}`] : ['\nĐối thủ chọn là nhận lời, lúc đó mới bị trừ linh thạch cược.']),
           ].join('\n'),
         },
       ],
@@ -219,7 +219,7 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
       store.finishGame(game.id, { [state.host]: refund, [state.rival]: refund });
       await api.update(
         interaction,
-        duelView(game, `🤝 Hòa, mỗi người nhận lại **${number(refund)}** trong **${number(state.bet)} điểm** cược.`),
+        duelView(game, `🤝 Hòa, mỗi người nhận lại **${number(refund)}** trong **${number(state.bet)} linh thạch** cược.`),
       );
       return;
     }
@@ -227,7 +227,7 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
     store.finishGame(game.id, { [winner]: state.bet * 2 });
     await api.update(
       interaction,
-      duelView(game, `🎉 ${mention(winner)} thắng, lãi **${number(state.bet)} điểm**!`),
+      duelView(game, `🎉 ${mention(winner)} thắng, lãi **${number(state.bet)} linh thạch**!`),
     );
   }
 
@@ -244,7 +244,7 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
           color: COLOR,
           title: '🃏 Bàn xì dách',
           description: [
-            `${mention(host)} mở bàn, mỗi người cược **${number(bet)} điểm** và đấu với nhà cái.`,
+            `${mention(host)} mở bàn, mỗi người cược **${number(bet)} linh thạch** và đấu với nhà cái.`,
             `**Người chơi (${players.length}/${config.table.maxPlayers}):** ${players.map(mention).join(', ')}`,
             note ?? 'Ai cũng vào được. Chủ bàn bấm Bắt đầu, hoặc bàn tự bắt đầu sau 2 phút nếu có từ 2 người.',
           ].join('\n'),
@@ -295,7 +295,7 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
           color: COLOR,
           title: '🃏 Bàn xì dách',
           description: [
-            `Cược **${number(bet)} điểm** mỗi người`,
+            `Cược **${number(bet)} linh thạch** mỗi người`,
             `**Nhà cái:** ${dealer}`,
             '',
             ...lines,

@@ -85,13 +85,6 @@ export const PERMISSION = {
 	ManageRoles: 1n << 28n,
 } as const;
 
-export function avatarUrl(user: User): string {
-	const base = "https://cdn.discordapp.com";
-	return user.avatar
-		? `${base}/avatars/${user.id}/${user.avatar}.webp`
-		: `${base}/embed/avatars/${(BigInt(user.id) >> 22n) % 6n}.png`;
-}
-
 const API = "https://discord.com/api/v10";
 const MAX_ATTEMPTS = 4;
 const MAX_WAIT_S = 10;
