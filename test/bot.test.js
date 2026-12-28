@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
-import { eligibleVoiceMembers, onMessage, tickVoice } from '../src/activity.js';
+import { idlePeople, onMessage, tickVoice } from '../src/activity.js';
 import { requiredChannel } from '../src/channelGate.js';
 import * as caidat from '../src/commands/caidat.js';
-import * as diemdanh from '../src/commands/diemdanh.js';
-import * as level from '../src/commands/level.js';
-import * as top from '../src/commands/top.js';
 import * as xidach from '../src/commands/xidach.js';
 import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
-import { handleLevelUp } from '../src/levelup.js';
+import { syncRealmRoles } from '../src/roles.js';
 
 const deck = (text) => text.split(' ').map((face) => ({ face, suit: '♠' })).reverse();
 
@@ -54,49 +51,47 @@ const last = (interaction) => interaction.sent.at(-1);
 const embedText = (payload) => JSON.stringify(payload.embeds.map((e) => e.toJSON()));
 
 test('dữ liệu lệnh hợp lệ', () => {
-  for (const command of [diemdanh, level, top, xidach, caidat]) assert.ok(command.data.toJSON().name);
+  for (const command of [xidach, caidat]) assert.ok(command.data.toJSON().name);
 });
 
-test('voice: bỏ bot, kênh AFK, người tắt tiếng và người ở một mình', async () => {
+test('voice: bỏ bot và kênh AFK, một mình hoặc tắt tiếng được một nửa', async () => {
   const guild = makeGuild();
-  const join = (id, channelId, { bot = false, deaf = false } = {}) =>
-    guild.voiceStates.cache.set(id, { channelId, deaf, member: makeMember(guild, id, bot) });
-  join('a', '1'); join('b', '1'); join('c', '1', { deaf: true });
+  const join = (id, channelId, { bot = false, deaf = false, ...state } = {}) =>
+    guild.voiceStates.cache.set(id, { channelId, deaf, ...state, member: makeMember(guild, id, bot) });
+  join('a', '1'); join('b', '1', { mute: true, streaming: true }); join('c', '1', { deaf: true });
   join('d', '2'); join('bot', '2', { bot: true });
   join('e', 'afk'); join('f', 'afk');
-  assert.deepEqual(eligibleVoiceMembers(guild).map((m) => m.id), ['a', 'b']);
-  const store = openStore(':memory:');
-  await tickVoice(store, [guild]);
-  assert.equal(store.getMember('g', 'a').xp, config.voice.xpPerMinute);
-  assert.equal(store.getMember('g', 'c').xp, 0);
+  const expected = [['a', 1, true, false], ['b', 1, false, true], ['c', 0.5, false, false], ['d', 0.5, false, false]];
+  assert.deepEqual(idlePeople(guild).map(({ id, rate, talk, live }) => [id, rate, talk, live]), expected);
+  const calls = [];
+  await tickVoice({ idled: async (...args) => calls.push(args) }, [guild]);
+  assert.deepEqual(calls, [['g', idlePeople(guild)]]);
 });
 
-test('tin nhắn: người được XP, bot thì không', async () => {
-  const store = openStore(':memory:');
-  const guild = makeGuild();
-  const message = (id, bot) => ({ inGuild: () => true, guild, guildId: 'g', author: { id, bot }, member: makeMember(guild, id) });
-  await onMessage(store, message('a', false));
-  await onMessage(store, message('b', true));
-  const { xp } = store.getMember('g', 'a');
-  assert.ok(xp >= 15 && xp <= 25);
-  assert.equal(store.getMember('g', 'b').xp, 0);
+test('tin nhắn: tính cho người, không tính cho bot', async () => {
+  const calls = [];
+  const features = { chatted: async (...args) => calls.push(args) };
+  const message = (id, bot) => ({ inGuild: () => true, guildId: 'g', channelId: 'c', author: { id, bot } });
+  await onMessage(features, message('a', false), 5);
+  await onMessage(features, message('b', true), 5);
+  assert.deepEqual(calls, [['g', 'a', 'c', 5]]);
 });
 
-test('lên level: gán role mốc đã đạt, bỏ role có quyền, lỗi kênh không làm hỏng', async () => {
+test('role mốc: gán role đã đạt, bỏ role có quyền', async () => {
   const store = openStore(':memory:');
   const guild = makeGuild();
   guild.addRole('r1'); guild.addRole('r2'); guild.addRole('r9');
   guild.addRole('mod', { permissions: PermissionFlagsBits.BanMembers });
-  store.setLevelRole('g', 1, 'r1'); store.setLevelRole('g', 2, 'r2');
-  store.setLevelRole('g', 3, 'mod'); store.setLevelRole('g', 9, 'r9');
+  store.setRealmRole('g', 0, 'r1'); store.setRealmRole('g', 2, 'r2');
+  store.setRealmRole('g', 3, 'mod'); store.setRealmRole('g', 9, 'r9');
   const member = makeMember(guild, 'u');
-  const channel = { send: async () => { throw new Error('mất quyền'); } };
-  const original = [console.error, console.warn];
-  console.error = console.warn = () => {};
+  guild.members = { fetch: async () => member };
+  const { warn } = console;
+  console.warn = () => {};
   try {
-    await handleLevelUp(store, member, { before: 0, after: 3, reward: 1 }, channel);
+    await syncRealmRoles(store, guild, 'u', 3);
   } finally {
-    [console.error, console.warn] = original;
+    console.warn = warn;
   }
   assert.deepEqual([...member.roles.cache.keys()], ['r1', 'r2']);
 });
@@ -105,36 +100,19 @@ test('/caidat từ chối role có quyền riêng', async () => {
   const store = openStore(':memory:');
   const guild = makeGuild();
   const run = async (role) => {
-    const i = makeInteraction(guild, 'admin', { sub: 'role-moc', level: 5, role });
+    const i = makeInteraction(guild, 'admin', { sub: 'role-moc', canhgioi: 5, role });
     await caidat.execute(i, { store });
   };
   await run(guild.addRole('mod', { permissions: PermissionFlagsBits.Administrator }));
-  assert.equal(store.getLevelRoles('g').length, 0);
+  assert.equal(store.getRealmRoles('g').length, 0);
   await run(guild.addRole('ok'));
-  assert.equal(store.getLevelRoles('g').length, 1);
-});
-
-test('/diemdanh, /level, /top trả lời được', async () => {
-  const store = openStore(':memory:');
-  const guild = makeGuild();
-  const first = makeInteraction(guild, 'u');
-  await diemdanh.execute(first, { store });
-  assert.match(embedText(last(first)), /100 điểm/);
-  const again = makeInteraction(guild, 'u');
-  await diemdanh.execute(again, { store });
-  assert.match(last(again), /đã điểm danh/);
-  const info = makeInteraction(guild, 'u');
-  await level.execute(info, { store });
-  assert.match(embedText(last(info)), /50\/100 XP/);
-  const board = makeInteraction(guild, 'u', { loai: 'diem' });
-  await top.execute(board, { store });
-  assert.match(embedText(last(board)), /<@u>: 100 điểm/);
+  assert.equal(store.getRealmRoles('g').length, 1);
 });
 
 test('/xidach: chơi hết ván, người khác không bấm được, bấm lại không trả thêm', async () => {
   const store = openStore(':memory:');
   const guild = makeGuild();
-  store.addXp('g', 'u', 100); // 50 điểm
+  store.adjust('g', 'u', 50);
   const start = makeInteraction(guild, 'u', { cuoc: 50 });
   await xidach.execute(start, { store }, deck('5 6 K 8 9'));
   assert.equal(last(start).components[0].toJSON().components[1].disabled, true);
@@ -157,7 +135,7 @@ test('/xidach: hết giờ tự kết thúc, lỗi gửi tin thì hoàn cược'
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const store = openStore(':memory:');
   const guild = makeGuild();
-  store.addXp('g', 'u', 100);
+  store.adjust('g', 'u', 50);
   const slow = makeInteraction(guild, 'u', { cuoc: 10 });
   await xidach.execute(slow, { store }, deck('K 9 K 8'));
   t.mock.timers.tick(config.blackjack.timeoutMs);

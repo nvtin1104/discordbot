@@ -1,0 +1,38 @@
+import { createStore } from "../../src/store.js";
+
+export type MemberRow = { points: number; streak: number; last_day: string };
+export type Cultivator = { realm: number; qi: number; root: number };
+
+/** Phần của createStore mà bản Cloudflare gọi trực tiếp, vì file gốc là JavaScript dùng chung với bản Node. */
+export type Store = {
+	getMember(guildId: string, userId: string): MemberRow;
+	getCultivator(guildId: string, userId: string): Cultivator;
+	adjust(guildId: string, userId: string, amount: number): number;
+	openHand(id: string, guildId: string, userId: string, bet: number): "ok" | "busy" | "poor";
+	settleHand(id: string, payout: number): boolean;
+	getChannel(guildId: string): string | null;
+	setChannel(guildId: string, channelId: string | null): void;
+	setOption(guildId: string, name: string, value: string | number | null): void;
+	getRealmRoles(guildId: string): Array<{ realm: number; role_id: string }>;
+	setRealmRole(guildId: string, realm: number, roleId: string): void;
+	removeRealmRole(guildId: string, realm: number): boolean;
+};
+
+/** Bọc SQLite của Durable Object thành driver mà createStore cần. */
+export function openStore(storage: DurableObjectStorage, random = Math.random): Store {
+	const { sql } = storage;
+	const driver = {
+		exec: (text: string) => sql.exec(text),
+		prepare: (text: string) => ({
+			run(...params: Array<unknown>) {
+				sql.exec(text, ...params);
+				return sql.exec<{ changes: number }>("SELECT changes() AS changes").one();
+			},
+			get: (...params: Array<unknown>) => sql.exec(text, ...params).toArray()[0],
+			all: (...params: Array<unknown>) => sql.exec(text, ...params).toArray(),
+		}),
+		transaction: <T>(work: () => T) => storage.transactionSync(work),
+		close() {},
+	};
+	return createStore(driver, random);
+}

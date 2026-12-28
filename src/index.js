@@ -1,27 +1,55 @@
 import { fileURLToPath } from 'node:url';
-import { Client, Events, GatewayIntentBits, MessageFlags } from 'discord.js';
+import { Client, Events, GatewayIntentBits, MessageFlags, MessageType, REST } from 'discord.js';
 import { onMessage, tickVoice } from './activity.js';
+import { guildInfo, toRaw } from './bridge.js';
 import { requiredChannel } from './channelGate.js';
 import * as caidat from './commands/caidat.js';
-import * as diemdanh from './commands/diemdanh.js';
-import * as level from './commands/level.js';
-import * as top from './commands/top.js';
 import * as xidach from './commands/xidach.js';
 import { openStore } from './db.js';
+import { commandData as sharedCommands, createApi, createFeatures, hasMembersIntent, settingsSubcommands } from './features/index.js';
+import { syncRealmRoles } from './roles.js';
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('Thiếu DISCORD_TOKEN trong file .env');
   process.exit(1);
 }
 
-const commands = new Map([diemdanh, level, top, xidach, caidat].map((command) => [command.data.name, command]));
-const commandData = [...commands.values()].map((command) => command.data.toJSON());
+const commands = new Map([xidach, caidat].map((command) => [command.data.name, command]));
+const settingsData = caidat.data.toJSON();
+settingsData.options.push(...settingsSubcommands);
+const commandData = [
+  ...[...commands.values()].filter((command) => command !== caidat).map((command) => command.data.toJSON()),
+  settingsData,
+  ...sharedCommands,
+];
 
-const store = openStore(fileURLToPath(new URL('../data/bot.db', import.meta.url)));
-const context = { store };
+const dbFile = process.env.DB_FILE || 'data/bot.db';
+const store = openStore(fileURLToPath(new URL(`../${dbFile}`, import.meta.url)));
+
+const rest = new REST().setToken(process.env.DISCORD_TOKEN);
+const request = (method, path, body) => rest.request({ method, fullRoute: path, body });
+const features = createFeatures({
+  store,
+  api: createApi(request),
+  async syncRoles({ guildId, userId, realm }) {
+    const guild = client.guilds.cache.get(guildId);
+    if (guild) await syncRealmRoles(store, guild, userId, realm);
+  },
+});
+const context = { store, features };
+
+const membersIntent = await hasMembersIntent(request);
+if (!membersIntent) {
+  console.log('Server Members Intent chưa bật: chỉ chào mừng được khi máy chủ bật tin nhắn hệ thống báo có người vào.');
+}
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.GuildVoiceStates,
+    ...(membersIntent ? [GatewayIntentBits.GuildMembers] : []),
+  ],
 });
 
 const register = (guild) =>
@@ -29,15 +57,31 @@ const register = (guild) =>
     .set(commandData)
     .catch((error) => console.error(`Không đăng ký được lệnh ở ${guild.name}:`, error));
 
+/** Chạy lại sau mỗi 5 giây, kể cả khi có lỗi. Lượt sau chờ lượt trước xong. */
+async function tickFeatures() {
+  await features.tick(Date.now()).catch(console.error);
+  setTimeout(tickFeatures, 5000);
+}
+
 client.once(Events.ClientReady, async (ready) => {
   const refunded = store.refundOpenHands();
   if (refunded) console.log(`Đã hoàn cược ${refunded} ván dở.`);
-  setInterval(() => tickVoice(store, ready.guilds.cache.values()).catch(console.error), 60_000);
+  setInterval(() => tickVoice(features, ready.guilds.cache.values()).catch(console.error), 60_000);
+  void tickFeatures();
+  // Bot đăng ký lệnh riêng cho từng máy chủ, nên lệnh chung còn sót từ trước sẽ bị hiện trùng.
+  await ready.application.commands.set([]).catch((error) => console.error('Không xóa được lệnh chung cũ:', error));
   await Promise.all(ready.guilds.cache.map(register));
   console.log(`Đã đăng nhập: ${ready.user.tag}`);
 });
 client.on(Events.GuildCreate, register);
-client.on(Events.MessageCreate, (message) => onMessage(store, message).catch(console.error));
+client.on(Events.MessageCreate, (message) => {
+  if (!membersIntent && message.inGuild() && message.type === MessageType.UserJoin) {
+    void features.joined(message.guildId, message.guild.name, message.author);
+    return;
+  }
+  onMessage(features, message).catch(console.error);
+});
+client.on(Events.GuildMemberAdd, (member) => void features.joined(member.guild.id, member.guild.name, member.user));
 client.on(Events.Error, console.error);
 
 client.on(Events.InteractionCreate, async (interaction) => {
@@ -49,9 +93,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.reply({ content: `Hãy dùng lệnh ở <#${channelId}> nhé.`, flags: MessageFlags.Ephemeral });
         return;
       }
+      if (await features.handle(toRaw(interaction), guildInfo(interaction.guild))) return;
       await commands.get(interaction.commandName)?.execute(interaction, context);
     } else if (interaction.isButton() && interaction.customId.startsWith(`${xidach.buttonPrefix}:`)) {
       await xidach.button(interaction, context);
+    } else if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
+      await features.handle(toRaw(interaction), guildInfo(interaction.guild));
     }
   } catch (error) {
     console.error(error);

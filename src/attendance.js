@@ -8,6 +8,12 @@ export const vietnamDay = (now) => new Date(now + VIETNAM_OFFSET_MS).toISOString
 
 export const attendanceDays = (now) => ({ today: vietnamDay(now), yesterday: vietnamDay(now - DAY_MS) });
 
+/** Điểm thưởng thêm cho mỗi người khi máy chủ đạt mục tiêu điểm danh trong ngày. */
+export function serverBonus(streak) {
+  const { points, streakBonus, maxPoints } = config.serverStreak;
+  return Math.min(points + (streak - 1) * streakBonus, maxPoints);
+}
+
 export function attendancePoints(streak) {
   const { points, streakBonus, maxStreakBonus } = config.attendance;
   return points + Math.min((streak - 1) * streakBonus, maxStreakBonus);
