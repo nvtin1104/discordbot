@@ -1,6 +1,7 @@
 /**
  * Danh mục vật phẩm. `price`: bán trong cửa hàng. `sell`: giá thu mua. `find`: trọng số khi nhặt được.
  * `use`: tác dụng khi dùng từ túi đồ. Đan không có `use` được dùng tự động khi đột phá.
+ * `size`: kích thước trong túi, mặc định 1.
  * `auto`: tự dùng ngay khi nhận được, không vào túi (Thanh Tâm Đan chỉ tự dùng khi đang có trạng thái xấu).
  */
 export const ITEMS = {
@@ -39,22 +40,25 @@ export const ITEMS = {
   },
   tay_tuy: { name: 'Tẩy Tủy Đan', emoji: '💧', find: 1, use: { root: true }, note: 'Đổi ngẫu nhiên các hệ của linh căn, giữ nguyên số hệ và phẩm cấp' },
   hoan_cot: { name: 'Hoán Cốt Đan', emoji: '🦴', price: 5000, find: 1, use: { physique: true }, note: 'Đổi sang thể chất khác cùng phẩm, Phàm Thể không dùng được' },
-  thanh_tam: { name: 'Thanh Tâm Đan', emoji: '🍵', price: 300, find: 5, auto: true, use: { cleanse: true }, note: 'Xóa mọi trạng thái xấu' },
-  ho_than: { name: 'Hộ Thân Phù', emoji: '📿', price: 500, find: 5, note: 'Để trong túi, tự chặn một kiếp nạn' },
-  phu_thuong: { name: 'Chỉ Dẫn Phù', emoji: '📜', price: 40, note: 'Tìm yêu thú thường, tốn 1 lá mỗi lần săn' },
-  phu_tinhanh: { name: 'Tinh Anh Phù', emoji: '🧭', price: 120, note: 'Tìm yêu thú tinh anh, tốn 1 lá mỗi lần săn' },
-  phu_boss: { name: 'Yêu Vương Phù', emoji: '👹', price: 300, note: 'Tìm Yêu Vương, tốn 1 lá mỗi lần săn' },
+  thanh_tam: { name: 'Thanh Tâm Đan', emoji: '🍵', price: 300, sell: 60, find: 5, auto: true, use: { cleanse: true }, note: 'Xóa mọi trạng thái xấu' },
+  ho_than: { name: 'Hộ Thân Phù', emoji: '📿', price: 500, sell: 100, find: 5, note: 'Để trong túi, tự chặn một kiếp nạn hoặc cứu mạng một lần khi lịch luyện' },
+  // Đan dụ yêu, khóa còn giữ từ khi là bùa săn yêu.
+  phu_thuong: { name: 'Dụ Yêu Đan', emoji: '🍡', price: 40, note: 'Lắp ở /trangbi, dụ yêu thú thường khi lịch luyện' },
+  phu_tinhanh: { name: 'Tinh Anh Dụ Đan', emoji: '🍢', price: 120, note: 'Lắp ở /trangbi, dụ yêu thú tinh anh khi lịch luyện' },
+  phu_boss: { name: 'Yêu Vương Dụ Đan', emoji: '👹', price: 300, note: 'Lắp ở /trangbi, dụ Yêu Vương khi lịch luyện' },
+  hoi_luc: { name: 'Hồi Lực Đan', emoji: '🧋', price: 250, use: { will: 50 }, note: '+50 nghị lực để lịch luyện' },
+  huyen_thiet: { name: 'Huyền Thiết', emoji: '🪨', sell: 60, note: 'Nhặt khi lịch luyện, dùng nâng cấp trang bị và ô' },
   linh_chau: { name: 'Linh Khí Châu', emoji: '🫧', find: 12, auto: true, use: { qi: 30_000 }, note: 'Tự hấp thu ngay, +30.000 linh khí' },
   bi_tich: { name: 'Bí Tịch', emoji: '📖', find: 4, auto: true, use: { book: true }, note: 'Tự lĩnh ngộ một công pháp ngẫu nhiên' },
   ngoc_gian: { name: 'Ngọc Giản', emoji: '🔖', find: 4, auto: true, use: { jade: true }, note: 'Tự lĩnh ngộ một kỹ năng phụ hoặc tuyệt kỹ' },
   dan_phuong: { name: 'Đan Phương', emoji: '📃', find: 5, auto: true, use: { recipe: true }, note: 'Tự học một phương thuốc linh căn, biết hết rồi thì thành dị vật' },
   // Dị vật: nguyên liệu của phương thuốc linh căn, xem roots.js.
-  thien_linh_qua: { name: 'Thiên Linh Quả', emoji: '🍑', find: 5, note: 'Dị vật, dùng để nâng phẩm cấp linh căn' },
-  hoa_linh_hoa: { name: 'Hóa Linh Hoa', emoji: '🥀', find: 4, note: 'Dị vật, dùng để loại bỏ một hệ linh căn' },
-  hon_nguyen_dich: { name: 'Hỗn Nguyên Linh Dịch', emoji: '🧪', find: 3, note: 'Dị vật, dùng để đổi một hệ linh căn' },
-  ngu_sac_thach: { name: 'Ngũ Sắc Thạch', emoji: '🪩', find: 2, note: 'Dị vật, dùng để bổ sung một hệ linh căn' },
+  thien_linh_qua: { name: 'Thiên Linh Quả', emoji: '🍑', size: 2, sell: 150, find: 5, note: 'Dị vật, dùng để nâng phẩm cấp linh căn' },
+  hoa_linh_hoa: { name: 'Hóa Linh Hoa', emoji: '🥀', size: 2, sell: 150, find: 4, note: 'Dị vật, dùng để loại bỏ một hệ linh căn' },
+  hon_nguyen_dich: { name: 'Hỗn Nguyên Linh Dịch', emoji: '🧪', size: 2, sell: 200, find: 3, note: 'Dị vật, dùng để đổi một hệ linh căn' },
+  ngu_sac_thach: { name: 'Ngũ Sắc Thạch', emoji: '🪩', size: 2, sell: 250, find: 2, note: 'Dị vật, dùng để bổ sung một hệ linh căn' },
   linh_thao: { name: 'Linh Thảo', emoji: '🌿', sell: 80, find: 40, note: 'Nhặt được, bán lấy linh thạch' },
-  yeu_dan: { name: 'Yêu Đan', emoji: '🔮', sell: 300, find: 13, note: 'Rơi khi săn yêu, cần để đột phá, bán được linh thạch' },
+  yeu_dan: { name: 'Yêu Đan', emoji: '🔮', sell: 300, find: 13, note: 'Rơi khi hạ yêu thú, cần để đột phá, bán được linh thạch' },
 };
 
 /** Mức tăng của đan tăng tốc, theo loại. */

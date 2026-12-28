@@ -198,3 +198,7 @@ Nếu không có ý kiến, mình làm theo cột đề xuất.
 | Linh căn của người mới vẫn ngẫu nhiên, hay ai cũng bắt đầu bằng Ngũ linh căn? | Đã đổi: ai cũng bắt đầu bằng Tứ linh căn sơ cấp |
 | Nhận thể chất mới thì thay cái cũ, hay sưu tầm rồi đổi qua lại? | Thay cái cũ |
 | Đổi công pháp chờ bao lâu? | 6 giờ |
+
+## Lịch luyện và trang bị
+
+Thay cho săn yêu bằng bùa (`/sanyeu`). Luật và các con số nằm ở mục **Lịch luyện** và **Trang bị** trong `README.md`.
