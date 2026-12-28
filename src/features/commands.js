@@ -1,5 +1,4 @@
 import { config } from '../config.js';
-import { HUNTS } from '../combat.js';
 import { REALMS } from '../realms.js';
 
 const TYPE = { sub: 1, string: 3, integer: 4, user: 6, channel: 7 };
@@ -36,13 +35,8 @@ export const commandData = [
     options: [user('thanhvien', 'Thành viên muốn xem (mặc định là bạn)', false)],
   },
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
-  {
-    name: 'sanyeu',
-    description: 'Dùng bùa chỉ dẫn tìm và đánh yêu thú để lấy linh thạch, linh khí, Yêu Đan',
-    options: [
-      choices('loai', 'Loại yêu thú', Object.fromEntries(Object.entries(HUNTS).map(([key, { label }]) => [key, label]))),
-    ],
-  },
+  { name: 'lichluyen', description: 'Chu du thiên hạ bằng nghị lực: nhặt đồ, gặp yêu thú, có thể bị tập kích' },
+  { name: 'trangbi', description: 'Xem, thay, nâng cấp, sửa trang bị và ô trang bị' },
   { name: 'pk', description: 'Mời một thành viên tỉ thí, không mất linh thạch', options: [user('doithu', 'Đối thủ')] },
   { name: 'congphap', description: 'Xem, đổi và mua công pháp tu luyện' },
   { name: 'kynang', description: 'Xem, lắp và mua kỹ năng theo hệ của công pháp' },

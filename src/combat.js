@@ -1,10 +1,11 @@
 import { config } from './config.js';
+import { gearBonus } from './gear.js';
 import { physiqueBonus } from './physiques.js';
 import { tierFromQi } from './realms.js';
 import { SKILLS, skillAt } from './skills.js';
 import { TECHNIQUES, beats, techniqueBonus } from './techniques.js';
 
-/** Yêu thú theo cảnh giới của người săn. */
+/** Yêu thú theo cảnh giới của người gặp. */
 const MONSTERS = [
   ['Thanh Lang', 'Hỏa Hồ'], ['Thiết Bối Hùng', 'Độc Giác Mãng'], ['Xích Viêm Hổ', 'Băng Tinh Chu'],
   ['Lôi Ưng', 'Huyền Quy'], ['Tử Tinh Sư', 'U Minh Lang'], ['Phệ Hồn Điệp', 'Kim Sí Điểu'],
@@ -12,7 +13,7 @@ const MONSTERS = [
   ['Tiên Hạc Đọa Ma', 'Hắc Thủy Huyền Xà'], ['Kim Giáp Thần Ngưu', 'Thái Âm Ngọc Thỏ'],
   ['Hỗn Độn Thú', 'Cùng Kỳ'], ['Thao Thiết', 'Đế Giang'],
 ];
-export const HUNTS = {
+export const BEASTS = {
   thuong: { label: 'Yêu thú thường', prefix: '' },
   tinhanh: { label: 'Yêu thú tinh anh', prefix: 'Tinh Anh ' },
   boss: { label: 'Yêu Vương (rất mạnh)', prefix: 'Yêu Vương ' },
@@ -32,7 +33,7 @@ export function fighter(row, now = Date.now()) {
   const technique = techniqueBonus(row);
   const physique = physiqueBonus(row);
   const passive = (key) => row.passives.reduce((sum, name) => sum + (SKILLS[name].bonus[key] ?? 0), 0);
-  const extra = (key) => ((row[`dao_${key}`] ?? 0) + (technique[key] ?? 0) + physique[key] + passive(key)) / 100;
+  const extra = (key) => ((row[`dao_${key}`] ?? 0) + (technique[key] ?? 0) + physique[key] + passive(key) + gearBonus(row, key)) / 100;
   const weak = row.debuff_combat > now ? config.woe.combat : 1;
   return {
     hp: Math.round(stats.hp * (1 + row.the_phach * stat + extra('hp'))),
@@ -48,12 +49,13 @@ export function fighter(row, now = Date.now()) {
 /** Chiến lực để so nhóm với bí cảnh, yêu thú và để chia thưởng. */
 export const powerOf = ({ hp, attack, defense, haste = 100 }) => ((attack + defense + hp / 10) * haste) / 100;
 
-export function monster(row, kind, random) {
+/** `name` là tên đã chọn từ trước, không có thì bốc ngẫu nhiên. */
+export function monster(row, kind, random, name) {
   const { hp, attack, defense, crit } = base(row);
-  const { power } = config.hunt.kinds[kind];
+  const { power } = config.journey.kinds[kind];
   const names = MONSTERS[row.realm];
   return {
-    name: HUNTS[kind].prefix + names[Math.floor(random() * names.length)],
+    name: name ?? BEASTS[kind].prefix + names[Math.floor(random() * names.length)],
     hp: Math.round(hp * power),
     attack: Math.round(attack * power),
     defense: Math.round(defense * power),
@@ -77,7 +79,7 @@ export function fight(first, second, random) {
       skills: person.skills ?? [],
       waits: (person.skills ?? []).map(({ cooldown }) => cooldown),
       left: person.hp,
-      next: (random() * 100) / haste,
+      next: (random() * 100) / haste + (person.delay ?? 0), // `delay` là số lượt bị ra đòn chậm
       shield: 0,
       burns: [], // mỗi lần đốt cháy riêng, cộng dồn: { damage, turns }
       slow: { rate: 0, turns: 0 },

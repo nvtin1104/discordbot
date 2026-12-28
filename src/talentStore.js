@@ -55,7 +55,7 @@ const SCHEMA = `
 const KEYS = Object.keys(ELEMENTS);
 
 /** Công pháp, kỹ năng và cơ duyên nhận thể chất, linh căn. Nhận các hàm chung từ cultivationStore.js. */
-export function createTalents({ db, sql, transaction, ensure, takePoints, random, pick, read, update, addItem, countItem, takeItem }) {
+export function createTalents({ db, sql, transaction, ensure, takePoints, random, pick, read, update, stow, countItem, takeItem }) {
   db.exec(SCHEMA);
   const choose = (items) => items[Math.floor(random() * items.length)];
   const owner = (row) => [row.guild_id, row.user_id];
@@ -178,8 +178,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     const unknown = Object.keys(RECIPES).filter((key) => !known.includes(key));
     if (!unknown.length) {
       const exotic = choose(EXOTICS);
-      addItem(...owner(row), exotic, 1);
-      return { exotic };
+      return { exotic, left: !stow(row, exotic) };
     }
     const recipe = choose(unknown);
     sql('INSERT INTO recipes (guild_id, user_id, recipe) VALUES (?, ?, ?)').run(...owner(row), recipe);

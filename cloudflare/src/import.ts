@@ -17,6 +17,8 @@ export type ImportData = {
 	loadouts?: Array<Row>;
 	offers?: Array<Row>;
 	recipes?: Array<Row>;
+	gear?: Array<Row>;
+	encounters?: Array<Row>;
 };
 
 const COLUMNS = {
@@ -60,8 +62,18 @@ const COLUMNS = {
 		"dao_nhan",
 		"dao_dia",
 		"dao_thien",
-		"hunt_at",
-		"hunts_today",
+		"will_used",
+		"will_at",
+		"will_pills",
+		"outfitted",
+		"slot_ao",
+		"slot_mu",
+		"slot_giay",
+		"slot_nhan",
+		"slot_tui",
+		"slot_dan",
+		"lure",
+		"lure_count",
 		"pk_at",
 		"pk_wins",
 		"pk_losses",
@@ -83,6 +95,8 @@ const COLUMNS = {
 	skills: ["guild_id", "user_id", "skill", "exp"],
 	loadouts: ["guild_id", "user_id", "element", "slot", "skill"],
 	recipes: ["guild_id", "user_id", "recipe"],
+	gear: ["id", "guild_id", "user_id", "slot", "grade", "level", "durability", "worn"],
+	encounters: ["guild_id", "user_id", "kind", "name"],
 	offers: ["id", "guild_id", "user_id", "kind", "value", "expires_at"],
 } as const;
 const TABLES = [
@@ -99,6 +113,8 @@ const TABLES = [
 	"loadouts",
 	"offers",
 	"recipes",
+	"gear",
+	"encounters",
 ] as const;
 
 /** Đổi người chơi trong file cũ sang luật mới, như khi nâng cấp tại chỗ. */

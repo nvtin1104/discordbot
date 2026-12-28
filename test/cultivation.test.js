@@ -8,7 +8,9 @@ import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
 import { commandData, createApi, createFeatures, settingsSubcommands } from '../src/features/index.js';
 import { ITEMS } from '../src/items.js';
-import { fight, fighter } from '../src/combat.js';
+import { LURES, SLOTS, capacityOf, gearCost, maxDurability } from '../src/gear.js';
+import { willOf } from '../src/journeyStore.js';
+import { fight, fighter, monster } from '../src/combat.js';
 import { PHYSIQUES, physiqueBonus } from '../src/physiques.js';
 import { SKILLS, fitsTechnique, isPassive, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
 import { split } from '../src/share.js';
@@ -37,10 +39,17 @@ function make() {
   });
   const features = createFeatures({ store, api, syncRoles: async (target) => void roles.push(target), sleep: async () => {} });
   let counter = 0;
-  /** Mua bùa mà không làm đổi số linh thạch. */
+  /** Mua đan dụ yêu và lắp vào ô, không làm đổi số linh thạch. */
   const charm = (user = U, item = 'phu_thuong', count = 1) => {
     store.adjust(G, user, ITEMS[item].price * count);
-    store.buy(G, user, item, count);
+    assert.equal(store.buy(G, user, item, count), 'ok');
+    assert.equal(store.loadLure(G, user, item).status, 'ok');
+  };
+  /** Dụ một yêu thú rồi đánh. */
+  const hunt = (user = U, kind = 'thuong', at = NOW) => {
+    charm(user, config.journey.kinds[kind].lure);
+    assert.equal(store.roam(G, user, at, true).status, 'ok');
+    return store.face(G, user, 'fight', at);
   };
   const act = async (user, type, data) => {
     counter += 1;
@@ -53,7 +62,7 @@ function make() {
     return sent.slice(before).map(({ path, body }) => `${path} ${body}`).join('\n');
   };
   return {
-    store, features, sent, roles, dice, blocked, charm,
+    store, features, sent, roles, dice, blocked, charm, hunt,
     run: (user, name, options = {}) =>
       act(user, 2, { name, options: Object.entries(options).map(([key, value]) => ({ name: key, value })) }),
     press: (user, customId, values) => act(user, 3, { custom_id: customId, values }),
@@ -77,9 +86,11 @@ function make() {
       store.buy(G, user, REALMS[realm + 1].pill, 1);
       dice.value = 0.2; // đánh trước, thắng yêu thú thường và luôn rơi Yêu Đan
       const need = questOf(realm);
-      for (let i = 0; i < Math.max(need.kills, need.cores); i += 1) {
-        charm(user);
-        assert.equal(store.hunt(G, user, 'thuong', NOW + (realm * 100 + i) * DAY).win, true);
+      const fights = Math.max(need.kills, need.cores);
+      for (let i = 0; i < fights; i += 1) {
+        // Cảnh giới cao phải đánh nhiều, bán bớt để túi còn chỗ.
+        if (realm && fights - i === need.cores) store.sellAll(G, user, 'yeu_dan');
+        assert.equal(hunt(user, 'thuong', NOW + (realm * 100 + i) * DAY).win, true);
       }
       for (let i = 0; i < need.pk; i += 1) store.spar(G, user, `ban${i}`, NOW + (realm * 100 + i) * DAY);
       dice.value = 0.5;
@@ -257,46 +268,202 @@ test('đan tăng tốc: đúng nguồn, cộng dồn thời gian, có giới h�
   assert.equal(voice(NOW + DAY), plainVoice);
 });
 
-test('săn yêu: thưởng khi thắng, chờ giữa hai lần và giới hạn mỗi ngày', async () => {
-  const { store, run, dice, charm } = make();
-  charm(U, 'phu_thuong', 20);
-  charm(U, 'phu_boss');
-  charm('khac', 'phu_thuong', 2);
-  store.adjust(G, U, -100_000);
+test('lịch luyện: tốn nghị lực, hết thì phải nghỉ hoặc dùng Hồi Lực Đan', () => {
+  const { store, dice } = make();
+  const { will, cost, regenMs, pillsPerDay } = config.journey;
+  dice.value = 0.2; // luôn nhặt được linh thạch
+  for (let i = 0; i < will / cost; i += 1) assert.equal(store.roam(G, U, NOW).event, 'stones');
+  assert.equal(store.roam(G, U, NOW).status, 'tired');
+  assert.equal(store.journey(G, U, NOW).will.readyAt, NOW + cost * regenMs);
+  assert.equal(store.roam(G, U, NOW + cost * regenMs - 1).status, 'tired');
+  assert.equal(store.roam(G, U, NOW + cost * regenMs).status, 'ok');
+  store.adjust(G, U, 5000);
+  store.buy(G, U, 'hoi_luc', 5);
+  const at = NOW + cost * regenMs;
+  assert.equal(store.useItem(G, U, 'hoi_luc', at).status, 'ok');
+  assert.equal(store.journey(G, U, at).will.now, 50);
+  assert.equal(store.useItem(G, U, 'hoi_luc', at).status, 'ok');
+  assert.equal(store.useItem(G, U, 'hoi_luc', at).status, 'useless'); // đang đầy
+  store.roam(G, U, at);
+  assert.equal(store.useItem(G, U, 'hoi_luc', at).status, 'ok');
+  store.roam(G, U, at);
+  assert.equal(pillsPerDay, 3);
+  assert.equal(store.useItem(G, U, 'hoi_luc', at).status, 'limit');
+  assert.equal(willOf(store.getCultivator(G, U), at + 90 * DAY).now, will);
+});
+
+test('gặp yêu thú: chặn đường đến khi đánh hoặc trốn, chỉ chủ nhân bấm được', async () => {
+  const { store, run, press, dice } = make();
+  store.getCultivator(G, U);
+  dice.next = [0.7]; // gặp yêu thú
   dice.value = 0.2;
-  const won = store.hunt(G, U, 'thuong', NOW);
-  assert.deepEqual([won.win, won.kills, won.cores], [true, 1, 1]);
-  assert.equal(store.getMember(G, U).points, won.points);
-  assert.equal(store.hunt(G, U, 'thuong', NOW + 1000).status, 'wait');
-  for (let i = 1; i < config.hunt.perDay; i += 1) assert.equal(store.hunt(G, U, 'thuong', NOW + i * config.hunt.waitMs).status, 'ok');
-  assert.equal(store.hunt(G, U, 'thuong', NOW + 60 * config.hunt.waitMs).status, 'limit');
-  const { quest_kills: kills } = store.getCultivator(G, U);
-  dice.next = [0.9]; // tìm thấy
-  const lost = store.hunt(G, U, 'boss', NOW + DAY);
-  assert.deepEqual([lost.win, lost.points], [false, undefined]);
-  assert.equal(store.getCultivator(G, U).quest_kills, kills);
-  assert.match(await run('khac', 'sanyeu', { loai: 'thuong' }), /Thắng!/);
-  assert.match(await run('khac', 'sanyeu', { loai: 'thuong' }), /hồi sức/);
+  assert.match(await press(U, `lich:go:${U}`), /đang chặn đường.*Chiến đấu.*Bỏ trốn/);
+  assert.equal(store.roam(G, U, NOW).status, 'blocked');
+  assert.match(await run(U, 'lichluyen'), /đang chặn đường/);
+  assert.match(await press('khac', `lich:fight:${U}`), /của người khác/);
+  const points = store.getMember(G, U).points;
+  assert.match(await press(U, `lich:fight:${U}`), /Chiến thắng.*điểm săn yêu/);
+  assert.ok(store.getMember(G, U).points > points);
+  assert.equal(store.getCultivator(G, U).quest_kills, 1);
+  assert.equal(store.face(G, U, 'fight', NOW).status, 'none');
+  dice.next = [0.7];
+  store.roam(G, U, NOW);
+  assert.match(await press(U, `lich:flee:${U}`), /cắt đuôi/);
+  dice.next = [0.7];
+  store.roam(G, U, NOW);
+  dice.next = [0.99]; // trốn không thoát
+  const caught = store.face(G, U, 'flee', NOW);
+  assert.deepEqual([caught.status, caught.caught], ['ok', true]);
+});
+
+test('tập kích thì không được chọn, thua có thể chết: mất hết đồ, giữ cảnh giới, linh thạch và cấp ô', async () => {
+  const { store, dice, press, charm } = make();
+  store.adjust(G, U, 100_000);
+  for (const item of ['truc_co', 'ho_mach']) store.buy(G, U, item, 1);
+  store.buyGear(G, U, 'mu');
+  charm(U, 'phu_boss', 2);
+  store.chat(G, U, NOW);
+  give(store, U, 'yeu_dan', 1);
+  dice.next = [0.9]; // tập kích
+  dice.value = 0.2;
+  const ambush = store.roam(G, U, NOW);
+  assert.deepEqual([ambush.event, ambush.encounter, store.journey(G, U, NOW).encounter], ['ambush', undefined, null]);
+
+  // Yêu Vương: đánh ngang nhau thì thua chắc, xúc xắc 0,2 là dưới tỉ lệ chết.
+  store.buy(G, U, 'ho_than', 1);
+  store.roam(G, U, NOW, true);
+  const saved = store.face(G, U, 'fight', NOW);
+  assert.deepEqual([saved.win, saved.saved, saved.dead], [false, true, undefined]);
+  assert.ok(!store.bag(G, U).some(({ item }) => item === 'ho_than'));
+  const before = store.getCultivator(G, U);
+  const { points } = store.getMember(G, U);
+  store.roam(G, U, NOW, true);
+  assert.match(await press(U, `lich:fight:${U}`), /Thiên đạo ra tay cứu giúp/);
+  const after = store.getCultivator(G, U);
+  assert.deepEqual([after.realm, after.qi, after.technique], [before.realm, before.qi, before.technique]);
+  assert.equal(store.getMember(G, U).points, points);
+  assert.deepEqual(store.bag(G, U), []);
+  const { worn, loose } = store.gear(G, U);
+  assert.deepEqual([worn.map(({ slot }) => slot).sort(), loose.length, after.lure_count], [['ao', 'nhan'], 0, 0]);
+});
+
+test('bị đánh trước chỉ chậm một lượt, vẫn thắng được yêu thú thường', () => {
+  const store = openStore(':memory:');
+  const person = fighter(store.getCultivator(G, U), NOW);
+  let wins = 0;
+  for (let i = 0; i < 500; i += 1) {
+    const enemy = monster(store.getCultivator(G, U), 'thuong', Math.random);
+    enemy.attack *= config.journey.ambushAttack;
+    wins += fight({ ...person, delay: 1 }, enemy, Math.random).win ? 1 : 0;
+  }
+  assert.ok(wins > 450, String(wins));
+});
+
+test('đan dụ yêu phải lắp vào ô mới dùng được, gọi đúng loại', async () => {
+  const { store, press, dice, hunt } = make();
+  store.adjust(G, U, 5000);
+  store.buy(G, U, 'phu_tinhanh', 8);
+  assert.equal(store.roam(G, U, NOW, true).status, 'lure');
+  assert.equal(store.getCultivator(G, U).will_used, 0);
+  assert.match(await press(U, 'gear:wear', ['lure:phu_tinhanh']), /Đã lắp 5/);
+  assert.equal(store.loadLure(G, U, 'phu_tinhanh').status, 'full');
+  assert.equal(store.gear(G, U).used, 3); // đan đã lắp không chiếm chỗ
+  assert.equal(store.roam(G, U, NOW, true).encounter.kind, 'tinhanh');
+  assert.equal(store.getCultivator(G, U).lure_count, 4);
+  store.buy(G, U, 'phu_thuong', 2);
+  assert.equal(store.loadLure(G, U, 'phu_thuong').count, 2); // đổi loại thì loại cũ về túi
+  assert.equal(store.bag(G, U).find(({ item }) => item === 'phu_tinhanh').count, 7);
+  assert.equal(LURES[store.getCultivator(G, U).lure], 'phu_thuong');
+  assert.equal(store.loadLure(G, U, 'truc_co').status, 'none');
+  dice.value = 0.2;
+  assert.equal(hunt('khac').win, true);
+});
+
+test('trang bị: có sẵn y phục và nhẫn, mặc vào thì mạnh hơn và không chiếm chỗ', async () => {
+  const { store, run, press } = make();
+  const start = store.gear(G, U);
+  assert.deepEqual([start.worn.map(({ slot }) => slot).sort(), start.used, start.capacity], [['ao', 'nhan'], 0, 40]);
+  store.adjust(G, U, 10_000);
+  assert.match(await press(U, 'gear:buy:mu'), /Đã mua/);
+  assert.equal(store.buyGear(G, U, 'tui').status, 'ok');
+  assert.equal(store.gear(G, U).used, SLOTS.mu.size + SLOTS.tui.size);
+  const weak = fighter(store.getCultivator(G, U), NOW);
+  for (const { id } of store.gear(G, U).loose) assert.equal(store.wearGear(G, U, id).status, 'ok');
+  const full = store.gear(G, U);
+  assert.deepEqual([full.used, full.capacity], [0, 60]);
+  assert.ok(fighter(full.row, NOW).attack > weak.attack);
+  assert.equal(store.wearGear('khac', 'v', full.worn[0].id).status, 'none'); // đồ của người khác
+  assert.match(await run(U, 'trangbi'), /Nón Lá.*Sức chứa/);
+  assert.equal(store.takeOff(G, U, 'mu').status, 'ok');
+  assert.match(await press(U, 'gear:sell', [String(store.gear(G, U).loose[0].id)]), /Đã bán/);
+  assert.equal(store.takeOff(G, U, 'constructor').status, 'none');
+});
+
+test('túi đầy: không mua được, đồ rơi bị bỏ lại, không tháo nhẫn được', async () => {
+  const { store, press, run } = make();
+  store.adjust(G, U, 100_000);
+  assert.equal(store.buy(G, U, 'phu_thuong', 41), 'full');
+  assert.equal(store.buy(G, U, 'phu_thuong', 40), 'ok');
+  assert.match(await press(U, 'shop:more:phu_thuong:1'), /Túi không đủ chỗ/);
+  assert.equal(store.buyGear(G, U, 'mu').status, 'full');
+  assert.equal(store.takeOff(G, U, 'nhan').status, 'full');
+  assert.equal(capacityOf(store.getCultivator(G, U)), 40);
+  give(store, U, 'linh_thao');
+  assert.ok(!store.bag(G, U).some(({ item }) => item === 'linh_thao'));
+  assert.match(await run(U, 'tuido'), /40\/40.*đầy/);
+});
+
+test('nâng cấp trang bị và ô, hỏng thì mất tác dụng đến khi sửa', async () => {
+  const { store, press, dice, hunt } = make();
+  assert.equal(store.upgradeGear(G, U, 'ao').status, 'ore');
+  dice.next = [];
+  // Linh thạch 0,2 -> vật phẩm 0,4 -> Huyền Thiết 0,5
+  for (let i = 0; i < 6; i += 1) {
+    dice.next = [0.4, 0.5];
+    assert.equal(store.roam(G, U, NOW + i * DAY).loot[0].item, 'huyen_thiet');
+  }
+  store.adjust(G, U, -1_000_000);
+  assert.equal(store.upgradeGear(G, U, 'ao').status, 'poor');
+  assert.equal(store.gear(G, U).ore, 6);
+  store.adjust(G, U, 10_000);
+  const before = fighter(store.getCultivator(G, U), NOW).defense;
+  assert.match(await press(U, 'gear:up', ['gear:ao']), /Vải Thô Y \+1/);
+  assert.match(await press(U, 'gear:up', ['slot:nhan']), /lên cấp \*\*1/);
+  const { ore, capacity, worn } = store.gear(G, U);
+  assert.deepEqual([ore, capacity], [6 - gearCost({ grade: 0, level: 0 }).ore - config.gear.slotOre, 41]);
+  assert.equal(store.upgradeSlot(G, U, 'constructor').status, 'none');
+  assert.equal(worn.find(({ slot }) => slot === 'ao').level, 1);
+
+  dice.value = 0.2;
+  const fights = maxDurability({ grade: 0 });
+  let broken = [];
+  for (let i = 0; i < fights; i += 1) {
+    broken = hunt(U, 'thuong', NOW + (10 + i) * DAY).broken;
+    store.sellAll(G, U, 'yeu_dan');
+  }
+  assert.deepEqual(broken.length, 1);
+  assert.ok(fighter(store.getCultivator(G, U), NOW).defense < before);
+  assert.match(await press(U, 'gear:fix'), /Đã sửa hết.*60/);
+  assert.ok(fighter(store.getCultivator(G, U), NOW).defense >= before);
+  assert.equal(store.repairGear(G, U).status, 'none');
 });
 
 test('độ khó yêu thú: thường dễ, tinh anh ngang sức, boss khó', () => {
   const rate = (kind) => {
     const store = openStore(':memory:');
-    const { charm } = config.hunt.kinds[kind];
+    const { lure } = config.journey.kinds[kind];
     let wins = 0;
-    let found = 0;
     for (let i = 0; i < 800; i += 1) {
-      store.adjust(G, `u${i}`, ITEMS[charm].price);
-      store.buy(G, `u${i}`, charm, 1);
-      const { status, win } = store.hunt(G, `u${i}`, kind, NOW);
-      found += status === 'ok' ? 1 : 0;
-      wins += win ? 1 : 0;
+      store.adjust(G, `u${i}`, ITEMS[lure].price);
+      store.buy(G, `u${i}`, lure, 1);
+      store.loadLure(G, `u${i}`, lure);
+      store.roam(G, `u${i}`, NOW, true);
+      wins += store.face(G, `u${i}`, 'fight', NOW).win ? 1 : 0;
     }
-    return { win: wins / found, found: found / 800 };
+    return wins / 800;
   };
   const [normal, elite, boss] = ['thuong', 'tinhanh', 'boss'].map(rate);
-  assert.ok(normal.win > 0.95 && elite.win > 0.25 && elite.win < 0.75 && boss.win < 0.1, JSON.stringify({ normal, elite, boss }));
-  assert.ok(normal.found > elite.found && elite.found > boss.found && boss.found > 0.55);
+  assert.ok(normal > 0.95 && elite > 0.25 && elite < 0.8 && boss < 0.1, JSON.stringify({ normal, elite, boss }));
   const strong = { hp: 5000, attack: 500, defense: 400, crit: 0 };
   assert.equal(fight(strong, { hp: 500, attack: 60, defense: 40, crit: 0 }, () => 0.9).win, true);
 });
@@ -330,10 +497,10 @@ test('tỉ thí: chỉ người được mời nhận, mỗi cặp tính một t
 
 test('đan tăng linh khí có giới hạn mỗi ngày, mua cần đủ linh thạch', () => {
   const { store } = make();
-  assert.equal(store.buy(G, U, 'tu_khi', 1), false);
+  assert.equal(store.buy(G, U, 'tu_khi', 1), 'poor');
   store.adjust(G, U, 3000);
-  assert.equal(store.buy(G, U, 'tu_khi', 11), false);
-  assert.equal(store.buy(G, U, 'tu_khi', 10), true);
+  assert.equal(store.buy(G, U, 'tu_khi', 11), 'poor');
+  assert.equal(store.buy(G, U, 'tu_khi', 10), 'ok');
   for (let i = 0; i < config.pillsPerDay; i += 1) assert.equal(store.useItem(G, U, 'tu_khi', NOW).status, 'ok');
   assert.equal(store.useItem(G, U, 'tu_khi', NOW).status, 'limit');
   assert.equal(store.bag(G, U)[0].count, 10 - config.pillsPerDay);
@@ -689,17 +856,6 @@ test('khắc hệ gây thêm sát thương, kỹ năng tung ra theo hồi chiêu
   const { log } = fight({ ...body, skills: [{ name: 'Thử', power: 2, cooldown: 3 }] }, body, () => 0.2);
   const mine = log.filter(({ side }) => side === 0);
   assert.deepEqual(mine.slice(0, 6).map(({ skill }) => skill), [null, null, 'Thử', null, null, 'Thử']);
-});
-
-test('bùa săn yêu: thiếu thì không mất lượt, không tìm thấy vẫn mất bùa và lượt', async () => {
-  const { store, run, dice, charm } = make();
-  assert.match(await run(U, 'sanyeu', { loai: 'thuong' }), /Chỉ Dẫn Phù.*shop:more:phu_thuong:1/);
-  assert.equal(store.getCultivator(G, U).hunts_today, 0);
-  charm(U, 'phu_thuong', 2);
-  assert.equal(store.hunt(G, U, 'boss', NOW).status, 'charm');
-  dice.next = [0.1];
-  assert.match(await run(U, 'sanyeu', { loai: 'thuong' }), /Không tìm thấy.*còn 9 lần săn/);
-  assert.equal(store.bag(G, U)[0].count, 1);
 });
 
 test('vật phẩm tự dùng khi nhận: Linh Khí Châu, Bí Tịch, Thanh Tâm Đan', async () => {

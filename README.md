@@ -23,13 +23,14 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/diemdanh` | Điểm danh mỗi ngày, đổi ngày lúc 0h giờ Việt Nam |
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
 | `/dotpha` | Xem yêu cầu và chọn cấp đột phá: Nhân đạo, Địa đạo, Thiên đạo |
-| `/sanyeu loai` | Dùng bùa chỉ dẫn tìm yêu thú rồi đánh lấy linh thạch, linh khí, Yêu Đan (10 lần mỗi ngày) |
+| `/lichluyen` | Chu du bằng nghị lực: nhặt đồ, gặp yêu thú rồi chiến đấu hoặc bỏ trốn, có thể bị tập kích |
+| `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
 | `/pk doithu` | Mời một người tỉ thí, trận đấu hiện dần từng lượt, không mất linh thạch |
 | `/congphap` | Xem, đổi và mua công pháp |
 | `/kynang` | Xem, lắp và mua kỹ năng |
 | `/linhcan` | Xem linh căn, dùng phương thuốc để thay đổi |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
-| `/tuido` | Dùng đan dược, bán vật phẩm nhặt được |
+| `/tuido` | Xem sức chứa, dùng đan dược, bán vật phẩm nhặt được |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
 | `/xidach cuoc` | Chơi xì dách với bot |
 | `/banxidach cuoc [moi1-3]` | Mở bàn xì dách 2-6 người, mời người khác cùng đấu với nhà cái |
@@ -127,13 +128,42 @@ Có thể thất bại: mất đan và một phần linh khí, không tụt cả
 
 **Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, chỉ số và cấp đột phá. Trận đấu tự diễn ra theo lượt, sát thương mỗi đòn dao động nhiều nên kẻ yếu hơn vẫn có cơ hội. Hệ công pháp khắc hệ đối thủ (Kim → Mộc → Thổ → Thủy → Hỏa → Kim) thì gây thêm 5% sát thương. Ai có tốc đánh cao hơn thì ra đòn nhiều hơn.
 
-**Săn yêu:** mỗi lần tốn một lá bùa đúng loại, có thể không tìm thấy yêu thú mà vẫn mất bùa và một lượt săn. Khí vận giảm tỉ lệ này.
+**Lịch luyện:** mỗi chuyến `/lichluyen` tốn 10 nghị lực. Nghị lực tối đa 100, hồi 1 điểm mỗi 10 phút; hết thì phải nghỉ hoặc dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Trên đường có thể gặp:
 
-| Yêu thú | Bùa | Giá | Không tìm thấy |
-|---|---|---|---|
-| Thường | Chỉ Dẫn Phù | 40 | 15% |
-| Tinh anh | Tinh Anh Phù | 120 | 25% |
-| Yêu Vương | Yêu Vương Phù | 300 | 35% |
+| Chuyện gặp | Tỉ lệ |
+|---|---|
+| Yêu thú chặn đường, chọn **Chiến đấu** hoặc **Bỏ trốn** | 32% |
+| Linh thạch | 20% |
+| Vật phẩm: Linh Thảo, Huyền Thiết hoặc vật phẩm cơ duyên | 17% |
+| Yên bình, được ít linh khí | 15% |
+| Bị tập kích: không chạy được, yêu thú ra đòn trước | 11% |
+| Trang bị | 5% |
+
+Đan dụ yêu chắc chắn gọi ra yêu thú loại tương ứng, nhưng phải lắp vào ô đan ở `/trangbi` mới dùng được:
+
+| Yêu thú | Đan dụ | Giá | Bỏ trốn | Chết khi thua |
+|---|---|---|---|---|
+| Thường | Dụ Yêu Đan | 40 | 80% | 15% |
+| Tinh anh | Tinh Anh Dụ Đan | 120 | 65% | 25% |
+| Yêu Vương | Yêu Vương Dụ Đan | 300 | 50% | 35% |
+
+Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua mà không chết thì mất thêm 15 nghị lực và trang bị mòn đi. **Chết** thì mất hết vật phẩm, trang bị và đan đang lắp, nhưng được thiên đạo cứu nên giữ cảnh giới, linh khí, linh thạch, công pháp, kỹ năng và cấp ô, rồi nhận lại bộ đồ cơ bản. Hộ Thân Phù trong túi cứu mạng một lần.
+
+**Trang bị:** có 5 ô mặc đồ và 1 ô đan. Ai cũng có sẵn Vải Thô Y và Nhẫn Trữ Vật.
+
+| Ô | Tác dụng phàm phẩm |
+|---|---|
+| Y phục | +3% thủ, +3% HP |
+| Mũ | +3% công, +2% HP |
+| Giày | +1,5% tốc đánh |
+| Nhẫn trữ vật | +30 sức chứa |
+| Túi trữ vật | +20 sức chứa |
+| Đan dụ yêu | Mang 5 viên, thêm 1 mỗi cấp ô |
+
+- **Phẩm cấp:** Phàm, Hoàng, Huyền, Địa, Thiên, chỉ số nhân ×1, ×2, ×3, ×4, ×6, sức chứa nhân ×1, ×1,5, ×2, ×3, ×4. Phàm phẩm mua 150 linh thạch ở `/cuahang`, phẩm cao rơi khi lịch luyện.
+- **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô không mất khi chết.
+- **Độ bền:** đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
+- **Sức chứa:** mọi vật phẩm có kích thước (dị vật 2, y phục 5, mũ và giày 3, túi 2, còn lại 1). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
 
 **Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Linh thạch được chia theo khí vận cho tối đa 5 người hoạt động trong 5 phút gần nhất. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
@@ -153,7 +183,7 @@ Sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở
 - **Mốc chuỗi:** điểm danh liên tiếp 7, 30, 100 ngày được thưởng thêm 200, 1.000, 5.000 linh thạch.
 - **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 2) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 linh thạch, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
 
-Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`, đan dược, bùa và giá trong `src/items.js`, công pháp trong `src/techniques.js`, kỹ năng trong `src/skills.js`, thể chất trong `src/physiques.js`, tên cảnh giới trong `src/realms.js`.
+Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có giá trị. Các con số nằm trong `src/config.js`, đan dược, bùa và giá trong `src/items.js`, trang bị trong `src/gear.js`, công pháp trong `src/techniques.js`, kỹ năng trong `src/skills.js`, thể chất trong `src/physiques.js`, tên cảnh giới trong `src/realms.js`.
 
 **Nâng cấp từ bản level cũ:** điểm cũ thành linh thạch, chuỗi điểm danh giữ nguyên, mọi người tu luyện lại từ Luyện Khí tầng 1. Role mốc theo level không còn tác dụng, hãy đặt lại bằng `/caidat role-moc`.
 

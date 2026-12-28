@@ -30,7 +30,7 @@ export const EVENT_KINDS = ['drop', 'secretRealm', 'raid'];
 /** Sự kiện nhóm của store: cơ duyên, bí cảnh và yêu thú tập kích. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
-  const { read, update, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight, addItem } = tools;
+  const { read, update, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight } = tools;
 
   db.exec(SCHEMA);
   const existing = sql("SELECT name FROM pragma_table_info('world_events')").all().map(({ name }) => name);
@@ -133,8 +133,7 @@ export function createEvents(tools) {
       const weights = people.map((row, index) => [index, powerWeight(row, now)]);
       for (let i = 0; i < cores; i += 1) {
         const index = pick(weights);
-        addItem(event.guild_id, people[index].user_id, 'yeu_dan', 1);
-        shares[index].items.push({ item: 'yeu_dan', used: false });
+        shares[index].items.push(receive(people[index], 'yeu_dan', now));
       }
       for (const row of people) update(row, { quest_kills: row.quest_kills + 1 });
       return { win, shares };

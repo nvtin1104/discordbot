@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
+import { SLOTS, sizeOf } from '../gear.js';
 import { ITEMS, itemLabel } from '../items.js';
 import { physiqueLabel, physiqueText } from '../physiques.js';
 import { realmName, rootLabel } from '../realms.js';
@@ -24,13 +25,15 @@ export function createShop({ store, api, report }) {
     const bag = store.bag(guildId, userId);
     const usable = bag.filter(({ item }) => ITEMS[item].use);
     const loot = bag.filter(({ item }) => ITEMS[item].sell);
-    const lines = bag.map(({ item, count }) => `${itemLabel(item)} ×**${number(count)}**: ${ITEMS[item].note}`);
+    const { used, capacity, loose } = store.gear(guildId, userId);
+    const lines = bag.map(({ item, count }) => `${itemLabel(item)} ×**${number(count)}** (kích thước ${number(count * sizeOf(item))}): ${ITEMS[item].note}`);
+    if (loose.length) lines.push(`🧰 Trang bị chưa mặc ×**${loose.length}** (kích thước ${loose.reduce((sum, { slot }) => sum + SLOTS[slot].size, 0)}): xem ở \`/trangbi\``);
     return {
       embeds: [
         {
           color: COLOR,
           title: '🎒 Túi đồ',
-          description: `${note ? `${note}\n\n` : ''}${balance(guildId, userId)}\n\n${lines.join('\n') || 'Túi trống. Ghé `/cuahang` hoặc chờ cơ duyên nhé.'}`,
+          description: `${note ? `${note}\n\n` : ''}${balance(guildId, userId)}\n📦 Sức chứa: **${number(used)}/${number(capacity)}**${used >= capacity ? ' (đầy, đồ rơi sẽ bị bỏ lại)' : ''}\n\n${lines.join('\n') || 'Túi trống. Ghé `/cuahang` hoặc chờ cơ duyên nhé.'}`,
         },
       ],
       components: [
@@ -58,10 +61,13 @@ export function createShop({ store, api, report }) {
       return;
     }
     const cost = number(ITEMS[item].price * count);
-    const bought = store.buy(guildId, userId, item, count);
+    const status = store.buy(guildId, userId, item, count);
+    const bought = status === 'ok';
     await api.reply(interaction, {
       content: bought
         ? `Đã mua **${number(count)} ${itemLabel(item)}** với **${cost} linh thạch**. Xem ở \`/tuido\`.\n${balance(guildId, userId)}`
+        : status === 'full'
+        ? `Túi không đủ chỗ cho ${number(count)} ${itemLabel(item)}. Hãy dùng hoặc bán bớt ở \`/tuido\`, hoặc nâng cấp nhẫn, túi trữ vật ở \`/trangbi\`.`
         : `Không đủ linh thạch, cần **${cost}**.\n${balance(guildId, userId)}`,
       components: bought ? [row(...[1, 5, 10].map((n) => button(`shop:more:${item}:${n}`, `Mua thêm ${n}`, 'secondary')))] : [],
       flags: EPHEMERAL,
@@ -79,12 +85,13 @@ export function createShop({ store, api, report }) {
               balance(interaction.guild_id, interaction.member.user.id),
               '',
               ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(item.price)}** linh thạch. ${item.note}`),
-              `\nĐan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`.`,
+              `\nĐan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Trang bị phàm phẩm **${number(config.gear.price)}** linh thạch một món, bấm nút bên dưới.`,
             ].join('\n'),
           },
         ],
         components: [
-          select('shop:buy', 'Mua 1 món', sellable.map(([key, item]) => choice(key, `${number(item.price)} linh thạch`))),
+          select('shop:buy', 'Mua 1 món', sellable.map(([key, item]) => choice(key, `${number(item.price)} linh thạch, kích thước ${sizeOf(key)}`))),
+          row(...Object.entries(SLOTS).map(([slot, { name, emoji }]) => button(`gear:buy:${slot}`, `${emoji} ${name}`, 'secondary'))),
         ],
         flags: EPHEMERAL,
       });
@@ -114,9 +121,12 @@ export function createShop({ store, api, report }) {
       const result = store.useItem(guildId, userId, item, Date.now());
       const notes = {
         none: 'Bạn không còn món này.',
-        limit: `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
+        limit: ITEMS[item].use?.will
+          ? `Hôm nay bạn đã dùng đủ ${config.journey.pillsPerDay} viên ${label}, hãy nghỉ ngơi.`
+          : `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
         active: `${label} đang có tác dụng, chưa dùng thêm được.`,
         useless: {
+          hoi_luc: 'Nghị lực đang đầy, chưa cần dùng.',
           thanh_tam: 'Bạn không có trạng thái xấu nào, chưa cần dùng.',
           hoan_cot: 'Phẩm này không có thể chất khác để đổi. Thể chất phẩm khác chỉ đến từ cơ duyên.',
           tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được, hãy dùng phương thuốc ở `/linhcan`.',
@@ -134,6 +144,8 @@ export function createShop({ store, api, report }) {
           ? `Đã dùng ${label}, linh căn mới: **${rootLabel(result.row)}**.`
           : use.physique
           ? `Đã dùng ${label}, thể chất mới: **${physiqueLabel(result.row)}**, ${physiqueText(result.row)}.`
+          : use.will
+          ? `Đã dùng ${label}, hồi ${use.will} nghị lực.`
           : use.cleanse
           ? `Đã dùng ${label}, mọi trạng thái xấu đã tan.`
           : `Đã dùng ${label}, có tác dụng ở lần đột phá tới.`;

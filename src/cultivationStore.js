@@ -2,6 +2,9 @@ import { vietnamDay } from './attendance.js';
 import { fight, fighter, monster } from './combat.js';
 import { config } from './config.js';
 import { createEvents } from './eventStore.js';
+import { createGear } from './gearStore.js';
+import { sizeOf } from './gear.js';
+import { createJourney, willOf } from './journeyStore.js';
 import { ITEMS, itemLabel } from './items.js';
 import { DEFAULT_PHYSIQUE, luckOf } from './physiques.js';
 import {
@@ -85,13 +88,17 @@ const ADDED_COLUMNS = [
   'buff_all', 'buff_voice', 'buff_chat',
   // Phần trăm cộng dồn và số lần đột phá theo từng cấp.
   'dao_speed', 'dao_hp', 'dao_attack', 'dao_defense', 'dao_nhan', 'dao_dia', 'dao_thien',
-  'hunt_at', 'hunts_today', 'pk_at', 'pk_wins', 'pk_losses',
+  'pk_at', 'pk_wins', 'pk_losses',
   // Hệ của linh căn (mỗi bit một hệ), 0 là chưa xác định.
   'elements',
   // Số cơ duyên liên tiếp không ra thể chất hay linh căn, thời điểm được đổi công pháp tiếp.
   'pity', 'technique_at',
   // Phẩm cấp linh căn, 0 là sơ cấp.
   'root_grade',
+  // Nghị lực đã dùng, tính tại thời điểm will_at, và số Hồi Lực Đan đã dùng trong ngày.
+  'will_used', 'will_at', 'will_pills',
+  // Đã phát trang bị cơ bản chưa, cấp từng ô, loại (xem LURES) và số đan dụ yêu đang lắp.
+  'outfitted', 'slot_ao', 'slot_mu', 'slot_giay', 'slot_nhan', 'slot_tui', 'slot_dan', 'lure', 'lure_count',
   // Lần hoạt động gần nhất, thời điểm hết trạng thái xấu, số kiếp nạn và linh khí đã mất trong ngày.
   'active_at', 'debuff_speed', 'debuff_combat', 'woes_today', 'lost_today',
 ];
@@ -174,11 +181,17 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     }
     // Người chơi có từ trước cũng được bốc ở đây.
     if (!row.elements) update(row, { elements: rollElements(row.root) });
-    return talents.attach(row);
+    return gear.attach(talents.attach(row));
   }
 
   const talents = createTalents({
-    db, sql, transaction, ensure, takePoints, random, pick, read, update, addItem,
+    db, sql, transaction, ensure, takePoints, random, pick, read, update,
+    stow: (...item) => gear.stow(...item),
+    countItem: (...item) => countItem(...item),
+    takeItem: (...item) => takeItem(...item),
+  });
+  const gear = createGear({
+    db, sql, transaction, ensure, addPoints, takePoints, read, update, addItem,
     countItem: (...item) => countItem(...item),
     takeItem: (...item) => takeItem(...item),
   });
@@ -199,7 +212,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   function resetDay(row, now) {
     const day = vietnamDay(now);
-    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, hunts_today: 0, woes_today: 0, lost_today: 0 });
+    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0 });
   }
 
   const countItem = (guildId, userId, item) =>
@@ -242,7 +255,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   /**
    * Nhận một vật phẩm rơi được, tự dùng nếu là loại tự dùng.
-   * Trả về { item, used, grant?, learned?, skill?, recipe?, exotic? }, `used` là đã tự dùng nên không vào túi.
+   * Trả về { item, used, grant?, learned?, skill?, recipe?, exotic?, left? }.
+   * `used` là đã tự dùng nên không vào túi, `left` là túi đầy nên phải bỏ lại.
    */
   function receive(row, item, now, grades = config.technique.find) {
     const { auto, use } = ITEMS[item];
@@ -254,8 +268,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       update(row, { debuff_speed: 0, debuff_combat: 0 });
       return { item, used: true };
     }
-    addItem(row.guild_id, row.user_id, item, 1);
-    return { item, used: false };
+    return { item, used: false, left: !gear.stow(row, item) };
   }
 
   /** Những người hoạt động trong `ms` gần nhất, mới nhất trước. */
@@ -389,7 +402,11 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   const events = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
-    grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight, addItem,
+    grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight,
+  });
+  const journey = createJourney({
+    db, sql, transaction, ensure, addPoints, random, between, pick, read, update,
+    grant, gainRate, receive, rollItem, rollExotic, shielded, gear,
   });
 
   return {
@@ -402,6 +419,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     methods: {
       ...events,
       ...talents.methods,
+      ...gear.methods,
+      ...journey.methods,
 
       getCultivator: (guildId, userId) => transaction(() => read(guildId, userId)),
 
@@ -494,38 +513,6 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         });
       },
 
-      /** Săn một yêu thú: { status: 'wait' | 'limit' | 'charm' (thiếu bùa) | 'miss' (không tìm thấy) | 'ok', ... }. */
-      hunt(guildId, userId, kind, now) {
-        return transaction(() => {
-          ensure(guildId, userId);
-          const row = read(guildId, userId);
-          resetDay(row, now);
-          if (row.hunts_today >= config.hunt.perDay) return { status: 'limit' };
-          if (row.hunt_at > now) return { status: 'wait', at: row.hunt_at };
-          const { charm, miss } = config.hunt.kinds[kind];
-          if (!takeItem(guildId, userId, charm)) return { status: 'charm', charm };
-          update(row, { hunts_today: row.hunts_today + 1, hunt_at: now + config.hunt.waitMs });
-          const huntsLeft = config.hunt.perDay - row.hunts_today;
-          const { luckMiss, minMiss } = config.hunt;
-          if (random() < Math.max(miss - luckOf(row) * luckMiss, minMiss)) return { status: 'miss', charm, huntsLeft };
-          const me = fighter(row, now);
-          const enemy = monster(row, kind, random);
-          const battle = { status: 'ok', me, enemy, ...fight(me, enemy, random), huntsLeft };
-          if (!battle.win) return battle;
-          const prize = config.hunt.kinds[kind];
-          const points = Math.round(
-            between(prize.minPoints, prize.maxPoints) * (1 + row.realm * config.find.realmBonus),
-          );
-          const cores = random() < prize.chance ? prize.cores : 0;
-          if (cores) addItem(guildId, userId, 'yeu_dan', cores);
-          addPoints(guildId, userId, points, `Săn ${enemy.name}`);
-          update(row, { quest_kills: row.quest_kills + prize.kills });
-          const loot = kind === 'boss' && random() < config.hunt.bossBook ? receive(row, 'ngoc_gian', now) : null;
-          const exotic = kind === 'boss' && random() < config.root.bossChance ? receive(row, rollExotic(), now) : null;
-          return { ...battle, points, cores, loot, exotic, kills: prize.kills, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
-        });
-      },
-
       /** Tỉ thí giữa hai người đã đồng ý: { status: 'wait' | 'ok', ... }. `win` là người thứ nhất thắng. */
       spar(guildId, firstId, secondId, now) {
         return transaction(() => {
@@ -583,13 +570,15 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           .map((item) => ({ item, count: countItem(guildId, userId, item) }))
           .filter(({ count }) => count > 0),
 
-      /** Mua hàng. False nếu thiếu linh thạch. */
+      /** Mua hàng: 'ok', 'poor' (thiếu linh thạch) hoặc 'full' (túi không đủ chỗ). */
       buy(guildId, userId, item, count) {
         return transaction(() => {
           const cost = ITEMS[item].price * count;
-          if (!takePoints(guildId, userId, cost, `Mua ${count} ${itemLabel(item)}`)) return false;
+          ensure(guildId, userId);
+          if (gear.freeSpace(read(guildId, userId)) < sizeOf(item) * count) return 'full';
+          if (!takePoints(guildId, userId, cost, `Mua ${count} ${itemLabel(item)}`)) return 'poor';
           addItem(guildId, userId, item, count);
-          return true;
+          return 'ok';
         });
       },
 
@@ -615,6 +604,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           const row = read(guildId, userId);
           resetDay(row, now);
           if (use.qi && row.pills_today >= config.pillsPerDay) return { status: 'limit' };
+          if (use.will && row.will_pills >= config.journey.pillsPerDay) return { status: 'limit' };
+          if (use.will && !willOf(row, now).used) return { status: 'useless' };
           if (use.flag && row[use.flag]) return { status: 'active' };
           if (use.cleanse && !debuffed(row, now)) return { status: 'useless' };
           const physique = use.physique ? talents.siblingPhysique(row) : null;
@@ -634,7 +625,10 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             update(row, { pills_today: row.pills_today + 1 });
             return { status: 'ok', grant: grant(row, use.qi) };
           }
-          if (use.flag) update(row, { [use.flag]: 1 });
+          if (use.will) {
+            const { used, at } = willOf(row, now);
+            update(row, { will_used: Math.max(0, used - use.will), will_at: at, will_pills: row.will_pills + 1 });
+          } else if (use.flag) update(row, { [use.flag]: 1 });
           else if (use.cleanse) update(row, { debuff_speed: 0, debuff_combat: 0 });
           else if (use.physique) update(row, { physique });
           else {

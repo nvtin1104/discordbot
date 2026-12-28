@@ -1,18 +1,15 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { ITEMS, itemLabel } from '../items.js';
 import { button, option, row } from './api.js';
-import { lootText } from './cultivation.js';
 
-const EPHEMERAL = 64;
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
 const mention = (id) => `<@${id}>`;
 
-function healthBar(left, total, size = 10) {
+export function healthBar(left, total, size = 10) {
   const filled = Math.ceil((left / total) * size);
   return `${'🟥'.repeat(filled)}${'⬛'.repeat(size - filled)} ${number(left)}/${number(total)} HP`;
 }
-const power = ({ attack, defense, haste }) =>
+export const power = ({ attack, defense, haste }) =>
   `⚔️ ${number(attack)} công, 🛡️ ${number(defense)} thủ${haste ? `, 💨 ${number(Math.round(haste))} tốc đánh` : ''}`;
 
 const CRIT = ' 💥 chí mạng';
@@ -27,10 +24,10 @@ export function battleFrames(log, size) {
 }
 
 /**
- * Săn yêu thú và tỉ thí. `report` báo khi linh khí nhận được giúp lên tầng.
+ * Tỉ thí giữa hai người.
  * `sleep(ms)` chờ giữa các lượt khi chiếu lại trận tỉ thí.
  */
-export function createCombat({ store, api, report, sleep = pause }) {
+export function createCombat({ store, api, sleep = pause }) {
   /** Chiếu trận đấu từng lượt rồi hiện kết quả. Thưởng đã được lưu từ trước. */
   async function replay(interaction, frames, view, final) {
     try {
@@ -46,64 +43,6 @@ export function createCombat({ store, api, report, sleep = pause }) {
   }
 
   return {
-    async hunt(interaction) {
-      const { guild_id: guildId, channel_id: channelId, member } = interaction;
-      const userId = member.user.id;
-      const result = store.hunt(guildId, userId, option(interaction, 'loai'), Date.now());
-      if (result.status === 'charm') {
-        const { charm } = result;
-        await api.reply(interaction, {
-          content: `Muốn tìm yêu thú này phải có **1 ${itemLabel(charm)}** (${number(ITEMS[charm].price)} linh thạch), mỗi lần săn tốn 1 lá.`,
-          components: [row(...[1, 5, 10].map((n) => button(`shop:more:${charm}:${n}`, `Mua ${n} lá`, 'secondary')))],
-          flags: EPHEMERAL,
-        });
-        return;
-      }
-      if (result.status === 'miss') {
-        await api.reply(interaction, {
-          embeds: [
-            {
-              color: COLOR,
-              title: '🌫️ Không tìm thấy yêu thú',
-              description: `${mention(userId)} theo ${itemLabel(result.charm)} đi khắp núi rừng mà không thấy dấu vết nào. Lá bùa đã cháy hết.\nHôm nay còn ${result.huntsLeft} lần săn.`,
-            },
-          ],
-        });
-        return;
-      }
-      if (result.status !== 'ok') {
-        await api.whisper(
-          interaction,
-          result.status === 'limit'
-            ? `Hôm nay bạn đã săn đủ ${config.hunt.perDay} lần, mai hãy quay lại.`
-            : `Bạn đang hồi sức, săn tiếp được ${time(result.at)}.`,
-        );
-        return;
-      }
-      const { me, enemy, left, rounds, win } = result;
-      const lines = [
-        `${mention(userId)} gặp **${enemy.name}** (${power(enemy)})`,
-        `\nBạn: ${healthBar(left[0], me.hp)}`,
-        `Yêu thú: ${healthBar(left[1], enemy.hp)}`,
-        `Đánh ${rounds} hiệp.\n`,
-      ];
-      if (win) {
-        const cores = result.cores ? `, **${result.cores} ${itemLabel('yeu_dan')}**` : '';
-        lines.push(
-          `🎉 Thắng! Nhận **${number(result.points)} linh thạch**, **${number(result.grant.amount)} linh khí**${cores} và **${result.kills} điểm săn yêu**.`,
-          ...(result.loot ? [`🎁 Yêu Vương rơi ra ${lootText(result.loot)}.`] : []),
-          ...(result.exotic ? [`🎁 Yêu Vương rơi ra ${lootText(result.exotic)}.`] : []),
-        );
-      } else {
-        lines.push('😵 Bạn thua và phải rút lui. Hãy tăng chỉ số ở `/hoso` hoặc chọn yêu thú yếu hơn.');
-      }
-      lines.push(`Hôm nay còn ${result.huntsLeft} lần săn.`);
-      await api.reply(interaction, {
-        embeds: [{ color: COLOR, title: win ? '🐺 Săn yêu thành công' : '🐺 Săn yêu thất bại', description: lines.join('\n') }],
-      });
-      if (result.grant) await report(guildId, userId, result.grant, channelId);
-    },
-
     async challenge(interaction) {
       const from = interaction.member.user.id;
       const to = option(interaction, 'doithu');

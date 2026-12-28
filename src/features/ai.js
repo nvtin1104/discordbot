@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
+import { GEAR_GRADES, SLOTS } from '../gear.js';
 import { ITEMS } from '../items.js';
 import { PATHS, REALMS, ROOT_GRADES, STATS, TIERS, quest, realmName, rootLabel, tierFromQi } from '../realms.js';
 import { physiqueLabel } from '../physiques.js';
@@ -78,7 +79,7 @@ const TOOLS = [
 
 /** Luật chơi viết từ config để luôn khớp với bot. */
 function rules() {
-  const { attendance, hunt, breakthrough: b, voice, message, drop, secretRealm, raid, woe, technique, skill, fortune } = config;
+  const { attendance, journey, gear, breakthrough: b, voice, message, drop, secretRealm, raid, woe, technique, skill, fortune } = config;
   const needs = REALMS.slice(1).map(({ name, pill }, realm) => {
     const need = quest(realm);
     return `- ${name}: ${ITEMS[pill].name} (${ITEMS[pill].price}), ở máy chủ ${need.days} ngày, ${need.kills} điểm săn yêu, ${need.pk} điểm tỉ thí, ${need.cores} Yêu Đan, xong ${need.activities} hoạt động trong: ${need.messages} tin nhắn, ${need.minutes} phút voice, ${need.talk} phút mở mic, ${need.live} phút live`;
@@ -93,7 +94,9 @@ function rules() {
       .join('; ')}. Cấp cao khó hơn nhưng thưởng vĩnh viễn nhiều hơn.`,
     `Đột phá thất bại mất ${b.loss * 100}% linh khí của cảnh giới và viên đan, không tụt cảnh giới, chờ ${durationText(b.waitMs)}.`,
     `Linh khí: nhắn tin ${message.minQi}-${message.maxQi} (mỗi phút 1 lần), voice ${voice.qiPerMinute} mỗi phút (một mình hoặc tắt tiếng thì một nửa), điểm danh ${attendance.qi}. Nhân với tốc độ tu luyện.`,
-    `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. /sanyeu tối đa ${hunt.perDay} lần mỗi ngày, cách nhau ${durationText(hunt.waitMs)}, rơi Yêu Đan, mỗi lần tốn 1 bùa đúng loại và có thể không tìm thấy yêu thú: ${Object.values(hunt.kinds).map(({ charm, miss }) => `${ITEMS[charm].name} (${ITEMS[charm].price}, không tìm thấy ${Math.round(miss * 100)}%)`).join(', ')}. /pk mỗi cặp tính 1 trận mỗi ngày.`,
+    `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. /pk mỗi cặp tính 1 trận mỗi ngày.`,
+    `Lịch luyện (/lichluyen): mỗi chuyến tốn ${journey.cost} nghị lực trên tối đa ${journey.will}, hồi 1 điểm mỗi ${durationText(journey.regenMs)}, hết thì phải nghỉ hoặc dùng ${ITEMS.hoi_luc.name} (${ITEMS.hoi_luc.price}, tối đa ${journey.pillsPerDay} viên mỗi ngày). Ngẫu nhiên gặp linh thạch, vật phẩm, trang bị, bị tập kích hoặc gặp yêu thú (chọn chiến đấu hay bỏ trốn). Hạ yêu thú được điểm săn yêu và Yêu Đan. Thua có thể chết: mất hết vật phẩm và trang bị, được thiên đạo cứu nên giữ cảnh giới, linh thạch, công pháp. ${ITEMS.ho_than.name} cứu một lần. Đan dụ yêu (${Object.values(journey.kinds).map(({ lure }) => `${ITEMS[lure].name} ${ITEMS[lure].price}`).join(', ')}) phải lắp vào ô đan ở /trangbi mới dùng được, chắc chắn gặp yêu thú loại đó.`,
+    `Trang bị (/trangbi): các ô ${Object.values(SLOTS).map(({ name }) => name).join(', ')} và ô đan dụ yêu. Phẩm cấp ${GEAR_GRADES.map(({ name }) => name).join(', ')}, có độ bền, hỏng thì mất tác dụng đến khi sửa. Ai cũng có sẵn y phục và nhẫn trữ vật. Phàm phẩm mua ${gear.price} ở /cuahang, phẩm cao rơi khi lịch luyện. Nâng cấp đồ và ô tối đa ${gear.maxLevel} cấp bằng linh thạch và ${ITEMS.huyen_thiet.name}. Mọi vật phẩm có kích thước, nhẫn và túi trữ vật tăng sức chứa, đồ đang mặc không tính. Túi đầy thì đồ rơi bị bỏ lại.`,
     `Sự kiện nhóm tự hiện khi có người chat, bấm nút để tham gia, hết giờ thì chia thưởng: cơ duyên (${durationText(drop.openMs)}) chia theo khí vận, vật phẩm thì bốc thăm một người; bí cảnh (${durationText(secretRealm.openMs)}) chia theo chiến lực, càng đông càng dễ; yêu thú tập kích (${durationText(raid.openMs)}) thắng thì chia thưởng, thua hoặc không ai đánh thì mất linh khí.`,
     `Kiếp nạn ngẫu nhiên khi chat hoặc treo voice: tẩu hỏa nhập ma (mất linh khí, giảm tốc độ), tâm ma (giảm công thủ), yêu thú đánh lén. Có thể tụt tầng, không tụt cảnh giới, mất tối đa ${woe.maxLostShare * 100}% linh khí cảnh giới mỗi ngày. ${ITEMS.ho_than.name} (${ITEMS.ho_than.price}) trong túi tự chặn một lần.`,
     `Công pháp (/congphap): ai cũng có ${TECHNIQUES.dan_khi.name}. Có phẩm Hoàng, Huyền, Địa, Thiên và hệ Kim, Mộc, Thủy, Hỏa, Thổ; hợp hệ linh căn thì mạnh hơn, không hợp chỉ được một nửa. Hoàng phẩm mua ${technique.price} linh thạch, phẩm cao học từ Bí Tịch rơi ra ở cơ duyên và bí cảnh. Mỗi lúc chỉ chủ tu một công pháp, đổi lại phải chờ ${durationText(technique.switchMs)}; học công pháp cùng hệ được kế thừa một nửa thuần thục.`,

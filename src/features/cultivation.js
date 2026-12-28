@@ -2,7 +2,9 @@ import { attendanceDays } from '../attendance.js';
 import { fighter } from '../combat.js';
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
+import { gearName } from '../gear.js';
 import { ITEMS, itemLabel } from '../items.js';
+import { willOf } from '../journeyStore.js';
 import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
 import {
   PATHS,
@@ -54,7 +56,7 @@ const EVENT_TEXT = {
 const WOES = { tau_hoa: '🔥 Tẩu hỏa nhập ma', tam_ma: '👁️ Tâm ma quấy nhiễu', danh_len: '🐾 Yêu thú đánh lén' };
 
 /** Một vật phẩm vừa nhận, ghi rõ nếu đã tự dùng. */
-export function lootText({ item, used, grant, learned, skill, recipe, exotic }) {
+export function lootText({ item, used, grant, learned, skill, recipe, exotic, left }) {
   if (grant) return `1 ${itemLabel(item)} (tự hấp thu, +${number(grant.amount)} linh khí)`;
   if (learned) {
     const what = learned.known ? `thêm ${config.technique.bookExp} thuần thục` : 'lĩnh ngộ';
@@ -65,7 +67,8 @@ export function lootText({ item, used, grant, learned, skill, recipe, exotic }) 
     return `1 ${itemLabel(item)} (tự học, ${what} ${skillLabel(skill.skill)})`;
   }
   if (recipe) return `1 ${itemLabel(item)} (tự học ${RECIPES[recipe].name}, xem \`/linhcan\`)`;
-  if (exotic) return `1 ${itemLabel(item)} (đã biết hết, đổi thành 1 ${itemLabel(exotic)})`;
+  if (exotic) return `1 ${itemLabel(item)} (đã biết hết, đổi thành 1 ${itemLabel(exotic)}${left ? ', túi đầy nên phải bỏ lại' : ''})`;
+  if (left) return `1 ${itemLabel(item)} (túi đầy nên phải bỏ lại)`;
   return `1 ${itemLabel(item)}${used ? ' (tự dùng, hết trạng thái xấu)' : ''}`;
 }
 
@@ -260,6 +263,7 @@ export function createCultivation({ store, api, syncRoles }) {
       ...(person.debuff_combat > now ? [`${WOES.tam_ma}: -${percent(1 - config.woe.combat)} công và thủ, hết ${time(person.debuff_combat)}`] : []),
     ];
     const paths = Object.entries(PATHS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[`dao_${key}`]}**`);
+    const will = willOf(person, now);
     const boost = store.getBoost(guildId, now);
     const buffs = activeBuffs(person, now).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
     const { yesterday } = attendanceDays(now);
@@ -275,6 +279,8 @@ export function createCultivation({ store, api, syncRoles }) {
         { name: 'Linh căn', value: rootLabel(person), inline: true },
         { name: 'Thể chất', value: [physiqueLabel(person), physiqueText(person), resonanceText(person)].filter(Boolean).join('\n'), inline: true },
         { name: 'Công pháp', value: `${techniqueLabel(person.technique)} cấp ${levelOf(person.technique_exp)}\nKỹ năng: ${person.skills.map(({ key, level }) => `${skillLabel(key)} ${level}`).join(', ')}`, inline: true },
+        { name: 'Trang bị', value: person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`).join('\n') || 'Không mặc gì', inline: true },
+        { name: 'Nghị lực', value: `${will.now}/${will.max}`, inline: true },
         { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1)), inline: true },
         { name: 'Chuỗi điểm danh', value: `${number(streak)} ngày`, inline: true },
         { name: 'Điểm tiềm năng', value: number(person.potential), inline: true },
@@ -346,7 +352,7 @@ export function createCultivation({ store, api, syncRoles }) {
       '\n__Yêu cầu bắt buộc__',
       `${mark(progress.full)} Viên mãn tầng ${TIERS}`,
       line('days', 'Số ngày đã ở máy chủ'),
-      line('kills', 'Điểm săn yêu (`/sanyeu`)'),
+      line('kills', 'Điểm săn yêu (`/lichluyen`)'),
       ...(need.pk ? [line('pk', 'Điểm tỉ thí (`/pk`, mỗi đối thủ tính 1 trận/ngày)')] : []),
       line('cores', itemLabel('yeu_dan')),
       `${mark(has.pill > 0)} 1 ${itemLabel(needs.pill)} (mua ở \`/cuahang\`)`,
@@ -439,7 +445,7 @@ export function createCultivation({ store, api, syncRoles }) {
           {
             color: COLOR,
             title: `🎊 Linh khí triều dâng ${times(event.rate)}`,
-            description: `Mọi linh khí từ nhắn tin, treo voice, điểm danh và săn yêu được nhân **${number(event.rate)}** lần.\nKết thúc ${time(endsAt)}.`,
+            description: `Mọi linh khí từ nhắn tin, treo voice, điểm danh và lịch luyện được nhân **${number(event.rate)}** lần.\nKết thúc ${time(endsAt)}.`,
           },
         ],
       }).catch((error) => console.error('Không báo được sự kiện:', error));

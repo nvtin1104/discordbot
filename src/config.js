@@ -11,7 +11,7 @@ export const config = {
     points: 100,
     text: [
       '⚔️ Chào mừng người chơi {user} đến với thế giới tu tiên **{server}**!',
-      'Bạn bắt đầu từ Luyện Khí tầng 1. Hãy nhắn tin và vào voice để hấp thu linh khí, săn yêu thú, cùng nhau đoạt cơ duyên rồi đột phá lên Đạo Tổ.',
+      'Bạn bắt đầu từ Luyện Khí tầng 1. Hãy nhắn tin và vào voice để hấp thu linh khí, lịch luyện trừ yêu, cùng nhau đoạt cơ duyên rồi đột phá lên Đạo Tổ.',
     ].join('\n'),
   },
   realm: {
@@ -121,24 +121,52 @@ export const config = {
     breakthrough: { nhan: 0, dia: 0.1, thien: 0.2 },
     physiqueShare: 0.5, // còn lại là linh căn
     grades: { linh: 80, thanh: 18.5, than: 1.5 },
-// Trọng số loại thay đổi linh căn, xem roots.js. Nâng cấp và loại bỏ hiếm dần theo phẩm cấp và số hệ.
+    // Trọng số loại thay đổi linh căn, xem roots.js. Nâng cấp và loại bỏ hiếm dần theo phẩm cấp và số hệ.
     rootWeights: { nang: [40, 15, 3], tru: [25, 25, 10, 3], hoan: 20, bo: 15 },
     openMs: 24 * 3_600_000,
     maxOffers: 3,
   },
-  hunt: {
+  // Trang bị. `lures` là số đan dụ yêu mang được khi ô chưa nâng cấp.
+  gear: {
+    baseCapacity: 10, // sức chứa khi không có nhẫn và túi
+    price: 150, // phàm phẩm trong cửa hàng
+    maxLevel: 10, // của cả trang bị lẫn ô
+    levelBonus: 0.05,
+    slotBonus: 0.03,
+    levelPoints: 80, // nhân với cấp và phẩm
+    slotPoints: 250,
+    slotOre: 2, // Huyền Thiết, nhân với cấp ô
+    repairPoints: 1, // mỗi điểm độ bền, nhân với phẩm
+    lures: 5,
+  },
+  journey: {
+    will: 100, // nghị lực tối đa
+    cost: 10, // mỗi chuyến đi
+    regenMs: 10 * 60_000, // hồi 1 điểm
+    pillsPerDay: 3, // Hồi Lực Đan
+    // Trọng số chuyện gặp trên đường.
+    outcomes: { calm: 15, stones: 20, item: 17, gear: 5, beast: 32, ambush: 11 },
+    calmQi: 1000,
+    minPoints: 15,
+    maxPoints: 45,
+    items: { linh_thao: 35, huyen_thiet: 40, khac: 25 }, // `khac` là vật phẩm cơ duyên bất kỳ
+    grades: [70, 25, 5, 0, 0], // trọng số phẩm cấp trang bị nhặt được
+    beasts: { thuong: 78, tinhanh: 20, boss: 2 },
+    ambushers: { thuong: 80, tinhanh: 20 },
+    ambushAttack: 1.1,
+    luckFlee: 0.01,
+    maxFlee: 0.95,
+    lostWill: 15, // mất thêm khi thua mà không chết
+    gearWear: 1, // độ bền mất mỗi trận
+    gearWearLost: 5,
     bossBook: 0.15, // Yêu Vương rơi Ngọc Giản
-    waitMs: 5 * 60_000,
-    perDay: 10,
-    // `miss` là tỉ lệ dùng bùa mà không tìm thấy, mỗi điểm khí vận giảm `luckMiss`.
-    luckMiss: 0.005,
-    minMiss: 0.05,
-    // `kills` là điểm săn yêu cho nhiệm vụ đột phá, `cores` là số Yêu Đan rơi ra với tỉ lệ `chance`.
+    // `lure` là đan dụ loại này, `flee` tỉ lệ chạy thoát, `death` tỉ lệ chết khi thua, `kills` là điểm săn yêu cho nhiệm vụ đột phá,
+    // `cores` là số Yêu Đan rơi ra với tỉ lệ `chance`, `gear` là tỉ lệ rơi trang bị với trọng số phẩm cấp `grades`.
     // Thắng thua rất nhạy với `power`: 1,02 là ngang sức người chưa cộng gì, 1,1 thì gần như luôn thua.
     kinds: {
-      thuong: { charm: 'phu_thuong', miss: 0.15, power: 0.88, minPoints: 20, maxPoints: 50, qi: 1000, kills: 1, cores: 1, chance: 0.3 },
-      tinhanh: { charm: 'phu_tinhanh', miss: 0.25, power: 1.04, minPoints: 50, maxPoints: 120, qi: 3000, kills: 2, cores: 1, chance: 0.6 },
-      boss: { charm: 'phu_boss', miss: 0.35, power: 1.35, minPoints: 150, maxPoints: 350, qi: 8000, kills: 5, cores: 2, chance: 1 },
+      thuong: { lure: 'phu_thuong', power: 0.88, minPoints: 20, maxPoints: 50, qi: 1000, kills: 1, cores: 1, chance: 0.3, flee: 0.8, death: 0.15, gear: 0.05, grades: [70, 25, 5, 0, 0] },
+      tinhanh: { lure: 'phu_tinhanh', power: 1.04, minPoints: 50, maxPoints: 120, qi: 3000, kills: 2, cores: 1, chance: 0.6, flee: 0.65, death: 0.25, gear: 0.12, grades: [40, 40, 17, 3, 0] },
+      boss: { lure: 'phu_boss', power: 1.35, minPoints: 150, maxPoints: 350, qi: 8000, kills: 5, cores: 2, chance: 1, flee: 0.5, death: 0.35, gear: 0.5, grades: [0, 35, 45, 17, 3] },
     },
   },
   // Mỗi cặp chỉ được tính điểm tỉ thí và thưởng một trận mỗi ngày.

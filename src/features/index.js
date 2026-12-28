@@ -1,7 +1,9 @@
 import { createAssistant } from './ai.js';
 import { createCombat } from './combat.js';
 import { createCultivation } from './cultivation.js';
+import { createGear } from './gear.js';
 import { createGames } from './games.js';
+import { createJourney } from './journey.js';
 import { createMembers } from './members.js';
 import { createPredictions } from './predictions.js';
 import { createRoots } from './roots.js';
@@ -31,7 +33,9 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const games = createGames({ store, api, ...testing });
 
   const cultivation = createCultivation({ store, api, syncRoles });
-  const combat = createCombat({ store, api, report: cultivation.report, sleep });
+  const combat = createCombat({ store, api, sleep });
+  const journey = createJourney({ store, api, report: cultivation.report });
+  const gear = createGear({ store, api });
   const techniques = createTechniques({ store, api });
   const roots = createRoots({ store, api });
   const skills = createSkills({ store, api });
@@ -53,7 +57,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     hoso: cultivation.profile,
     top: cultivation.top,
     dotpha: cultivation.breakthroughInfo,
-    sanyeu: combat.hunt,
+    lichluyen: journey.open,
+    trangbi: gear.open,
     pk: combat.challenge,
     congphap: techniques.open,
     kynang: skills.open,
@@ -75,6 +80,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     duel: games.press,
     table: games.press,
     dotpha: (interaction, [, , path]) => cultivation.breakthrough(interaction, path),
+    lich: (interaction, [, action, owner]) => journey.act(interaction, action, owner),
+    gear: (interaction, [, action, slot]) => gear.act(interaction, action, slot),
     pk: (interaction, [, action, ...rest]) => combat.answer(interaction, action, ...rest),
     hoso: (interaction, [, page]) => profilePages[page](interaction),
     stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
