@@ -187,7 +187,11 @@ export class Bot {
 		if (!guild || author.bot || message.webhook_id || !USER_MESSAGE_TYPES.has(message.type)) {
 			return;
 		}
-		await this.features.chatted(guild.id, author.id, message.channel_id);
+		const { id, channel_id: channelId } = message;
+		if (await this.features.keepClean(guild.id, channelId, id, guild.isLocked(channelId))) {
+			return;
+		}
+		await this.features.chatted(guild.id, author.id, channelId);
 		if (this.runAi && message.mentions?.some(({ id }) => id === this.userId)) {
 			await this.ask(guild, message);
 		}

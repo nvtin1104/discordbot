@@ -17,6 +17,21 @@ export function createChannels({ store, api }) {
   const noticeChannel = (guildId) => store.getOption(guildId, 'notice_channel');
   return {
     noticeChannel,
+    /**
+     * Xóa tin của người nhắn ở kênh thông báo, vì quyền kênh không chặn được Administrator.
+     * Chỉ làm khi kênh đã khóa chat với @everyone, để chọn nhầm kênh chat thì không mất tin.
+     * Trả về true nếu kênh chỉ để thông báo, khi đó tin không được tính linh khí. Không bao giờ ném lỗi.
+     */
+    async keepClean(guildId, channelId, messageId, locked) {
+      const used = [store.getChannel(guildId), store.getOption(guildId, 'setup_channel')];
+      if (!locked || channelId !== noticeChannel(guildId) || used.includes(channelId)) return false;
+      try {
+        await api.remove(channelId, messageId);
+      } catch (error) {
+        console.error('Không xóa được tin ở kênh thông báo, bot cần quyền Manage Messages:', error);
+      }
+      return true;
+    },
     /** Tin riêng của một người: kênh đang chat, rồi kênh bot. */
     sendNear: (guildId, chatChannel, data) => sendFirst([chatChannel, store.getChannel(guildId)], data),
     /** Tin chung: kênh thông báo, rồi kênh bot, rồi kênh đang chat. */

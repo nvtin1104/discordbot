@@ -59,7 +59,7 @@ Muốn dùng role mốc, hãy kéo role của bot lên trên các role đó. Bot
 
 Bot cũng báo ở đây khi có người đổi cài đặt hoặc khi dự đoán cần chốt. Chỉ người có quyền Manage Server bấm được các nút này.
 
-**Kênh thông báo:** nơi báo tin chung: sự kiện nhóm, nhân linh khí, đột phá, mốc tầng, chuỗi máy chủ và tin thế giới reset. Chưa chọn thì các tin này về kênh bot. Muốn thành viên chỉ đọc và bấm nút, hãy tắt quyền Send Messages của @everyone ở kênh đó và bật riêng cho bot. Người có quyền Administrator vẫn chat được.
+**Kênh thông báo:** nơi báo tin chung: sự kiện nhóm, nhân linh khí, đột phá, mốc tầng, chuỗi máy chủ và tin thế giới reset. Chưa chọn thì các tin này về kênh bot. Muốn thành viên chỉ đọc và bấm nút, hãy tắt quyền Send Messages của @everyone ở kênh đó và bật riêng cho bot. Người có quyền Administrator vẫn nhắn được vì Discord không chặn được quyền này, nên khi kênh đã khóa chat, bot tự xóa tin của mọi người trong đó và không tính linh khí. Việc này cần cấp cho bot quyền **Manage Messages** ở kênh đó.
 
 **Chào thành viên mới:** cần chọn kênh chào mừng. Bot dùng Server Members Intent nếu đã bật, bật xong hãy khởi động lại bot. Nếu chưa bật, bot dựa vào tin nhắn hệ thống báo có người vào, nên máy chủ phải bật tin nhắn này ở **Server Settings → Engagement** và bot phải xem được kênh đó. Người bot chưa từng gặp được tặng 100 linh thạch, vào lại không nhận thêm.
 

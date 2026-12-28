@@ -1,7 +1,11 @@
+import { PermissionFlagsBits } from 'discord.js';
 import { config } from './config.js';
 
 export async function onMessage(features, message, now = Date.now()) {
   if (!message.inGuild() || message.author.bot || message.webhookId || message.system) return;
+  const everyone = message.channel.permissionOverwrites?.cache.get(message.guildId);
+  const locked = everyone?.deny.has(PermissionFlagsBits.SendMessages) ?? false;
+  if (await features.keepClean(message.guildId, message.channelId, message.id, locked)) return;
   await features.chatted(message.guildId, message.author.id, message.channelId, now);
 }
 

@@ -148,6 +148,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     },
 
     joined: (guildId, guildName, user) => quietly(members.joined(guildId, guildName, user)),
+    /** Gọi trước chatted với mỗi tin nhắn. Trả về true thì bỏ qua tin này, xem channels.js. */
+    keepClean: channels.keepClean,
     /** Gọi khi thành viên nhắn tin. */
     chatted: (guildId, userId, channelId, now = Date.now()) =>
       quietly(cultivation.chatted(guildId, userId, channelId, now)),

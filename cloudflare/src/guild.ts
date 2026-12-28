@@ -135,6 +135,12 @@ export class Guild {
 		return this.channels.has(id);
 	}
 
+	/** Kênh có tắt quyền gửi tin của @everyone không. */
+	isLocked(id: string): boolean {
+		const everyone = this.channels.get(id)?.permission_overwrites?.find((item) => item.id === this.id);
+		return (BigInt(everyone?.deny ?? 0) & PERMISSION.SendMessages) !== 0n;
+	}
+
 	/** Bot xem và gửi được tin nhắn ở kênh này không. */
 	canSend(id: string): boolean {
 		const needed = PERMISSION.ViewChannel | PERMISSION.SendMessages;

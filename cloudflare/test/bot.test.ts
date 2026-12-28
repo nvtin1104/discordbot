@@ -212,6 +212,36 @@ describe("lệnh", () => {
 });
 
 describe("linh khí", () => {
+	it("xóa tin người nhắn ở kênh thông báo đã khóa, không đụng kênh khác và tin của bot", async () => {
+		await setup("clean", async ({ bot, rest, store }) => {
+			const say = async (channel: string, isBot = false) => {
+				rest.sent.length = 0;
+				await bot.dispatch("MESSAGE_CREATE", {
+					id: "m9",
+					guild_id: "1",
+					channel_id: channel,
+					type: 0,
+					author: { id: "101", username: "a", bot: isBot },
+					member: { roles: [] },
+				});
+				return rest.sent.filter(({ how }) => how === "DELETE").map(({ to }) => to);
+			};
+			store.setOption("1", "notice_channel", "12"); // kênh 12 khóa chat với @everyone
+			expect(await say("12", true)).toEqual([]);
+			expect(await say("12")).toEqual(["/channels/12/messages/m9"]);
+			expect(store.getCultivator("1", "101").qi).toBe(0);
+			rest.fail = true; // thiếu quyền xóa thì vẫn không tính linh khí
+			await say("12");
+			rest.fail = false;
+			expect(store.getCultivator("1", "101").qi).toBe(0);
+			store.setOption("1", "notice_channel", "11"); // kênh thông báo nhưng chưa khóa
+			expect(await say("11")).toEqual([]);
+			store.setOption("1", "notice_channel", "12");
+			store.setChannel("1", "12"); // cũng là kênh bot
+			expect(await say("12")).toEqual([]);
+		});
+	});
+
 	it("tin nhắn: chờ 60 giây, bỏ qua bot, lên tầng thì thông báo", async () => {
 		await setup("message", async ({ bot, rest, store }) => {
 			const say = (id: string, isBot = false) =>

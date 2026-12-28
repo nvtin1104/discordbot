@@ -70,10 +70,14 @@ test('voice: bỏ bot và kênh AFK, một mình hoặc tắt tiếng được m
 
 test('tin nhắn: tính cho người, không tính cho bot', async () => {
   const calls = [];
-  const features = { chatted: async (...args) => calls.push(args) };
-  const message = (id, bot) => ({ inGuild: () => true, guildId: 'g', channelId: 'c', author: { id, bot } });
+  const features = { chatted: async (...args) => calls.push(args), keepClean: async (_guild, _channel, _id, locked) => locked };
+  const message = (id, bot, deny = 0n) => ({
+    inGuild: () => true, guildId: 'g', channelId: 'c', author: { id, bot },
+    channel: { permissionOverwrites: { cache: new Collection([['g', { deny: new PermissionsBitField(deny) }]]) } },
+  });
   await onMessage(features, message('a', false), 5);
   await onMessage(features, message('b', true), 5);
+  await onMessage(features, message('d', false, PermissionFlagsBits.SendMessages), 5); // kênh chỉ để thông báo
   assert.deepEqual(calls, [['g', 'a', 'c', 5]]);
 });
 
