@@ -1,5 +1,5 @@
 /** Tăng số này rồi deploy để xóa sạch dữ liệu thêm một lần nữa. KHÔNG tăng nếu không muốn mất dữ liệu. */
-const DATA_VERSION = 3;
+const DATA_VERSION = 4;
 export const KEY = "dataVersion";
 const REBIRTH = "rebirth";
 const MAX_TRIES = 5;
