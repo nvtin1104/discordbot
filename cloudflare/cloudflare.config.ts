@@ -3,7 +3,7 @@ import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
 export default defineConfig({
 	worker: {
-		name: "chambo-bot",
+		name: "xianxiabot",
 		compatibilityDate: "2026-12-17",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint,
