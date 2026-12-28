@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Huy chương vàng, hai kiếm chéo, ngọc xanh -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0e6d2"/><stop offset=".5" stop-color="#c8aa6e"/><stop offset="1" stop-color="#785a28"/></linearGradient>
+    <g id="k"><path d="M64 20l8 12v44H56V32z" fill="url(#g)"/><rect x="46" y="75" width="36" height="9" rx="3" fill="#c8aa6e"/><rect x="59.500" y="83" width="9" height="20" rx="3" fill="#c8aa6e"/></g>
+  </defs>
+  <circle cx="64" cy="64" r="54" fill="#0a1428" stroke="url(#g)" stroke-width="10"/>
+  <use href="#k" transform="rotate(45 64 64)"/><use href="#k" transform="rotate(-45 64 64)"/>
+  <path d="M64 48l14 16-14 16-14-16z" fill="#0ac8b9" stroke="#0a1428" stroke-width="4"/>
+</svg>

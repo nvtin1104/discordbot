@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Thẻ đỏ vát góc, tâm ngắm trắng -->
+  <path d="M8 8h88l24 24v88H32L8 96z" fill="#ff4655"/>
+  <path d="M96 8l24 24H96z" fill="#0f1923"/><path d="M32 120L8 96h24z" fill="#0f1923"/>
+  <circle cx="64" cy="64" r="27" fill="none" stroke="#ece8e1" stroke-width="9"/>
+  <path d="M64 22v24M64 82v24M22 64h24M82 64h24" stroke="#ece8e1" stroke-width="9"/>
+  <path d="M64 56l8 8-8 8-8-8z" fill="#0f1923"/>
+</svg>

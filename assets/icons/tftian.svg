@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Ô lục giác + quân cờ + sao -->
+  <path d="M64 7l50 28.5v57L64 121 14 92.500v-57z" fill="#24102f" stroke="#9b59b6" stroke-width="10" stroke-linejoin="round"/>
+  <circle cx="64" cy="54" r="15" fill="#f8efff"/>
+  <path d="M50 67h28l-5 9c1 9 5 14 11 19H44c6-5 10-10 11-19z" fill="#f8efff"/>
+  <rect x="38" y="91" width="52" height="11" rx="5" fill="#f8efff"/>
+  <path id="s" d="M64 17l3.500 7 7.700 1.100-5.600 5.400 1.300 7.700-6.900-3.600-6.900 3.600 1.300-7.700-5.600-5.400 7.700-1.100z" fill="#f1c40f"/>
+</svg>

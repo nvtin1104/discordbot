@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Lục giác vàng, quân cờ đội vương miện -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#d08a1e"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b2fb0"/><stop offset="1" stop-color="#1b1147"/></linearGradient>
+  </defs>
+  <path d="M64 8l49 28v56l-49 28-49-28V36z" fill="url(#b)" stroke="url(#g)" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M43 26l11 9 10-14 10 14 11-9-4 23H47z" fill="url(#g)"/>
+  <path d="M48 53h32c0 9-4 14-9 17 1 10 6 14 14 19H43c8-5 13-9 14-19-5-3-9-8-9-17z" fill="#f5f0ff"/>
+  <rect x="38" y="90" width="52" height="11" rx="5" fill="#f5f0ff"/>
+</svg>

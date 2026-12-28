@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Khiên + kiếm -->
+  <path d="M64 8l48 15v38c0 30-20 49-48 60C36 110 16 91 16 61V23z" fill="#0c2436" stroke="#3498db" stroke-width="10" stroke-linejoin="round"/>
+  <path d="M64 22l9 13v39H55V35z" fill="#eaf6ff"/>
+  <path d="M64 22l9 13v39h-9z" fill="#b5d9f2"/>
+  <rect x="40" y="72" width="48" height="11" rx="5" fill="#f1c40f"/>
+  <rect x="59" y="82" width="10" height="17" fill="#f1c40f"/>
+  <circle cx="64" cy="101" r="7" fill="#f1c40f"/>
+</svg>
