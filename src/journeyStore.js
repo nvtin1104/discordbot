@@ -5,7 +5,7 @@ import { luckOf } from './physiques.js';
 
 const ARMOR = ['ao', 'mu', 'giay'];
 
-/** Nghị lực hiện có và lúc hồi đầy: { now, max, fullAt }. */
+/** Tinh lực hiện có và lúc hồi đầy: { now, max, fullAt }. */
 export function willOf(row, now) {
   const { will: max, regenMs } = config.journey;
   const back = Math.max(0, Math.floor((now - row.will_at) / regenMs));
@@ -20,7 +20,7 @@ export const fleeChance = (row, kind, now) => {
   return Math.min(kinds[kind].flee + (fighter(row, now).haste - 100) / 100 + luckOf(row) * luckFlee, maxFlee);
 };
 
-/** Lịch luyện: tự diễn ra khi hoạt động, tốn nghị lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
+/** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
   const { transaction, ensure, addPoints, random, between, pick, read, update } = tools;
   const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills } = tools;
@@ -32,7 +32,7 @@ export function createJourney(tools) {
     return fight(battler(row, now), monster(row, kind, average), average).win;
   }
 
-  /** Trừ nghị lực, không xuống dưới 0. */
+  /** Trừ tinh lực, không xuống dưới 0. */
   function tire(row, amount, now) {
     const { used, at, max } = willOf(row, now);
     update(row, { will_used: Math.min(max, used + amount), will_at: at });
@@ -93,7 +93,7 @@ export function createJourney(tools) {
     ambush: (row, now) => battle(row, pick(Object.entries(config.journey.ambushers)), undefined, now, { ambush: true }),
   };
 
-  /** Đi một chuyến: { event, lured?, will, ... }, hoặc null nếu không đủ nghị lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
+  /** Đi một chuyến: { event, lured?, will, ... }, hoặc null nếu không đủ tinh lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
   function travel(row, now) {
     if (willOf(row, now).now < config.journey.cost) return null;
     tire(row, config.journey.cost, now);

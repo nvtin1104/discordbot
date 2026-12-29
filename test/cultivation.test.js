@@ -489,7 +489,7 @@ test('đan tăng tốc: đúng nguồn, cộng dồn thời gian, có giới h�
   assert.equal(voice(NOW + DAY), plainVoice);
 });
 
-test('lịch luyện: tốn nghị lực, hết thì phải nghỉ hoặc dùng Hồi Lực Đan', () => {
+test('lịch luyện: tốn tinh lực, hết thì phải nghỉ hoặc dùng Hồi Lực Đan', () => {
   const { store, dice } = make();
   const { will, cost, regenMs, pillsPerDay } = config.journey;
   dice.value = 0.2; // luôn nhặt được linh thạch
@@ -512,7 +512,7 @@ test('lịch luyện: tốn nghị lực, hết thì phải nghỉ hoặc dùng 
   assert.equal(willOf(store.getCultivator(G, U), at + 90 * DAY).now, will);
 });
 
-test('lịch luyện tự diễn ra khi chat hoặc treo voice, vẫn tốn nghị lực, không còn lệnh', async () => {
+test('lịch luyện tự diễn ra khi chat hoặc treo voice, vẫn tốn tinh lực, không còn lệnh', async () => {
   const { store, features, sent, dice, press } = make();
   const { chance, cost, will } = config.journey;
   const now = () => willOf(store.getCultivator(G, U), NOW).now;
@@ -540,7 +540,7 @@ test('lịch luyện tự diễn ra khi chat hoặc treo voice, vẫn tốn ngh�
   await features.idled(G, [{ id: U, rate: 1 }], NOW);
   assert.deepEqual(sources, ['chat', 'voice']);
   assert.deepEqual(trips(), ['/channels/c/messages', '/channels/bot/messages']);
-  assert.match(sent.find(({ body }) => body?.includes('Lịch luyện')).body, /linh thạch.*Nghị lực.*tốn 10/);
+  assert.match(sent.find(({ body }) => body?.includes('Lịch luyện')).body, /linh thạch.*Tinh lực.*tốn 10/);
   assert.match(await press(U, `lich:go:${U}`), /tự diễn ra/);
 });
 
@@ -562,7 +562,7 @@ test('gặp yêu thú: đủ sức thì tự đánh, không thì tự trốn, tr
   assert.deepEqual([caught.kind, caught.caught, caught.win], ['boss', true, false]);
 });
 
-test('lịch luyện thua không mất đồ, chỉ mất thêm nghị lực và mòn trang bị', async () => {
+test('lịch luyện thua không mất đồ, chỉ mất thêm tinh lực và mòn trang bị', async () => {
   const { store, dice, features, sent, charm } = make();
   const { cost, lostWill, gearWearLost } = config.journey;
   store.adjust(G, U, 100_000);
@@ -588,7 +588,7 @@ test('lịch luyện thua không mất đồ, chỉ mất thêm nghị lực và
   assert.equal(armor(), durability - gearWearLost);
 
   await features.chatted(G, U, 'c', NOW + MINUTE);
-  assert.match(sent.at(-1).body, /Thất bại.*mất thêm 15 nghị lực/);
+  assert.match(sent.at(-1).body, /Thất bại.*mất thêm 15 tinh lực/);
 });
 
 test('bị đánh trước chỉ chậm một lượt, vẫn thắng được yêu thú thường', () => {

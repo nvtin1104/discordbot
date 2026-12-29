@@ -147,7 +147,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 
 **Né đòn và giảm thương:** né đòn (gốc 3%, tối đa 30%) tránh hẳn một đòn cùng hiệu ứng làm chậm, thiêu đốt; tăng theo Khí vận, công pháp, giày và thần thông. Giảm thương (tối đa 35%) bớt sát thương phải chịu; tăng theo Căn cốt, công pháp, y phục và thần thông. Công pháp hệ Thủy né giỏi, hệ Thổ giảm thương nhiều, vô hệ nhiều linh lực nhất.
 
-**Lịch luyện:** không có lệnh, tự diễn ra khi đang hoạt động: mỗi tin nhắn được tính linh khí có 8%, mỗi phút treo voice có 3% khả năng đi một chuyến. Bot báo kết quả ở kênh đang chat, treo voice thì ở kênh bot. Mỗi chuyến tốn 10 nghị lực, không đủ thì không đi. Xem nghị lực ở `/hoso`. Nghị lực tối đa 100, hồi 1 điểm mỗi 10 phút; muốn hồi nhanh thì dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Trên đường có thể gặp:
+**Lịch luyện:** không có lệnh, tự diễn ra khi đang hoạt động: mỗi tin nhắn được tính linh khí có 8%, mỗi phút treo voice có 3% khả năng đi một chuyến. Bot báo kết quả ở kênh đang chat, treo voice thì ở kênh bot. Mỗi chuyến tốn 10 tinh lực, không đủ thì không đi. Xem tinh lực ở `/hoso`. Tinh lực tối đa 100, hồi 1 điểm mỗi 10 phút; muốn hồi nhanh thì dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Trên đường có thể gặp:
 
 | Chuyện gặp | Tỉ lệ |
 |---|---|
@@ -166,7 +166,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 | Tinh anh | Tinh Anh Dụ Đan | 120 | 65% |
 | Yêu Vương | Yêu Vương Dụ Đan | 300 | 50% |
 
-Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua thì mất thêm 15 nghị lực và trang bị mòn đi, không mất vật phẩm hay trang bị.
+Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua thì mất thêm 15 tinh lực và trang bị mòn đi, không mất vật phẩm hay trang bị.
 
 **Trang bị:** có 5 ô mặc đồ và 1 ô đan. Ai cũng có sẵn Vải Thô Y và Nhẫn Trữ Vật.
 
@@ -219,7 +219,7 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | `than-thong.json` | Thần thông, phẩm giai, chuyên tâm |
 | `trang-bi.json` | Trang bị, ô, phẩm cấp |
 | `chien-dau.json` | Chỉ số chiến đấu, yêu thú, tỉ thí |
-| `lich-luyen.json` | Nghị lực, chuyện gặp trên đường, sức mạnh và phần thưởng của yêu thú |
+| `lich-luyen.json` | Tinh lực, chuyện gặp trên đường, sức mạnh và phần thưởng của yêu thú |
 | `cong-thuc.json` | Các công thức tính, chỉ để tra cứu |
 
 Bot đọc thẳng các file này khi khởi động, sửa xong thì chạy lại hoặc deploy. Mục `chuThich` trong mỗi file giải thích từng con số. Đừng đổi tên khóa (ví dụ `truc_co`, `kim_1`) vì khóa đã lưu trong dữ liệu người chơi. Trong `cong-thuc.json`, đổi công thức không làm đổi cách bot tính; `npm test` so phần lớn công thức với mã, trừ các công thức chia thưởng và kỳ ngộ. Một vài mô tả vật phẩm (`note`) ghi sẵn con số, đổi số thì sửa cả mô tả.

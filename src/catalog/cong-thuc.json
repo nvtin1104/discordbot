@@ -506,8 +506,8 @@
         "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json"
       }
     },
-    "hoiNghiLuc": {
-      "ten": "Nghị lực đã hồi",
+    "hoiTinhLuc": {
+      "ten": "Tinh lực đã hồi",
       "congThuc": "lamTronXuong(thoiGian / regenMs)",
       "so": {
         "regenMs": "lich-luyen.settings.regenMs"

@@ -139,7 +139,7 @@ export function createShop({ store, api, report }) {
           : `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
         active: `${label} đang có tác dụng, chưa dùng thêm được.`,
         useless: {
-          hoi_luc: 'Nghị lực đang đầy, chưa cần dùng.',
+          hoi_luc: 'Tinh lực đang đầy, chưa cần dùng.',
           thanh_tam: 'Bạn không có trạng thái xấu nào, chưa cần dùng.',
           hoan_cot: 'Phẩm này không có thể chất khác để đổi. Thể chất phẩm khác chỉ đến từ cơ duyên.',
           tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được, hãy dùng phương thuốc ở `/linhcan`.',
@@ -158,7 +158,7 @@ export function createShop({ store, api, report }) {
           : use.physique
           ? `Đã dùng ${label}, thể chất mới: **${physiqueLabel(result.row)}**, ${physiqueText(result.row)}.`
           : use.will
-          ? `Đã dùng ${label}, hồi ${use.will} nghị lực.`
+          ? `Đã dùng ${label}, hồi ${use.will} tinh lực.`
           : use.cleanse
           ? `Đã dùng ${label}, mọi trạng thái xấu đã tan.`
           : `Đã dùng ${label}, có tác dụng ở lần đột phá tới.`;

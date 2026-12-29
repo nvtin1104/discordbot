@@ -114,7 +114,7 @@ const ADDED_COLUMNS = [
   'pity', 'technique_at',
   // Phẩm cấp linh căn, 0 là sơ cấp.
   'root_grade',
-  // Nghị lực đã dùng, tính tại thời điểm will_at, và số Hồi Lực Đan đã dùng trong ngày.
+  // Tinh lực đã dùng, tính tại thời điểm will_at, và số Hồi Lực Đan đã dùng trong ngày.
   'will_used', 'will_at', 'will_pills',
   // Đã phát trang bị cơ bản chưa, cấp từng ô, loại (xem LURES) và số đan dụ yêu đang lắp.
   'outfitted', 'slot_ao', 'slot_mu', 'slot_giay', 'slot_nhan', 'slot_tui', 'slot_dan', 'lure', 'lure_count',

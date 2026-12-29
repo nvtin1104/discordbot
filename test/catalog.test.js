@@ -211,7 +211,7 @@ test('công thức: khớp với mã', () => {
   // Lịch luyện, điểm danh
   same('lichLuyen.boTron', { flee: beast.flee, tocDanh: me.haste, khiVan: luckOf(row) }, fleeChance(row, 'tinhanh', NOW));
   const rest = 35 * 60_000;
-  same('lichLuyen.hoiNghiLuc', { thoiGian: rest }, 50 - willOf({ will_used: 50, will_at: NOW - rest }, NOW).used);
+  same('lichLuyen.hoiTinhLuc', { thoiGian: rest }, 50 - willOf({ will_used: 50, will_at: NOW - rest }, NOW).used);
   for (const streak of [1, 4, 99]) {
     same('diemDanh.caNhan', { chuoi: streak }, attendancePoints(streak));
     same('diemDanh.mayChu', { chuoi: streak }, serverBonus(streak));

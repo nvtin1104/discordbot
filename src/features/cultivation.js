@@ -274,7 +274,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
         { name: 'Thể chất', value: [physiqueLabel(person), physiqueText(person), resonanceText(person)].filter(Boolean).join('\n'), inline: true },
         { name: 'Công pháp', value: `${techniqueLabel(person.technique)} cấp ${levelOf(person.technique_exp)}\nKỹ năng: ${person.skills.map(({ key, level }) => `${skillLabel(key)} ${level}`).join(', ')}`, inline: true },
         { name: 'Trang bị', value: person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`).join('\n') || 'Không mặc gì', inline: true },
-        { name: 'Nghị lực', value: `${will.now}/${will.max}`, inline: true },
+        { name: 'Tinh lực', value: `${will.now}/${will.max}`, inline: true },
         { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1) * worldRate(level)), inline: true },
         { name: 'Thế giới', value: `Cấp ${level}: ${WORLD_LEVELS[level - 1].name} (+${WORLD_LEVELS[level - 1].speed}% linh khí)`, inline: true },
         { name: 'Chuỗi điểm danh', value: `${number(streak)} ngày`, inline: true },

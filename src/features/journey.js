@@ -19,7 +19,7 @@ const gearText = (item) => `**${gearName(item)}**${item.left ? ' (túi đầy n�
 
 /** Lịch luyện tự diễn ra khi nhắn tin hoặc treo voice, bot chỉ báo kết quả. `report` báo khi linh khí giúp lên tầng. */
 export function createJourney({ store, sendNear, report }) {
-  const willText = ({ now, max, fullAt }) => `💪 Nghị lực: **${now}/${max}**${now < max ? `, đầy ${time(fullAt)}` : ''}`;
+  const willText = ({ now, max, fullAt }) => `💪 Tinh lực: **${now}/${max}**${now < max ? `, đầy ${time(fullAt)}` : ''}`;
 
   /** Kết quả một trận đánh. */
   function battleLines({ me, enemy, left, rounds, win, points, grant, loot, gear, kills, used, broken = [] }) {
@@ -36,7 +36,7 @@ export function createJourney({ store, sendNear, report }) {
         ...(gear ? [`🎁 Rơi ra ${gearText(gear)}.`] : []),
       );
     } else {
-      lines.push(`😵 Bạn thua và bị thương, mất thêm ${config.journey.lostWill} nghị lực, trang bị mòn đi.`);
+      lines.push(`😵 Bạn thua và bị thương, mất thêm ${config.journey.lostWill} tinh lực, trang bị mòn đi.`);
     }
     if (used) lines.push(`${itemLabel('hoi_linh')} đã tự dùng **${used}** viên khi cạn linh lực.`);
     if (broken.length) lines.push(`🔧 Đã hỏng: ${broken.join(', ')}. Sửa ở \`/trangbi\`.`);

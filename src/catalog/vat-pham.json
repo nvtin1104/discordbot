@@ -102,7 +102,7 @@
     "phu_thuong": { "name": "Dụ Yêu Đan", "emoji": "🍡", "price": 40, "note": "Lắp ở /trangbi, dụ yêu thú thường khi lịch luyện" },
     "phu_tinhanh": { "name": "Tinh Anh Dụ Đan", "emoji": "🍢", "price": 120, "note": "Lắp ở /trangbi, dụ yêu thú tinh anh khi lịch luyện" },
     "phu_boss": { "name": "Yêu Vương Dụ Đan", "emoji": "👹", "price": 300, "note": "Lắp ở /trangbi, dụ Yêu Vương khi lịch luyện" },
-    "hoi_luc": { "name": "Hồi Lực Đan", "emoji": "🧋", "price": 250, "use": { "will": 50 }, "note": "+50 nghị lực để lịch luyện" },
+    "hoi_luc": { "name": "Hồi Lực Đan", "emoji": "🧋", "price": 250, "use": { "will": 50 }, "note": "+50 tinh lực để lịch luyện" },
     "hoi_linh": { "name": "Hồi Linh Đan", "emoji": "🔹", "price": 60, "energy": 60, "note": "Để trong túi, tự dùng trong trận khi cạn linh lực, +60 linh lực" },
     "huyen_thiet": { "name": "Huyền Thiết", "emoji": "🪨", "sell": 60, "note": "Nhặt khi lịch luyện, dùng nâng cấp trang bị và ô" },
     "linh_chau": { "name": "Linh Khí Châu", "emoji": "🫧", "find": 12, "auto": true, "use": { "qi": 30000 }, "note": "Tự hấp thu ngay, +30.000 linh khí" },
