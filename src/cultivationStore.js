@@ -6,6 +6,8 @@ import { createGear } from './gearStore.js';
 import { sizeOf } from './gear.js';
 import { createJourney, willOf } from './journeyStore.js';
 import { createAlchemy } from './alchemyStore.js';
+import { createChronicle } from './chronicleStore.js';
+import { createMarket } from './marketStore.js';
 import { FOUND_GRADES, ITEMS, battlePill, battlePillId, itemLabel, pillKey, pillRealmRate } from './items.js';
 import { DEFAULT_PHYSIQUE, luckOf } from './physiques.js';
 import {
@@ -125,6 +127,8 @@ const ADDED_COLUMNS = [
   'truc_co', 'kim_dan',
   // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill) và kinh nghiệm luyện đan. boost và guard cũng lưu phẩm đan.
   'buff_all_rank', 'buff_voice_rank', 'buff_chat_rank', 'war_pill', 'war_rank', 'war_until', 'alchemy_exp',
+  // 1 là người chơi đã tắt tự luyện đan.
+  'brew_off',
 ];
 const DAY_MS = 86_400_000;
 /** Bù phần làm tròn của 12 tầng khi đổi thang linh khí, để không ai tụt tầng. */
@@ -188,7 +192,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   /** Một loại thiên tài địa bảo. */
   const rollTreasure = () => pick(Object.entries(config.journey.treasures));
 
-  /** Đan Phương hoặc một dị vật linh căn. */
+  /** Linh Căn Cổ Phương hoặc một dị vật linh căn. */
   const rollExotic = () => pick(['dan_phuong', ...EXOTICS].map((key) => [key, ITEMS[key].find]));
 
   /** Sự kiện nhân linh khí đang chạy của máy chủ: { rate, ends_at }, hoặc null. */
@@ -338,7 +342,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   /**
    * Nhận một vật phẩm rơi được, tự dùng nếu là loại tự dùng.
-   * Trả về { item, used, grant?, learned?, skill?, recipe?, exotic?, left? }.
+   * Trả về { item, used, grant?, learned?, skill?, recipe?, exotic?, formula?, known?, left? }.
    * `used` là đã tự dùng nên không vào túi, `left` là túi đầy nên phải bỏ lại.
    */
   function receive(row, item, now, grades = config.technique.find) {
@@ -347,6 +351,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     if (auto && use.book) return { item, used: true, learned: talents.readBook(row, grades) };
     if (auto && use.jade) return { item, used: true, skill: talents.readJade(row) };
     if (auto && use.recipe) return { item, used: true, ...talents.readRecipe(row) };
+    if (auto && use.formula) return { item, used: true, ...alchemy.readFormula(row) };
     if (auto && use.cleanse && debuffed(row, now)) {
       update(row, { debuff_speed: 0, debuff_combat: 0 });
       return { item, used: true };
@@ -524,11 +529,16 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
     grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight,
   });
+  const alchemy = createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear });
+  const market = createMarket({
+    db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear,
+    learn: alchemy.learn, rollFormula: alchemy.rollFormula,
+  });
   const journey = createJourney({
     db, sql, transaction, ensure, addPoints, random, between, pick, read, update,
     grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills,
+    readFormula: alchemy.readFormula, market,
   });
-  const alchemy = createAlchemy({ transaction, ensure, takePoints, random, pick, read, update, countItem, addItem, takeItem, gear });
 
   return {
     /** Dùng trong transaction khác của store, ví dụ khi điểm danh. */
@@ -543,6 +553,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       ...gear.methods,
       ...journey.methods,
       ...alchemy.methods,
+      ...market.methods,
+      ...createChronicle({ db, sql }),
 
       getCultivator: (guildId, userId) => transaction(() => read(guildId, userId)),
 
@@ -735,6 +747,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           if (use.will && !willOf(row, now).used) return { status: 'useless' };
           if (use.flag && row[use.flag]) return { status: 'active' };
           if (use.cleanse && !debuffed(row, now)) return { status: 'useless' };
+          if (use.technique && talents.mastered(row, use.technique)) return { status: 'useless' };
           const physique = use.physique ? talents.siblingPhysique(row) : null;
           if (use.physique && !physique) return { status: 'useless' };
           // Ngũ linh căn có đủ mọi hệ nên không đổi được.
@@ -761,7 +774,9 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             update(row, { pills_today: row.pills_today + 1 });
             return { status: 'ok', grant: grant(row, Math.round(use.qi * pillRealmRate(row.realm))) };
           }
-          if (use.will) {
+          if (use.train) talents.train(row, Math.round(use.train));
+          else if (use.technique) return { status: 'ok', known: talents.study(row, use.technique) };
+          else if (use.will) {
             const { used, at } = willOf(row, now);
             update(row, { will_used: Math.max(0, used - Math.round(use.will)), will_at: at, will_pills: row.will_pills + 1 });
           } else if (use.flag) update(row, { [use.flag]: grade });

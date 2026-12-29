@@ -5,6 +5,7 @@ import { COLOR, durationText, number } from '../format.js';
 import { gearName } from '../gear.js';
 import { ITEMS, battlePill, itemLabel, pillKey } from '../items.js';
 import { willOf } from '../journeyStore.js';
+import { learnedText } from './alchemy.js';
 import { createJourney } from './journey.js';
 import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
 import {
@@ -64,7 +65,8 @@ const EVENT_TEXT = {
 const WOES = { tau_hoa: '🔥 Tẩu hỏa nhập ma', tam_ma: '👁️ Tâm ma quấy nhiễu', danh_len: '🐾 Yêu thú đánh lén' };
 
 /** Một vật phẩm vừa nhận, ghi rõ nếu đã tự dùng. */
-export function lootText({ item, used, grant, learned, skill, recipe, exotic, left }) {
+export function lootText({ item, used, grant, learned, skill, recipe, exotic, formula, known, left }) {
+  if (formula) return `1 ${itemLabel(item)}: ${learnedText({ formula, known })}`;
   if (grant) return `1 ${itemLabel(item)} (tự hấp thu, +${number(grant.amount)} linh khí)`;
   if (learned) {
     const what = learned.known ? `thêm ${config.technique.bookExp} thuần thục` : 'lĩnh ngộ';
@@ -109,18 +111,23 @@ export function eventProblem({ kind, rate, ms, points, item }) {
  * Tu luyện: nhận linh khí, đột phá, hồ sơ và cơ duyên.
  * `syncRoles({ guildId, userId, realm, roles })` gán role mốc, do mỗi bản cung cấp và không ném lỗi.
  */
-export function createCultivation({ store, api, syncRoles, channels }) {
-  const { noticeChannel, sendNear, sendEvent, broadcast } = channels;
+export function createCultivation({ store, api, syncRoles, channels, heaven, alchemy, market }) {
+  const { noticeChannel, sendHeaven, sendEvent, broadcast } = channels;
   /** Có vừa đạt tầng đáng thông báo không. */
   function isMilestone({ before, after }) {
     if (after.full && !before.full) return true;
     return config.realm.announceTiers.some((tier) => before.tier < tier && after.tier >= tier);
   }
 
-  const announce = (guildId, userId, content, chatChannel) =>
-    broadcast(guildId, chatChannel, { content, allowed_mentions: { users: [userId] } });
+  /** Báo ở kênh thông báo và ghi vào Thiên Đạo. `text` là dòng ghi lại, không kèm tên người. */
+  async function announce(guildId, userId, content, text, chatChannel) {
+    const sent = await broadcast(guildId, chatChannel, { content, allowed_mentions: { users: [userId] } });
+    await heaven.note(guildId, userId, text, sent?.channelId);
+  }
 
-  const fortune = createFortune({ store, api, sendNear });
+  const fortune = createFortune({ store, api, sendNear: sendHeaven });
+  const tell = (guildId, userId, content, chatChannel) =>
+    heaven.tell(guildId, userId, content.replace(`${mention(userId)} `, ''), { content, allowed_mentions: { users: [userId] } }, chatChannel);
 
   function findText(userId, find) {
     const start = `🍀 ${mention(userId)} gặp cơ duyên, `;
@@ -149,18 +156,18 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       const reward = result.reward ? ` và nhận **${number(result.reward)} linh thạch**` : '';
       const next = result.after.full && result.realm < REALMS.length - 1 ? ' Dùng `/dotpha` để xem điều kiện đột phá.' : '';
       const text = `✨ <@${userId}> đã đạt **${realmName(result.realm, result.after)}**${reward}!${next}`;
-      await announce(guildId, userId, text, chatChannel);
+      await announce(guildId, userId, text, `✨ đạt **${realmName(result.realm, result.after)}**`, chatChannel);
     }
     if (result.find) {
-      await sendNear(guildId, chatChannel, { content: findText(userId, result.find), allowed_mentions: { users: [userId] } });
+      await tell(guildId, userId, findText(userId, result.find), chatChannel);
       await fortune.announce(guildId, userId, result.find.offer, chatChannel);
     }
     if (result.woe) {
-      await sendNear(guildId, chatChannel, { content: woeText(userId, result.woe), allowed_mentions: { users: [userId] } });
+      await tell(guildId, userId, woeText(userId, result.woe), chatChannel);
     }
   }
 
-  const journey = createJourney({ store, sendNear, report });
+  const journey = createJourney({ store, heaven, market, report });
 
   /** Mở sự kiện nhóm nếu đã đến giờ: ở kênh thông báo, chưa đặt thì kênh đang chat hoặc kênh bot. */
   async function drop(guildId, now, chatChannel) {
@@ -238,6 +245,8 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       console.error('Không sửa được tin sự kiện:', error);
       await sendEvent(guildId, channelId, data).catch((failure) => console.error('Không báo được kết quả sự kiện:', failure));
     }
+    const { title, description } = data.embeds[0];
+    await heaven.note(guildId, null, `${title}: ${description.split('\n')[0]}`, channelId);
     for (const { userId, grant, offer } of result.shares ?? []) {
       await fortune.announce(guildId, userId, offer, channelId);
       if (grant) await report(guildId, userId, grant, channelId).catch((error) => console.error('Không báo được lên tầng:', error));
@@ -400,6 +409,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       if (!result) return;
       await report(guildId, userId, result, channelId);
       await journey.wander(guildId, userId, 'chat', now, channelId);
+      await alchemy.wander(guildId, userId, 'chat', now, channelId);
       await drop(guildId, now, channelId);
     },
 
@@ -409,6 +419,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
         try {
           await report(guildId, id, store.idle(guildId, id, rate, now, { talk, live }));
           await journey.wander(guildId, id, 'voice', now);
+          await alchemy.wander(guildId, id, 'voice', now);
         } catch (error) {
           console.error('Lỗi khi cộng linh khí treo voice:', error);
         }
@@ -594,6 +605,9 @@ export function createCultivation({ store, api, syncRoles, channels }) {
           success
             ? `⚡🎉 Thiên địa dị tượng! <@${userId}> đột phá thành công, bước vào **${realmName(result.realm, result.progress)}**${by} và lĩnh ngộ thần thông **${powerLabel(result.power)}**!`
             : `⚡💥 <@${userId}> đột phá **${REALMS[result.realm + 1].name}** thất bại, cần dưỡng thương một thời gian.`,
+          success
+            ? `⚡ đột phá **${REALMS[result.realm].name}**${by}, lĩnh ngộ thần thông **${powerLabel(result.power)}**`
+            : `💥 đột phá **${REALMS[result.realm + 1].name}** thất bại`,
           channelId,
         );
         await fortune.announce(guildId, userId, result.offer, channelId);

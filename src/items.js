@@ -17,10 +17,10 @@ function graded(base, { note, price, find, ...item }, grade) {
   if (item.keep) made.keep = item.keep / rate;
   if (item.use) {
     made.use = { ...item.use };
-    for (const key of ['qi', 'will', 'rate', 'amount']) if (item.use[key]) made.use[key] = item.use[key] * rate;
+    for (const key of ['qi', 'will', 'train', 'rate', 'amount']) if (item.use[key]) made.use[key] = item.use[key] * rate;
   }
-  const { qi, will, rate: buff, amount } = made.use ?? {};
-  const whole = qi ?? will ?? made.energy;
+  const { qi, will, train, rate: buff, amount } = made.use ?? {};
+  const whole = qi ?? will ?? train ?? made.energy;
   const value = whole ? number(Math.round(whole)) : amount ? percent(amount / 100) : percent(buff ?? made.chance ?? made.heal ?? 1 - made.keep);
   return { ...made, note: note.replace('{x}', value) };
 }
@@ -31,6 +31,7 @@ function graded(base, { note, price, find, ...item }, grade) {
  * `size`: kích thước trong túi, mặc định 1.
  * `auto`: tự dùng ngay khi nhận được, không vào túi (Thanh Tâm Đan chỉ tự dùng khi đang có trạng thái xấu).
  * Món có `grow` được chia 9 phẩm, mỗi phẩm một khóa (xem pillKey), có thêm `base` và `grade`. Chỉ phẩm 1 có `price` và `find`.
+ * Mọi loại đan đều có đan phương trong luyen-dan.json.
  */
 export const ITEMS = Object.fromEntries(
   Object.entries(catalog.items).flatMap(([key, item]) =>

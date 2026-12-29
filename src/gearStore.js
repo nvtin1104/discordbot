@@ -70,7 +70,7 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
 
   /** Cất tối đa `count` vật phẩm vào túi, trả về số đã cất. Túi đầy thì phần còn lại bị bỏ lại. */
   function stow(row, item, count = 1) {
-    const fits = Math.min(count, Math.max(0, Math.floor(freeSpace(row) / sizeOf(item))));
+    const fits = Math.min(count, sizeOf(item) ? Math.max(0, Math.floor(freeSpace(row) / sizeOf(item))) : count);
     if (fits) addItem(...owner(row), item, fits);
     return fits;
   }

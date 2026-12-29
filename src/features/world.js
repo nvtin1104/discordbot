@@ -11,7 +11,7 @@ const rewardText = ({ points, items }) =>
   [`${number(points)} linh thạch`, ...Object.entries(items).map(([item, count]) => `${count} ${itemLabel(item)}`)].join(', ');
 
 /** Cấp độ thế giới, tăng nhờ mọi người tu luyện. */
-export function createWorld({ store, api, broadcast }) {
+export function createWorld({ store, api, broadcast, heaven }) {
   function risenEmbed({ level, reached, people }) {
     const { name, speed } = WORLD_LEVELS[level - 1];
     const more = people.length > MAX_NAMES ? ` và ${people.length - MAX_NAMES} người khác` : '';
@@ -35,6 +35,7 @@ export function createWorld({ store, api, broadcast }) {
         await broadcast(risen.guildId, chatChannel, { embeds: [risenEmbed(risen)], allowed_mentions: { parse: [] } }).catch(
           (error) => console.error('Không báo được thế giới lên cấp:', error),
         );
+        await heaven.note(risen.guildId, null, `🌏 Thế giới lên cấp ${risen.level}: **${WORLD_LEVELS[risen.level - 1].name}**`);
       }
     },
 

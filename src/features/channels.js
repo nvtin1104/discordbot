@@ -15,8 +15,10 @@ export function createChannels({ store, api }) {
   }
 
   const noticeChannel = (guildId) => store.getOption(guildId, 'notice_channel');
+  const heavenChannel = (guildId) => store.getOption(guildId, 'heaven_channel');
   return {
     noticeChannel,
+    heavenChannel,
     /**
      * Xóa tin của người nhắn ở kênh thông báo, vì quyền kênh không chặn được Administrator.
      * Chỉ làm khi kênh đã khóa chat với @everyone, để chọn nhầm kênh chat thì không mất tin.
@@ -34,6 +36,9 @@ export function createChannels({ store, api }) {
     },
     /** Tin riêng của một người: kênh đang chat, rồi kênh bot. */
     sendNear: (guildId, chatChannel, data) => sendFirst([chatChannel, store.getChannel(guildId)], data),
+    /** Chuyện tự diễn ra khi tu luyện: kênh Thiên Đạo, rồi kênh đang chat, rồi kênh bot. */
+    sendHeaven: (guildId, chatChannel, data) =>
+      sendFirst([heavenChannel(guildId), chatChannel, store.getChannel(guildId)], data),
     /** Tin chung: kênh thông báo, rồi kênh bot, rồi kênh đang chat. */
     broadcast: (guildId, chatChannel, data) =>
       sendFirst([noticeChannel(guildId), store.getChannel(guildId), chatChannel], data),

@@ -21,7 +21,7 @@ const rootLine = (person) => {
   ].join(', ');
 };
 
-/** Cơ duyên nhận thể chất và linh căn: báo, so sánh và cho chủ nhân chọn. `sendNear` gửi vào kênh đang chat hoặc kênh bot. */
+/** Cơ duyên nhận thể chất và linh căn: báo, so sánh và cho chủ nhân chọn. `sendNear` gửi vào kênh Thiên Đạo, kênh đang chat hoặc kênh bot. */
 export function createFortune({ store, api, sendNear }) {
   function describe(guildId, userId, { kind, value, expires_at: expiresAt }) {
     const person = store.getCultivator(guildId, userId);

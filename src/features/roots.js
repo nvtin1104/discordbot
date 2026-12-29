@@ -40,7 +40,7 @@ export function createRoots({ store, api }) {
             '\n__Phương thuốc__',
             ...lines,
             `\n🔮 Yêu Đan đang có: ${number(have('yeu_dan'))}.`,
-            `Linh căn chỉ thay đổi được nhờ cơ duyên và phương thuốc. Phương thuốc học từ ${itemLabel('dan_phuong')}; Đan Phương và dị vật rơi ở cơ duyên, bí cảnh và Yêu Vương.`,
+            `Linh căn chỉ thay đổi được nhờ cơ duyên và phương thuốc. Phương thuốc học từ ${itemLabel('dan_phuong')}; cổ phương và dị vật rơi ở cơ duyên, bí cảnh và Yêu Vương.`,
           ].join('\n'),
         },
       ],

@@ -14,6 +14,12 @@ export function willOf(row, now) {
   return { now: max - used, used, at, max, fullAt: at + used * regenMs };
 }
 
+/** Các cột cần đổi khi tốn thêm tinh lực, không xuống dưới 0. */
+export function tired(row, amount, now) {
+  const { used, at, max } = willOf(row, now);
+  return { will_used: Math.min(max, used + amount), will_at: at };
+}
+
 /** Tỉ lệ chạy thoát: tốc đánh (giày, công pháp) và khí vận giúp chạy dễ hơn. */
 export const fleeChance = (row, kind, now) => {
   const { kinds, luckFlee, maxFlee } = config.journey;
@@ -23,7 +29,7 @@ export const fleeChance = (row, kind, now) => {
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
   const { transaction, ensure, addPoints, random, between, pick, read, update } = tools;
-  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, readFormula, market } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
 
   /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. */
@@ -32,11 +38,7 @@ export function createJourney(tools) {
     return fight(battler(row, now), monster(row, kind, average), average).win;
   }
 
-  /** Trừ tinh lực, không xuống dưới 0. */
-  function tire(row, amount, now) {
-    const { used, at, max } = willOf(row, now);
-    update(row, { will_used: Math.min(max, used + amount), will_at: at });
-  }
+  const tire = (row, amount, now) => update(row, tired(row, amount, now));
   const findGear = (row, grades) =>
     gear.gain(row, pick(Object.keys(SLOTS).map((slot) => [slot, 1])), pick(grades.map((weight, grade) => [grade, weight])));
 
@@ -81,6 +83,21 @@ export function createJourney(tools) {
       const item = pick(Object.entries(config.journey.items));
       const loot = receive(row, { khac: rollItem, bao: rollTreasure }[item]?.() ?? item, now);
       return { loot: [loot], grant: loot.grant };
+    },
+    /** Hái được một loại dược liệu, cảnh giới càng cao càng dễ gặp loại hiếm. */
+    herb(row) {
+      const { herbs } = config.journey;
+      const item = pick(Object.entries(herbs).map(([key, { weight, realm }]) => [key, weight + realm * row.realm]));
+      const count = between(herbs[item].min, herbs[item].max);
+      gear.stow(row, item, count);
+      return { herb: { item, count } };
+    },
+    recipe: (row) => ({ learned: readFormula(row) }),
+    merchant: (row, now) => ({ deal: market.meet(row, now) }),
+    /** Máy chủ đang có phiên khác thì chỉ gặp thương nhân. */
+    auction(row, now) {
+      const auction = market.openAuction(row, now);
+      return auction ? { auction } : { event: 'merchant', ...events.merchant(row, now) };
     },
     gear: (row) => ({ gear: findGear(row, config.journey.grades) }),
     /** Đủ sức hoặc tự dụ tới thì đánh, không thì chạy, chạy hụt thì bị đánh trước. */

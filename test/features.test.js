@@ -193,6 +193,20 @@ test('/caidat setup: bảng hiện đúng kênh vừa tạo', async () => {
   assert.ok(panel.components.length <= 5 && panel.components.every((line) => line.components.length <= 5)); // giới hạn của Discord
 });
 
+test('/caidat thiendao: tạo kênh chỉ bot được nhắn, đổi kênh, tắt', async () => {
+  const { run, store, sent } = setup();
+  const heaven = () => store.getOption(G, 'heaven_channel');
+  assert.match(await run('admin', 'caidat', {}, 'thiendao'), /thien-dao.*deny":"2048"/);
+  const created = heaven();
+  assert.ok(created);
+  assert.match(await run('admin', 'caidat', {}, 'xem'), new RegExp(`Kênh Thiên Đạo.*<#${created}>`));
+  await run('admin', 'caidat', { kenh: 'khac' }, 'thiendao');
+  assert.equal(heaven(), 'khac');
+  await run('admin', 'caidat', { tat: true }, 'thiendao');
+  assert.equal(heaven(), null);
+  assert.ok(sent.length);
+});
+
 test('đổi mục tiêu và lời chào trên bảng cài đặt', async () => {
   const { submit, press, store } = setup();
   assert.match(await submit('u', 'setup:goal', { goal: '5' }, '0'), /Manage Server/);

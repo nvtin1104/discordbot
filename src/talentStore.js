@@ -136,13 +136,23 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   /** Bí Tịch: một công pháp ngẫu nhiên. Đã biết thì thành thuần thục. */
   function readBook(row, grades) {
     const grade = pick(Object.entries(grades));
-    const technique = choose(Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === grade));
+    const technique = choose(Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === grade && !TECHNIQUES[key].special));
     const known = techniqueRows(row).has(technique);
     if (known) addTechniqueExp(row, technique, config.technique.bookExp);
     else gainTechnique(row, technique);
     attach(row);
     return { technique, known };
   }
+
+  /** Luyện công pháp đặc biệt bằng đan của nó. Trả về đã biết từ trước hay chưa. */
+  function study(row, key) {
+    const known = techniqueRows(row).has(key);
+    if (known) addTechniqueExp(row, key, config.technique.studyExp);
+    else gainTechnique(row, key);
+    attach(row);
+    return known;
+  }
+  const mastered = (row, key) => levelOf(techniqueExp(row, key)) >= config.technique.maxLevel;
 
   /** Ngọc Giản: một kỹ năng phụ hoặc tuyệt kỹ, ưu tiên hệ của linh căn. */
   function readJade(row) {
@@ -172,7 +182,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
       .all(...owner(row))
       .map(({ recipe }) => recipe);
 
-  /** Đan Phương: học một phương thuốc chưa biết, biết hết rồi thì được một dị vật. */
+  /** Linh Căn Cổ Phương: học một phương thuốc chưa biết, biết hết rồi thì được một dị vật. */
   function readRecipe(row) {
     const known = recipesOf(row);
     const unknown = Object.keys(RECIPES).filter((key) => !known.includes(key));
@@ -227,6 +237,8 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   return {
     attach,
     train,
+    study,
+    mastered,
     readBook,
     readJade,
     readRecipe,

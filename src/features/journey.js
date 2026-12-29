@@ -3,6 +3,8 @@ import { COLOR, number } from '../format.js';
 import { gearName } from '../gear.js';
 import { itemLabel } from '../items.js';
 import { healthBar, pillsText, power } from './combat.js';
+import { goodsLabel } from '../market.js';
+import { learnedText } from './alchemy.js';
 import { lootText } from './cultivation.js';
 
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
@@ -18,7 +20,7 @@ const CALM = [
 const gearText = (item) => `**${gearName(item)}**${item.left ? ' (túi đầy nên phải bỏ lại)' : ', mặc ở `/trangbi`'}`;
 
 /** Lịch luyện tự diễn ra khi nhắn tin hoặc treo voice, bot chỉ báo kết quả. `report` báo khi linh khí giúp lên tầng. */
-export function createJourney({ store, sendNear, report }) {
+export function createJourney({ store, heaven, market, report }) {
   const willText = ({ now, max, fullAt }) => `💪 Tinh lực: **${now}/${max}**${now < max ? `, đầy ${time(fullAt)}` : ''}`;
 
   /** Kết quả một trận đánh. */
@@ -45,7 +47,8 @@ export function createJourney({ store, sendNear, report }) {
 
   /** Tiêu đề và các dòng kể lại một chuyến đi. */
   function story(result) {
-    const { event, lured, points, grant, loot, gear, enemy, fled, caught, win } = result;
+    const { event, lured, points, grant, loot, gear, enemy, fled, caught, win, herb, learned, deal } = result;
+    if (deal) return ['🛒 Thương nhân lang thang', market.dealView(deal).lines];
     if (event === 'beast' || event === 'ambush') {
       const intro =
         event === 'ambush' ? 'Yêu thú lao ra từ bóng tối, không kịp bỏ chạy!'
@@ -58,10 +61,30 @@ export function createJourney({ store, sendNear, report }) {
     const text = {
       stones: () => `Bạn tìm được **${number(points)} linh thạch** trong một hang động.`,
       item: () => `Bạn nhặt được **${lootText(loot[0])}**.`,
+      herb: () => `Bạn hái được **${herb.count} ${itemLabel(herb.item)}** bên sườn núi.`,
+      recipe: () => `Trong một động phủ bỏ hoang, bạn tìm được đan phương vô chủ: ${learnedText(learned)}. Xem ở \`/luyendan\`.`,
+      auction: () => 'Bạn lạc vào một phường thị bí mật, một phiên đấu giá sắp bắt đầu!',
       gear: () => `Bạn tìm thấy ${gearText(gear)}.`,
       calm: () => `Bạn ${CALM[grant.amount % CALM.length]}, được **${number(grant.amount)} linh khí**.`,
     };
     return ['🧭 Lịch luyện', [text[event]()]];
+  }
+
+  /** Một dòng kể lại chuyến đi cho nhật ký. */
+  function gist({ event, points, grant, loot = [], gear, enemy, fled, win, herb, learned, deal, auction }) {
+    if (enemy) {
+      if (fled) return `gặp **${enemy.name}**, chạy thoát`;
+      if (!win) return `thua **${enemy.name}**${event === 'ambush' ? ' khi bị tập kích' : ''}`;
+      const prizes = [`${number(points)} linh thạch`, ...loot.map(lootText), ...(gear ? [gearName(gear)] : [])];
+      return `hạ **${enemy.name}**, được ${prizes.join(', ')}`;
+    }
+    if (deal) return `gặp thương nhân bán **${goodsLabel(deal)}** giá ${number(deal.price)} linh thạch`;
+    if (herb) return `hái được **${herb.count} ${itemLabel(herb.item)}**`;
+    if (learned) return `tìm được đan phương vô chủ ${learnedText(learned)}`;
+    if (auction) return `lạc vào phường thị đang đấu giá **${goodsLabel(auction)}**`;
+    if (gear) return `tìm thấy ${gearText(gear)}`;
+    if (loot.length) return `nhặt được **${lootText(loot[0])}**`;
+    return points ? `tìm được **${number(points)} linh thạch**` : `dạo chơi yên bình, được ${number(grant.amount)} linh khí`;
   }
 
   return {
@@ -71,7 +94,16 @@ export function createJourney({ store, sendNear, report }) {
       if (!result) return;
       const [title, lines] = story(result);
       const description = [mention(userId), ...lines, '', `${willText(result.will)} (chuyến này tốn ${config.journey.cost})`].join('\n');
-      await sendNear(guildId, channelId, { embeds: [{ color: COLOR, title, description }] });
+      const { deal, auction } = result;
+      await heaven.tell(
+        guildId,
+        userId,
+        `🧭 ${gist(result)}`,
+        // Thương nhân chỉ chờ một lúc nên nhắc tên để người đó biết.
+        { ...(deal && { content: mention(userId), components: market.dealView(deal).components }), embeds: [{ color: COLOR, title, description }] },
+        channelId,
+      );
+      if (auction) await market.post(guildId, userId, auction, channelId);
       if (result.grant) await report(guildId, userId, result.grant, channelId);
     },
   };

@@ -5,6 +5,7 @@ import techniques from './catalog/cong-phap.json' with { type: 'json' };
 import skills from './catalog/ky-nang.json' with { type: 'json' };
 import fortunes from './catalog/ky-ngo.json' with { type: 'json' };
 import alchemy from './catalog/luyen-dan.json' with { type: 'json' };
+import trade from './catalog/giao-dich.json' with { type: 'json' };
 import journey from './catalog/lich-luyen.json' with { type: 'json' };
 import roots from './catalog/linh-can.json' with { type: 'json' };
 import physiques from './catalog/the-chat.json' with { type: 'json' };
@@ -35,6 +36,7 @@ export const config = {
   pillsPerDay: items.settings.pillsPerDay,
   maxBuffMs: items.settings.maxBuffMs,
   alchemy: alchemy.settings,
+  trade: trade.settings,
   combat: battle.settings,
   technique: techniques.settings,
   skill: skills.settings,
@@ -75,5 +77,7 @@ export const config = {
   duel: { timeoutMs: 120_000 },
   prediction: { maxOpen: 5, maxOptions: 10, maxReward: 1_000_000, maxDurationMs: 30 * 86_400_000 },
   historySize: 15,
+  // Nhật ký Thiên Đạo: số dòng giữ lại cho mỗi máy chủ và số dòng mỗi trang.
+  chronicle: { size: 500, page: 15 },
   topSize: 10,
 };

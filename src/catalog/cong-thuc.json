@@ -167,14 +167,30 @@
     },
     "thanhCong": {
       "ten": "Tỉ lệ luyện đan thành công",
-      "congThuc": "min(chance + (cap - 1) * levelChance, maxChance)",
+      "congThuc": "min(chance + max(danSu - yeuCau, 0) * levelChance + (thongThao - 1) * masteryChance, maxChance)",
       "so": {
         "levelChance": "luyen-dan.settings.levelChance",
+        "masteryChance": "luyen-dan.settings.masteryChance",
         "maxChance": "luyen-dan.settings.maxChance"
       },
       "bien": {
         "chance": "chance của đan phương",
-        "cap": "Cấp đan sư"
+        "danSu": "Phẩm đan sư",
+        "yeuCau": "level của đan phương",
+        "thongThao": "Bậc thông thạo, từ 1 đến 5"
+      }
+    },
+    "themVien": {
+      "ten": "Tỉ lệ ra thêm 1 viên khi luyện thành công",
+      "congThuc": "min(max(danSu - yeuCau, 0) * levelBonus + (thongThao - 1) * masteryBonus, 1)",
+      "so": {
+        "levelBonus": "luyen-dan.settings.levelBonus",
+        "masteryBonus": "luyen-dan.settings.masteryBonus"
+      },
+      "bien": {
+        "danSu": "Phẩm đan sư",
+        "yeuCau": "level của đan phương",
+        "thongThao": "Bậc thông thạo, từ 1 đến 5"
       }
     },
     "phamRaLo": {

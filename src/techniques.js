@@ -13,7 +13,7 @@ const BASE = catalog.base;
 const EFFECTS = ['speed', 'attack', 'defense', 'hp', 'energy', 'dodge', 'guard'];
 export const DEFAULT_TECHNIQUE = catalog.defaultTechnique;
 
-/** Mọi công pháp. `skill` là kỹ năng học kèm, xem skills.js. Khóa được lưu trong cơ sở dữ liệu, không được đổi. */
+/** Mọi công pháp. `skill` là kỹ năng học kèm, xem skills.js. `special` chỉ luyện được bằng đan. Khóa được lưu trong cơ sở dữ liệu, không được đổi. */
 export const TECHNIQUES = catalog.techniques;
 export const isTechnique = (key) => Object.hasOwn(TECHNIQUES, key);
 export const techniqueLabel = (key) => {
@@ -42,10 +42,9 @@ export function fitOf(key, elements) {
 
 /** Tác dụng (%) của một công pháp với linh căn và thuần thục cho trước, theo các khóa trong EFFECTS. */
 export function bonusOf(key, elements, exp) {
-  const { element, grade } = TECHNIQUES[key];
+  const { element, grade, base = BASE[element ?? 'none'] } = TECHNIQUES[key];
   const rate =
     GRADES[grade].rate * fitOf(key, elements) * (1 + (levelOf(exp) - 1) * config.technique.levelBonus);
-  const base = BASE[element ?? 'none'];
   return Object.fromEntries(EFFECTS.map((name) => [name, base[name] * rate]));
 }
 /** Tác dụng của công pháp đang vận hành. */

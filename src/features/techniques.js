@@ -58,7 +58,7 @@ export function createTechniques({ store, api }) {
             `Linh căn: **${rootLabel(person)}**`,
             `💎 Hiện có: **${number(points)} linh thạch**`,
             `Công pháp chủ tu (👉) mở **${slotsOf(person.technique_exp)}** ô kỹ năng, lắp ở \`/kynang\`.\n`,
-            `Hợp hệ linh căn thì công pháp mạnh hơn, không hợp chỉ được một nửa. Nhắn tin và treo voice tăng thuần thục cho công pháp chủ tu. Học công pháp mới cùng hệ được kế thừa một nửa thuần thục. Đổi chủ tu phải chờ ${durationText(config.technique.switchMs)} giữa hai lần. Phẩm cao rơi ra từ Bí Tịch.`,
+            `Hợp hệ linh căn thì công pháp mạnh hơn, không hợp chỉ được một nửa. Nhắn tin và treo voice tăng thuần thục cho công pháp chủ tu. Học công pháp mới cùng hệ được kế thừa một nửa thuần thục. Đổi chủ tu phải chờ ${durationText(config.technique.switchMs)} giữa hai lần. Phẩm cao rơi ra từ Bí Tịch, công pháp đặc biệt phải luyện bằng đan riêng của nó.`,
             'Khắc chế: Kim → Mộc → Thổ → Thủy → Hỏa → Kim.\n',
             ...lines,
           ]

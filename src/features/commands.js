@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { REALMS } from '../realms.js';
 
-const TYPE = { sub: 1, string: 3, integer: 4, user: 6, channel: 7 };
+const TYPE = { sub: 1, string: 3, integer: 4, boolean: 5, user: 6, channel: 7 };
 const user = (name, description, required = true) => ({ type: TYPE.user, name, description, required });
 const points = (name, description, min, max) => ({
   type: TYPE.integer,
@@ -42,7 +42,8 @@ export const commandData = [
   { name: 'kynang', description: 'Xem, lắp và mua kỹ năng theo hệ của công pháp' },
   { name: 'linhcan', description: 'Xem linh căn, dùng phương thuốc để nâng cấp, bổ sung, đổi hoặc loại bỏ hệ' },
   { name: 'cuahang', description: 'Mở cửa hàng đan dược và bùa chú' },
-  { name: 'luyendan', description: 'Luyện đan từ nguyên liệu, cấp đan sư càng cao thì đan phẩm càng cao' },
+  { name: 'luyendan', description: 'Xem đan phương, độ thông thạo, luyện đan và bật tắt tự luyện' },
+  { name: 'thiendao', description: 'Xem nhật ký Thiên Đạo: lịch luyện, luyện đan, đấu giá, cơ duyên' },
   { name: 'tuido', description: 'Xem túi đồ, dùng đan dược và bán vật phẩm nhặt được' },
   {
     name: 'top',
@@ -86,6 +87,15 @@ export const settingsSubcommands = [
         description: 'Dùng kênh có sẵn thay vì tạo kênh mới',
         channel_types: [0],
       },
+    ],
+  },
+  {
+    type: TYPE.sub,
+    name: 'thiendao',
+    description: 'Mở kênh Thiên Đạo: nơi đăng mọi chuyện lịch luyện, luyện đan, đấu giá',
+    options: [
+      { type: TYPE.channel, name: 'kenh', description: 'Dùng kênh có sẵn thay vì tạo kênh mới', channel_types: [0] },
+      { type: TYPE.boolean, name: 'tat', description: 'Tắt kênh Thiên Đạo' },
     ],
   },
   {

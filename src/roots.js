@@ -8,7 +8,7 @@ const KEYS = Object.keys(ELEMENTS);
 const bit = (element) => 1 << KEYS.indexOf(element);
 
 /**
- * Phương thuốc thay đổi linh căn, học từ Đan Phương. `item` là dị vật cần dùng. Khóa được lưu trong cơ sở dữ liệu, không được đổi.
+ * Phương thuốc thay đổi linh căn, học từ Linh Căn Cổ Phương. `item` là dị vật cần dùng. Khóa được lưu trong cơ sở dữ liệu, không được đổi.
  */
 export const RECIPES = catalog.recipes;
 export const EXOTICS = Object.values(RECIPES).map(({ item }) => item);

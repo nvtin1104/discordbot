@@ -16,7 +16,10 @@ const CHANNELS = {
   notice: 'Kênh thông báo (sự kiện, đột phá, tin chung)',
   welcome: 'Kênh chào mừng',
   predict: 'Kênh dự đoán',
+  heaven: 'Kênh Thiên Đạo (lịch luyện, luyện đan, đấu giá, cơ duyên)',
 };
+/** Bảng chỉ đủ chỗ cho 4 ô chọn kênh, kênh Thiên Đạo đặt bằng `/caidat thiendao`. */
+const ON_PANEL = Object.keys(CHANNELS).filter((name) => name !== 'heaven');
 
 const OFF = /^(tắt|bỏ|không|mặc định|)$/i;
 
@@ -65,7 +68,7 @@ export function createSetup({ store, api, memberWelcome }) {
     return {
       embeds: [settingsEmbed(guildId)],
       components: [
-        ...Object.keys(CHANNELS).map(select),
+        ...ON_PANEL.map(select),
         row(
           button('setup:text', 'Sửa lời chào', 'secondary'),
           button('setup:test', 'Xem thử lời chào', 'secondary'),
@@ -139,6 +142,52 @@ export function createSetup({ store, api, memberWelcome }) {
       return;
     }
     await say(`Bảng cài đặt đã sẵn sàng ở <#${channelId}>.`);
+  }
+
+  /** Mở kênh Thiên Đạo: dùng kênh có sẵn, hoặc tạo kênh mới chỉ bot được nhắn. */
+  async function openHeaven(interaction, guild) {
+    const guildId = interaction.guild_id;
+    const chosen = option(interaction, 'kenh');
+    await api.defer(interaction);
+    const say = (content) => api.editReply(interaction, { content, allowed_mentions: { parse: [] } });
+    const done = async (value, text) => {
+      setChannel(guildId, 'heaven', value);
+      await say(text);
+      await changed(guildId, interaction.member.user.id, `đã đổi kênh Thiên Đạo: ${value ? `<#${value}>` : 'tắt'}`);
+    };
+    if (option(interaction, 'tat')) {
+      await done(null, 'Đã tắt kênh Thiên Đạo, chuyện tu luyện lại báo ở kênh đang chat. Nhật ký vẫn xem được ở `/thiendao`.');
+      return;
+    }
+    if (chosen && !guild.canSend(chosen)) {
+      await say(`Bot chưa có quyền xem và gửi tin nhắn ở <#${chosen}>.`);
+      return;
+    }
+    const current = getChannel(guildId, 'heaven');
+    if (!chosen && current && guild.hasChannel(current)) {
+      await say(`Kênh Thiên Đạo đang là <#${current}>. Muốn đổi thì chọn kênh khác ở mục \`kenh\`.`);
+      return;
+    }
+    let channelId = chosen;
+    if (!channelId) {
+      try {
+        const channel = await api.createChannel(guildId, {
+          name: 'thien-dao',
+          type: 0,
+          topic: 'Thiên Đạo ghi lại lịch luyện, luyện đan, đấu giá và cơ duyên của mọi người',
+          permission_overwrites: [
+            { id: guildId, type: 0, allow: '0', deny: String(1n << 11n) },
+            { id: interaction.application_id, type: 1, allow: VIEW_SEND_EMBED, deny: '0' },
+          ],
+        });
+        channelId = channel.id;
+      } catch (error) {
+        console.error('Không tạo được kênh Thiên Đạo:', error);
+        await say('Không tạo được kênh. Hãy cấp cho bot quyền Manage Channels, hoặc chọn kênh có sẵn bằng `/caidat thiendao kenh:`.');
+        return;
+      }
+    }
+    await done(channelId, `Từ giờ mọi chuyện tu luyện được đăng vào <#${channelId}>.`);
   }
 
   async function adjust(interaction) {
@@ -230,6 +279,7 @@ export function createSetup({ store, api, memberWelcome }) {
       const sub = interaction.data.options[0].name;
       if (sub === 'setup') await openSetup(interaction, guild);
       else if (sub === 'linhthach') await adjust(interaction);
+      else if (sub === 'thiendao') await openHeaven(interaction, guild);
       else {
         await api.reply(interaction, { embeds: [settingsEmbed(interaction.guild_id)], flags: 64 });
       }

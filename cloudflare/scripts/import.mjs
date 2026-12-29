@@ -12,11 +12,14 @@ const all = (table, text) => (has(table) ? db.prepare(text).all() : []);
 const stakes = has("stakes")
 	? "(SELECT COALESCE(SUM(amount), 0) FROM stakes s WHERE s.guild_id = m.guild_id AND s.user_id = m.user_id)"
 	: "0";
+const bids = has("auctions")
+	? "(SELECT COALESCE(SUM(price), 0) FROM auctions a WHERE a.guild_id = m.guild_id AND a.bidder = m.user_id)"
+	: "0";
 const data = {
-	// Ván đang dở được hoàn cược vào linh thạch.
+	// Ván đang dở được hoàn cược, giá đang trả ở phiên đấu giá được trả lại.
 	members: db
 		.prepare(
-			`SELECT m.guild_id, m.user_id, m.xp, m.points + COALESCE(h.bet, 0) + ${stakes} AS points,
+			`SELECT m.guild_id, m.user_id, m.xp, m.points + COALESCE(h.bet, 0) + ${stakes} + ${bids} AS points,
 				m.streak, m.last_day, m.last_message_at
 			FROM members m LEFT JOIN hands h ON h.guild_id = m.guild_id AND h.user_id = m.user_id`,
 		)
@@ -34,6 +37,7 @@ const data = {
 	recipes: all("recipes", "SELECT * FROM recipes"),
 	gear: all("gear", "SELECT * FROM gear"),
 	powers: all("powers", "SELECT * FROM powers"),
+	formulas: all("formulas", "SELECT * FROM formulas"),
 	offers: all("offers", "SELECT * FROM offers"),
 };
 const response = await fetch(new URL("/import", url), {

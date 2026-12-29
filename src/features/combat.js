@@ -31,7 +31,7 @@ export function battleFrames(log, size) {
  * Tỉ thí giữa hai người.
  * `sleep(ms)` chờ giữa các lượt khi chiếu lại trận tỉ thí.
  */
-export function createCombat({ store, api, sleep = pause }) {
+export function createCombat({ store, api, sleep = pause, heaven }) {
   /** Chiếu trận đấu từng lượt rồi hiện kết quả. Thưởng đã được lưu từ trước. */
   async function replay(interaction, frames, view, final) {
     try {
@@ -134,6 +134,7 @@ export function createCombat({ store, api, sleep = pause }) {
       await close([...status([first.hp, second.hp], [first.energy, second.energy]), 'Trận đấu bắt đầu!'].join('\n\n'));
       const frames = battleFrames(log, config.pk.frames);
       const show = (frame) => view([...status(frame.at(-1).left, frame.at(-1).energy), frame.map(turnLine).join('\n')].join('\n\n'));
+      heaven.record(guildId, win ? from : to, `⚔️ thắng ${mention(win ? to : from)} trong một trận tỉ thí`);
       // Chạy nền để không giữ các tương tác khác trong lúc chiếu.
       void replay(interaction, frames, show, final);
     },

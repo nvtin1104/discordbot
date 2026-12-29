@@ -4,13 +4,14 @@ import { SLOTS, sizeOf } from '../gear.js';
 import { ITEMS, itemLabel } from '../items.js';
 import { physiqueLabel, physiqueText } from '../physiques.js';
 import { PATHS, REALMS, realmName, rootLabel } from '../realms.js';
+import { techniqueLabel } from '../techniques.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
 const MENU = 25;
 
 /** Cửa hàng và túi đồ. `report` báo khi đan dược giúp lên tầng. */
-export function createShop({ store, api, report }) {
+export function createShop({ store, api, report, heaven }) {
   // Mỗi menu của Discord chứa tối đa 25 món nên tách đan đột phá ra riêng.
   const forBreakthrough = new Set([
     ...REALMS.map(({ pill }) => pill),
@@ -105,7 +106,7 @@ export function createShop({ store, api, report }) {
               balance(interaction.guild_id, interaction.member.user.id),
               '',
               ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(item.price)}** linh thạch. ${item.note}`),
-              `\nCửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Trang bị phàm phẩm **${number(config.gear.price)}** linh thạch một món, bấm nút bên dưới.`,
+              `\nCửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Loại đan nào cũng có đan phương, nhiều loại chỉ luyện mới có. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Trang bị phàm phẩm **${number(config.gear.price)}** linh thạch một món, bấm nút bên dưới.`,
             ].join('\n'),
           },
         ],
@@ -160,7 +161,7 @@ export function createShop({ store, api, report }) {
           thanh_tam: 'Bạn không có trạng thái xấu nào, chưa cần dùng.',
           hoan_cot: 'Phẩm này không có thể chất khác để đổi. Thể chất phẩm khác chỉ đến từ cơ duyên.',
           tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được, hãy dùng phương thuốc ở `/linhcan`.',
-        }[ITEMS[item].base ?? item],
+        }[ITEMS[item].base ?? item] ?? 'Công pháp này đã đại thành, dùng thêm không có tác dụng.',
       };
       let note = notes[result.status];
       if (result.grant) {
@@ -174,6 +175,10 @@ export function createShop({ store, api, report }) {
           ? `Đã dùng ${label}, linh căn mới: **${rootLabel(result.row)}**.`
           : use.physique
           ? `Đã dùng ${label}, thể chất mới: **${physiqueLabel(result.row)}**, ${physiqueText(result.row)}.`
+          : use.train
+          ? `Đã dùng ${label}, công pháp chủ tu và kỹ năng đang lắp thêm **${Math.round(use.train)}** thuần thục.`
+          : use.technique
+          ? `Đã dùng ${label}, ${result.known ? `**${techniqueLabel(use.technique)}** thêm ${config.technique.studyExp} thuần thục` : `luyện thành công pháp đặc biệt **${techniqueLabel(use.technique)}**! Chọn chủ tu ở \`/congphap\``}.`
           : use.will
           ? `Đã dùng ${label}, hồi ${Math.round(use.will)} tinh lực.`
           : use.cleanse
@@ -181,6 +186,9 @@ export function createShop({ store, api, report }) {
           : `Đã dùng ${label}, có tác dụng ở lần đột phá tới.`;
       }
       await api.update(interaction, bagView(guildId, userId, note));
+      if (ITEMS[item].use?.technique && result.status === 'ok' && !result.known) {
+        await heaven.note(guildId, userId, `📖 luyện thành công pháp đặc biệt **${techniqueLabel(ITEMS[item].use.technique)}**`);
+      }
       if (result.grant) await report(guildId, userId, result.grant, channelId);
     },
   };

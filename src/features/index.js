@@ -1,5 +1,7 @@
 import { createAlchemy } from './alchemy.js';
 import { createAssistant } from './ai.js';
+import { createChronicle } from './chronicle.js';
+import { createMarket } from './market.js';
 import { createChannels } from './channels.js';
 import { createCombat } from './combat.js';
 import { createCultivation } from './cultivation.js';
@@ -18,7 +20,7 @@ export { createApi } from './api.js';
 export { commandData, realmChoices, settingsSubcommands } from './commands.js';
 
 const TYPE = { command: 2, component: 3, modal: 5 };
-const SETTINGS = new Set(['setup', 'linhthach', 'xem']);
+const SETTINGS = new Set(['setup', 'thiendao', 'linhthach', 'xem']);
 
 /**
  * Tính năng dùng chung cho bản Node và Cloudflare. `interaction` luôn ở dạng JSON thô của Discord.
@@ -35,15 +37,17 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const predictions = createPredictions({ store, api, setup });
   const games = createGames({ store, api, ...testing });
 
-  const cultivation = createCultivation({ store, api, syncRoles, channels });
-  const world = createWorld({ store, api, broadcast: channels.broadcast });
-  const combat = createCombat({ store, api, sleep });
-  const alchemy = createAlchemy({ store, api });
+  const heaven = createChronicle({ store, api, channels });
+  const alchemy = createAlchemy({ store, api, heaven });
+  const market = createMarket({ store, api, heaven });
+  const cultivation = createCultivation({ store, api, syncRoles, channels, heaven, alchemy, market });
+  const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
+  const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });
   const techniques = createTechniques({ store, api });
   const roots = createRoots({ store, api });
   const skills = createSkills({ store, api });
-  const shop = createShop({ store, api, report: cultivation.report });
+  const shop = createShop({ store, api, report: cultivation.report, heaven });
 
   const assistant = createAssistant({ store, api, setup, predictions, cultivation, runAi });
 
@@ -70,6 +74,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     cuahang: shop.open,
     tuido: shop.bag,
     luyendan: alchemy.open,
+    thiendao: heaven.open,
     banxidach: games.openTable,
     oantuti: games.duel,
     taixiu: games.taixiu,
@@ -98,6 +103,9 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     congphap: (interaction, [, action]) => techniques.act(interaction, action),
     shop: (interaction, [, , item, count]) => shop.buy(interaction, item, Number(count)),
     luyendan: (interaction, [, action, ...rest]) => alchemy.act(interaction, action, ...rest),
+    thiendao: (interaction, [, scope, page]) => heaven.act(interaction, scope, page),
+    thuongnhan: (interaction, [, id]) => market.buy(interaction, id),
+    daugia: (interaction, [, id, amount]) => market.bid(interaction, id, amount),
     bag: (interaction, [, action]) => shop.bagAction(interaction, action),
   };
 
@@ -174,6 +182,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       await games.tick(now);
       await predictions.tick(now);
       await cultivation.tick(now);
+      await quietly(market.tick(now));
       // Linh khí từ điểm danh, lịch luyện, đan dược và sự kiện cũng có thể làm thế giới lên cấp.
       await quietly(world.settle(now));
     },

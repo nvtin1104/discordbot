@@ -471,6 +471,7 @@ export function createStore(db, random = Math.random) {
           UNION ALL SELECT MIN(closes_at) FROM predictions WHERE status = 'open'
           UNION ALL SELECT MIN(expires_at) FROM world_events
           UNION ALL SELECT MIN(ends_at) FROM boosts
+          UNION ALL SELECT MIN(expires_at) FROM auctions
         )
       `).get();
       return at ?? Infinity;

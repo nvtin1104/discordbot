@@ -1,0 +1,52 @@
+{
+  "moTa": "Mua bán gặp trên đường lịch luyện: thương nhân lang thang và phiên đấu giá.",
+  "chuThich": {
+    "settings.dealMs": "Thương nhân chờ bao lâu, mili giây (30 phút)",
+    "settings.minRate": "Thương nhân bán rẻ nhất bằng bấy nhiêu phần giá trị",
+    "settings.maxRate": "Thương nhân bán đắt nhất bằng bấy nhiêu phần giá trị",
+    "settings.auctionMs": "Thời gian một phiên đấu giá, mili giây (10 phút)",
+    "settings.lateMs": "Trả giá khi còn ít hơn chừng này thì phiên kéo dài lại đúng chừng này, mili giây (1 phút)",
+    "settings.startRate": "Giá khởi điểm so với giá trị",
+    "settings.steps": "Các mức trả giá, là phần cộng thêm vào giá hiện tại. Mức đầu là mức tối thiểu",
+    "settings.rare": "Độ hiếm của đan phương đem đấu giá",
+    "merchant": "Hàng của thương nhân. count: số lượng, price: giá trị cả lô, weight: trọng số. dan_quyen là một đan phương, giá theo độ hiếm",
+    "auction": "Hàng đấu giá, ghi như merchant"
+  },
+  "settings": {
+    "dealMs": 1800000,
+    "minRate": 0.6,
+    "maxRate": 0.85,
+    "auctionMs": 600000,
+    "lateMs": 60000,
+    "startRate": 0.5,
+    "steps": [0.1, 0.25, 0.5],
+    "rare": ["huyen", "dia", "thien"]
+  },
+  "merchant": {
+    "dan_quyen": { "count": 1, "weight": 20 },
+    "huyet_sam": { "count": 6, "price": 700, "weight": 18 },
+    "bang_tam": { "count": 6, "price": 700, "weight": 18 },
+    "tu_chi": { "count": 3, "price": 700, "weight": 14 },
+    "long_huyet": { "count": 2, "price": 900, "weight": 9 },
+    "yeu_dan": { "count": 2, "price": 1200, "weight": 7 },
+    "dia_mach": { "count": 2, "price": 500, "weight": 6 },
+    "thien_tinh": { "count": 1, "price": 600, "weight": 4 },
+    "cuu_khieu": { "count": 1, "price": 700, "weight": 4 },
+    "tien_thao": { "count": 1, "price": 2500, "weight": 4 }
+  },
+  "auction": {
+    "dan_quyen": { "count": 1, "weight": 35 },
+    "tien_thao": { "count": 2, "price": 5000, "weight": 15 },
+    "ngung_nguyen": { "count": 2, "price": 3000, "weight": 8 },
+    "boi_nguyen_p5": { "count": 1, "price": 3000, "weight": 8 },
+    "pha_chuong_p5": { "count": 1, "price": 2500, "weight": 8 },
+    "tay_tuy": { "count": 1, "price": 6000, "weight": 4 },
+    "hoan_cot": { "count": 1, "price": 5000, "weight": 4 },
+    "canh_kim": { "count": 1, "price": 5000, "weight": 3 },
+    "at_moc": { "count": 1, "price": 5000, "weight": 3 },
+    "quy_thuy": { "count": 1, "price": 5000, "weight": 3 },
+    "binh_hoa": { "count": 1, "price": 5000, "weight": 3 },
+    "mau_tho": { "count": 1, "price": 5000, "weight": 3 },
+    "huyen_cong": { "count": 1, "price": 10000, "weight": 1 }
+  }
+}

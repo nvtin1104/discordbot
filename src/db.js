@@ -8,7 +8,11 @@ export function openStore(path, random = Math.random) {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
   db.exec('PRAGMA journal_mode = WAL');
+  return connect(db, random);
+}
 
+/** Dùng một cơ sở dữ liệu đã mở. */
+export function connect(db, random = Math.random) {
   const statements = new Map();
   return createStore({
     exec: (text) => db.exec(text),

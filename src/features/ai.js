@@ -1,3 +1,4 @@
+import { FORMULAS, RARITIES, pillName } from '../alchemy.js';
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { GEAR_GRADES, SLOTS } from '../gear.js';
@@ -28,6 +29,7 @@ const SETTINGS = {
   kenh_thong_bao: 'notice',
   kenh_chao_mung: 'welcome',
   kenh_du_doan: 'predict',
+  kenh_thien_dao: 'heaven',
   loi_chao: 'text',
   muc_tieu_chuoi: 'goal',
   role_moc: 'role',
@@ -81,7 +83,10 @@ const TOOLS = [
 
 /** Luật chơi viết từ config để luôn khớp với bot. */
 function rules() {
-  const { attendance, journey, gear, breakthrough: b, voice, message, drop, secretRealm, raid, woe, technique, skill, fortune } = config;
+  const { attendance, journey, gear, breakthrough: b, voice, message, drop, secretRealm, raid, woe, technique, skill, fortune, alchemy, trade } = config;
+  const examples = ['truc_co', 'tu_linh', 'canh_kim']
+    .map((key) => `${pillName(key)} cần ${Object.entries(FORMULAS[key].items).map(([item, count]) => `${count} ${ITEMS[item].name}`).join(', ')}, đan sư phẩm ${FORMULAS[key].level}`)
+    .join('; ');
   const needs = REALMS.slice(1).map(({ name, pill }, realm) => {
     const need = quest(realm);
     return `- ${name}: ${ITEMS[pill].name} (${ITEMS[pill].price}), ở máy chủ ${need.days} ngày, ${need.kills} điểm săn yêu, ${need.pk} điểm tỉ thí, ${need.cores} Yêu Đan, xong ${need.activities} hoạt động trong: ${need.messages} tin nhắn, ${need.minutes} phút voice, ${need.talk} phút mở mic, ${need.live} phút live`;
@@ -106,12 +111,14 @@ function rules() {
     `Sự kiện nhóm tự hiện khi có người chat, bấm nút để tham gia, hết giờ thì chia thưởng: cơ duyên (${durationText(drop.openMs)}) chia theo khí vận, vật phẩm thì bốc thăm một người; bí cảnh (${durationText(secretRealm.openMs)}) chia theo chiến lực, càng đông càng dễ; yêu thú tập kích (${durationText(raid.openMs)}) thắng thì chia thưởng, thua hoặc không ai đánh thì mất linh khí.`,
     `Kiếp nạn ngẫu nhiên khi chat hoặc treo voice: tẩu hỏa nhập ma (mất linh khí, giảm tốc độ), tâm ma (giảm công thủ), yêu thú đánh lén. Có thể tụt tầng, không tụt cảnh giới, mất tối đa ${woe.maxLostShare * 100}% linh khí cảnh giới mỗi ngày. ${ITEMS.ho_than.name} (${ITEMS.ho_than.price}) trong túi tự chặn một lần.`,
     `Công pháp (/congphap): ai cũng có ${TECHNIQUES.dan_khi.name}. Có phẩm Hoàng, Huyền, Địa, Thiên và hệ Kim, Mộc, Thủy, Hỏa, Thổ; hợp hệ linh căn thì mạnh hơn, không hợp chỉ được một nửa. Hoàng phẩm mua ${technique.price} linh thạch, phẩm cao học từ Bí Tịch rơi ra ở cơ duyên và bí cảnh. Mỗi lúc chỉ chủ tu một công pháp, đổi lại phải chờ ${durationText(technique.switchMs)}; học công pháp cùng hệ được kế thừa một nửa thuần thục.`,
-    `Đan 9 phẩm: ${Object.values(ITEMS).filter(({ grade }) => grade === 1).map(({ name }) => name.replace(/ phẩm 1$/, '')).join(', ')} chia phẩm 1 đến 9, phẩm càng cao càng mạnh (phẩm 9 mạnh gấp 2 đến 3 lần phẩm 1). Cửa hàng chỉ bán phẩm 1, phẩm cao nhờ luyện đan hoặc nhặt được. Đan tăng linh khí mạnh ×${pillRealmRate(1)} sau mỗi cảnh giới. Cuồng Huyết, Kim Thân, Huyễn Bộ Đan dùng ở /tuido, tăng công, giảm thương hoặc né đòn trong 1 giờ, mỗi lúc một loại. Hồi Huyết Đan để trong túi, tự dùng khi HP dưới ${config.combat.healBelow * 100}%, mỗi trận ${config.combat.maxHeals} viên.`,
-    `Luyện đan (/luyendan): dùng ${ITEMS.linh_thao.name} (${ITEMS.linh_thao.price} ở /cuahang), ${ITEMS.yeu_dan.name}, thiên tài địa bảo và linh thạch. Có ${config.alchemy.levelExp.length} cấp đan sư, lên cấp nhờ luyện nhiều; cấp càng cao càng dễ thành công và ra phẩm cao. Hỏng thì mất nguyên liệu, vẫn được kinh nghiệm.`,
+    `Đan 9 phẩm: ${Object.values(ITEMS).filter(({ grade }) => grade === 1).map(({ name }) => name.replace(/ phẩm 1$/, '')).join(', ')} chia phẩm 1 đến 9, phẩm càng cao càng mạnh (phẩm 9 mạnh gấp 2 đến 3 lần phẩm 1). Cửa hàng chỉ bán phẩm 1, phẩm cao nhờ luyện đan hoặc nhặt được. Đan tăng linh khí mạnh ×${pillRealmRate(1)} sau mỗi cảnh giới. Cuồng Huyết, Kim Thân, Huyễn Bộ, Thiết Cốt, Tật Phong, Ngưng Giáp Đan dùng ở /tuido, tăng công, giảm thương, né đòn, HP, tốc đánh hoặc thủ trong 1 giờ, mỗi lúc một loại. Hồi Huyết Đan để trong túi, tự dùng khi HP dưới ${config.combat.healBelow * 100}%, mỗi trận ${config.combat.maxHeals} viên.`,
+    `Luyện đan (/luyendan): ai cũng luyện được, mọi loại đan (${Object.keys(FORMULAS).length} loại) đều có đan phương với nguyên liệu và số viên mỗi mẻ cố định. Ai cũng biết sẵn ${alchemy.start.map(pillName).join(', ')}; đan phương khác nhặt được khi lịch luyện hoặc cơ duyên, mua của thương nhân, đấu giá; nhận là tự học, nhận trùng thì tăng thông thạo. Độ hiếm: ${Object.values(RARITIES).map(({ name, will }) => `${name} (${will} tinh lực mỗi mẻ)`).join(', ')}. Có ${alchemy.levelExp.length} phẩm đan sư, đan hiếm cần phẩm cao. Phẩm đan sư và thông thạo từng đan phương (${alchemy.masteryNames.join(', ')}) tăng tỉ lệ thành công và cơ hội ra thêm viên. Khi chat hoặc treo voice, đủ nguyên liệu và tinh lực thì tự luyện, chừa nguyên liệu cho lần đột phá tới, tắt được ở /luyendan. Hỏng thì mất nguyên liệu. Ví dụ: ${examples}.`,
+    `Công pháp đặc biệt: ${Object.values(ITEMS).filter(({ use }) => use?.technique).map(({ name, use }) => `${TECHNIQUES[use.technique].name} (luyện bằng ${name})`).join(', ')}. Mỗi viên thêm được ${technique.studyExp} thuần thục.`,
+    `Lịch luyện có thể gặp thương nhân (chỉ người gặp mua được, trong ${durationText(trade.dealMs)}) và phiên đấu giá (cả máy chủ trả giá trong ${durationText(trade.auctionMs)}). Mọi chuyện được ghi vào Thiên Đạo, xem ở /thiendao; quản trị mở kênh riêng bằng /caidat thiendao.`,
     `Linh lực: trong mọi trận đấu, tung kỹ năng tốn linh lực (${Object.values(SKILL_TYPES).filter(({ cost }) => cost).map(({ name, cost }) => `${name} ${cost}`).join(', ')}), mỗi lượt hồi ${config.combat.regen * 100}%. Cạn thì tự dùng ${ITEMS.hoi_linh.name} trong túi (${ITEMS.hoi_linh.price} linh thạch, tối đa ${config.combat.maxPills} viên mỗi trận), hết đan thì chỉ đánh thường. Ngộ tính, công pháp và thần thông tăng linh lực. Né đòn (khí vận, công pháp, giày) tránh hẳn một đòn; giảm thương (căn cốt, công pháp, y phục) bớt sát thương phải chịu.`,
     `Kỹ năng (/kynang): lắp tối đa ${skill.slotLevels.length} ô, mở ở cấp công pháp ${skill.slotLevels.join(', ')}. Phải cùng hệ với công pháp chủ tu hoặc vô hệ. Kim xuyên thủ, Mộc hồi máu, Thủy làm chậm, Hỏa thiêu đốt, Thổ tạo khiên. Kỹ năng chính (${skill.prices.main}) và bị động (${skill.prices.passive}) mua bằng linh thạch, kỹ năng phụ và tuyệt kỹ học từ Ngọc Giản.`,
     `Thể chất: ai cũng bắt đầu bằng Phàm Thể. Cơ duyên khi chat, bí cảnh hoặc đột phá có thể cho đổi thể chất (Linh, Thánh, Thần phẩm) hoặc linh căn, được chọn dung hợp hay từ bỏ trong ${durationText(fortune.openMs)}, xem ở /hoso. Có thể chất tăng tốc đánh, chiến đấu, tu luyện hoặc cơ duyên. Trùng hệ với linh căn và công pháp thì cộng hưởng mạnh hơn. `,
-    `Linh căn (/linhcan): ai cũng bắt đầu bằng Tứ linh căn sơ cấp với 4 hệ ngẫu nhiên. Càng ít hệ tu càng nhanh, phẩm cấp ${ROOT_GRADES.map(({ name, speed }) => `${name} ×${speed}`).join(', ')}. Không mua được, chỉ đổi nhờ cơ duyên hoặc phương thuốc: ${Object.values(RECIPES).map(({ name, item, note }) => `${name} (${note}, cần ${ITEMS[item].name})`).join('; ')}. Phương thuốc học từ Đan Phương; Đan Phương và dị vật rơi ở cơ duyên, bí cảnh, Yêu Vương.`,
+    `Linh căn (/linhcan): ai cũng bắt đầu bằng Tứ linh căn sơ cấp với 4 hệ ngẫu nhiên. Càng ít hệ tu càng nhanh, phẩm cấp ${ROOT_GRADES.map(({ name, speed }) => `${name} ×${speed}`).join(', ')}. Không mua được, chỉ đổi nhờ cơ duyên hoặc phương thuốc: ${Object.values(RECIPES).map(({ name, item, note }) => `${name} (${note}, cần ${ITEMS[item].name})`).join('; ')}. Phương thuốc học từ ${ITEMS.dan_phuong.name}; ${ITEMS.dan_phuong.name} và dị vật rơi ở cơ duyên, bí cảnh, Yêu Vương.`,
     `Đan khác: ${goods.map(({ name, price, note }) => `${name} (${price}): ${note}`).join('; ')}.`,
     `Lệnh: ${commandData.map(({ name, description }) => `/${name}: ${description}`).join('; ')}; /xidach: Chơi xì dách với nhà cái.`,
   ].join('\n');

@@ -68,7 +68,7 @@ Cập nhật sau khi dùng thử, thay cho cách bốc ngẫu nhiên ban đầu:
 - Phẩm cấp tách khỏi số hệ: Sơ, Trung, Cao, Thiên cấp, nhân với tốc độ tu luyện.
 - Có thể nâng phẩm cấp, bổ sung, đổi hoặc loại bỏ một hệ, chỉ nhờ cơ duyên hoặc phương thuốc. Không bán bằng linh thạch, nên Tẩy Tủy Đan cũng rời cửa hàng.
 - Cơ duyên linh căn chọn một trong bốn thay đổi (nâng cấp và loại bỏ hiếm dần ở bậc cao), không động tới hệ của công pháp chủ tu.
-- Phương thuốc học từ Đan Phương, luyện bằng dị vật và Yêu Đan ở `/linhcan`. Số lượng nằm ở mục `settings` trong `src/catalog/linh-can.json`.
+- Phương thuốc học từ Linh Căn Cổ Phương, luyện bằng dị vật và Yêu Đan ở `/linhcan`. Số lượng nằm ở mục `settings` trong `src/catalog/linh-can.json`.
 
 ## 4. Cơ duyên nhận thể chất và linh căn
 

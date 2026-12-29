@@ -19,6 +19,7 @@ export type ImportData = {
 	recipes?: Array<Row>;
 	gear?: Array<Row>;
 	powers?: Array<Row>;
+	formulas?: Array<Row>;
 };
 
 const COLUMNS = {
@@ -62,6 +63,7 @@ const COLUMNS = {
 		"war_rank",
 		"war_until",
 		"alchemy_exp",
+		"brew_off",
 		"dao_speed",
 		"dao_hp",
 		"dao_attack",
@@ -99,6 +101,7 @@ const COLUMNS = {
 		"kim_dan",
 	],
 	powers: ["guild_id", "user_id", "realm", "power", "grade"],
+	formulas: ["guild_id", "user_id", "formula", "exp"],
 	inventory: ["guild_id", "user_id", "item", "count"],
 	realm_roles: ["guild_id", "realm", "role_id"],
 	techniques: ["guild_id", "user_id", "technique", "exp"],
@@ -124,6 +127,7 @@ const TABLES = [
 	"recipes",
 	"gear",
 	"powers",
+	"formulas",
 ] as const;
 
 /** Đổi người chơi trong file cũ sang luật mới, như khi nâng cấp tại chỗ. */

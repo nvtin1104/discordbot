@@ -29,7 +29,8 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/kynang` | Xem, lắp và mua kỹ năng |
 | `/linhcan` | Xem linh căn, dùng phương thuốc để thay đổi |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
-| `/luyendan` | Luyện đan từ nguyên liệu, lên cấp đan sư để ra đan phẩm cao |
+| `/luyendan` | Xem đan phương và độ thông thạo, luyện tay, bật tắt tự luyện |
+| `/thiendao` | Nhật ký Thiên Đạo của cả máy chủ hoặc của riêng bạn |
 | `/tuido` | Xem sức chứa, dùng đan dược, bán vật phẩm nhặt được |
 | `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
@@ -40,6 +41,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/baucua con cuoc` | Bầu cua tôm cá |
 | `/chuyenlinhthach thanhvien soluong` | Chuyển linh thạch cho người khác |
 | `/caidat setup [kenh]` | Tạo kênh setup có bảng cài đặt |
+| `/caidat thiendao [kenh] [tat]` | Tạo, đổi hoặc tắt kênh Thiên Đạo |
 | `/caidat linhthach` | Cộng hoặc trừ linh thạch của thành viên |
 | `/caidat kenh` | Chọn kênh bot: nơi dùng lệnh |
 | `/caidat role-moc` | Tặng role khi đạt cảnh giới |
@@ -104,7 +106,7 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 | Hoán Linh Phương | Đổi một hệ | Hỗn Nguyên Linh Dịch (2) |
 | Bổ Linh Phương | Bổ sung một hệ | Ngũ Sắc Thạch (2) |
 
-Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Đan Phương. Đan Phương và dị vật rơi ở cơ duyên, bí cảnh và Yêu Vương. Tẩy Tủy Đan cũng chỉ nhặt được, đổi ngẫu nhiên các hệ và giữ nguyên số hệ, phẩm cấp.
+Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Linh Căn Cổ Phương. Cổ phương và dị vật rơi ở cơ duyên, bí cảnh và Yêu Vương. Tẩy Tủy Đan cũng chỉ nhặt được, đổi ngẫu nhiên các hệ và giữ nguyên số hệ, phẩm cấp.
 
 **Thể chất:** ai cũng bắt đầu bằng Phàm Thể. Thể chất phẩm Linh, Thánh, Thần tăng tốc đánh, chiến đấu, tu luyện hoặc khí vận khi gặp cơ duyên. Thể chất theo hệ mạnh ×1,3 khi trùng hệ với cả linh căn và công pháp, ×0,7 khi không trùng thứ nào. Hoán Cốt Đan đổi sang thể chất khác cùng phẩm, Phàm Thể không dùng được.
 
@@ -140,7 +142,7 @@ Thiên đạo Trúc Cơ và Kim Đan phẩm 7–9 cần thêm 1 loại hoạt đ
 
 Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài địa bảo, không tụt cảnh giới, chờ 3 giờ rồi thử lại với tỉ lệ cao hơn.
 
-**Đan 9 phẩm:** 13 loại đan dưới đây chia phẩm 1 (thấp nhất) đến phẩm 9. Cửa hàng chỉ bán phẩm 1; phẩm cao phải luyện hoặc nhặt được. Đan có từ trước được tính là phẩm 1. Đan cần để đột phá, đan dụ yêu và các đan đặc biệt không chia phẩm.
+**Đan 9 phẩm:** 18 loại đan dưới đây chia phẩm 1 (thấp nhất) đến phẩm 9. Cửa hàng chỉ bán phẩm 1; phẩm cao phải luyện hoặc nhặt được. Đan có từ trước được tính là phẩm 1. Đan cần để đột phá, đan dụ yêu và các đan đặc biệt không chia phẩm.
 
 | Đan | Tác dụng | Phẩm 1 | Phẩm 9 |
 |---|---|---|---|
@@ -153,13 +155,42 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 | Hồi Lực Đan | Tinh lực | 50 | 100 |
 | Hồi Linh Đan | Linh lực trong trận, tự dùng khi cạn | 60 | 120 |
 | Hồi Huyết Đan | HP trong trận, tự dùng khi còn dưới 35%, mỗi trận 1 viên | 4% | 12% |
-| Cuồng Huyết Đan, Kim Thân Đan, Huyễn Bộ Đan | Công, giảm thương, né đòn trong 1 giờ | +3% | +9% |
+| Cuồng Huyết Đan, Kim Thân Đan, Huyễn Bộ Đan, Thiết Cốt Đan | Công, giảm thương, né đòn, HP trong 1 giờ | +3% | +9% |
+| Tật Phong Đan, Ngưng Giáp Đan | Tốc đánh, thủ trong 1 giờ | +2%, +4% | +6%, +12% |
+| Ngộ Pháp Đan | Thuần thục công pháp chủ tu và kỹ năng đang lắp | 100 | 300 |
+| Hỗn Nguyên Đan | Linh khí | 300.000 | 900.000 |
 
-- **Theo cảnh giới:** Tụ Khí Đan và Bồi Nguyên Đan mạnh ×1,5 sau mỗi cảnh giới, Hồi Linh Đan tăng theo linh lực tối đa. Các đan khác tính theo % nên tự mạnh theo người dùng.
+- **Theo cảnh giới:** Tụ Khí Đan, Bồi Nguyên Đan và Hỗn Nguyên Đan mạnh ×1,5 sau mỗi cảnh giới, Hồi Linh Đan tăng theo linh lực tối đa. Các đan khác tính theo % nên tự mạnh theo người dùng.
 - **Đan tăng tốc** cùng phẩm dùng nối tiếp được tối đa 12 giờ. Phẩm cao hơn thì thay viên đang dùng và tính lại thời gian.
 - **Đan chiến đấu** dùng ở `/tuido`, mỗi lúc một loại. Đan tự dùng trong trận thì để sẵn trong túi, phẩm cao được dùng trước.
 
-**Luyện đan:** `/luyendan` dùng Linh Thảo (mua 100 hoặc nhặt được), Yêu Đan, Huyền Thiết, Địa Mạch Linh Nhũ và linh thạch. Có 9 cấp đan sư, lên cấp bằng kinh nghiệm luyện đan. Đan ra lò thường gần cấp đan sư, đôi khi cao hơn một phẩm; mỗi cấp thêm 3% tỉ lệ thành công. Hỏng thì mất nguyên liệu nhưng vẫn được kinh nghiệm. Đan phương chỉnh ở `src/catalog/luyen-dan.json`.
+**Luyện đan:** ai cũng luyện được. Cả 41 loại đan, kể cả đan đột phá và đan dụ yêu, đều có đan phương với nguyên liệu và số viên mỗi mẻ cố định.
+
+| Độ hiếm | Đan sư | Tỉ lệ gốc | Tinh lực mỗi mẻ | Ví dụ |
+|---|---|---|---|---|
+| Phàm phẩm | phẩm 1 | 82–90% | 3 | Hồi Linh Đan, Tụ Khí Đan |
+| Linh phẩm | phẩm 2 | 70–76% | 5 | Trúc Cơ Đan, đan chiến đấu |
+| Huyền phẩm | phẩm 3–4 | 55–66% | 8 | Kết Kim Đan, Tụ Linh Đan |
+| Địa phẩm | phẩm 5–6 | 45–50% | 12 | Hóa Thần Đan, đan công pháp đặc biệt |
+| Thiên phẩm | phẩm 7–9 | 30–38% | 15 | Độ Kiếp Đan, Cửu Chuyển Tiên Đan |
+
+- **Đan phương:** ai cũng biết sẵn Hồi Linh Đan, Hồi Huyết Đan, Tụ Khí Đan. Loại khác nhận ngẫu nhiên khi lịch luyện hoặc gặp cơ duyên, mua của thương nhân, đấu giá. Nhận là tự học; nhận trùng thì thêm 10 thông thạo. Người đã luyện đan từ bản trước giữ được 13 đan phương cũ.
+- **Thông thạo:** mỗi đan phương tính riêng, luyện 5, 15, 35, 70 lần thì lên bậc. Mỗi bậc +4% thành công và +10% cơ hội ra thêm 1 viên.
+- **Đan sư:** 9 phẩm, lên bằng kinh nghiệm luyện đan. Mỗi phẩm cao hơn yêu cầu +3% thành công và +3% cơ hội ra thêm 1 viên; đan chia 9 phẩm thì ra phẩm gần với phẩm đan sư. Tỉ lệ thành công tối đa 95%.
+- **Tự luyện:** khi đủ đan phương, nguyên liệu và tinh lực, mỗi tin nhắn được tính linh khí có 15%, mỗi phút treo voice có 5% khả năng tự luyện một mẻ. Bot xét loại hiếm trước, dừng khi đã có đủ dùng (thường là 3 viên), chừa nguyên liệu cho lần đột phá tới và chỉ luyện đan đột phá đang cần. Túi đầy thì không luyện. Tắt được ở `/luyendan`.
+- **Thất bại** mất nguyên liệu và tinh lực, vẫn được 1 kinh nghiệm và thông thạo.
+- **Dược liệu:** Linh Thảo, Huyết Sâm, Băng Tâm Thảo, Tử Linh Chi, Long Huyết Thảo, Cửu Thiên Tiên Thảo hái khi lịch luyện, không chiếm chỗ trong túi. Cảnh giới cao dễ gặp loại hiếm hơn. Cửa hàng chỉ bán Linh Thảo.
+
+**Công pháp đặc biệt:** 6 công pháp chỉ luyện được bằng đan riêng. Viên đầu học công pháp, mỗi viên sau thêm 300 thuần thục.
+
+| Đan | Công pháp |
+|---|---|
+| Canh Kim Kiếm Đan | Thái Bạch Kiếm Điển (Kim) |
+| Ất Mộc Sinh Đan | Vạn Mộc Trường Sinh Quyết (Mộc) |
+| Quý Thủy Huyền Đan | Huyền Minh Chân Thủy Kinh (Thủy) |
+| Bính Hỏa Phần Đan | Phần Thiên Cửu Biến (Hỏa) |
+| Mậu Thổ Trấn Đan | Bất Động Minh Vương Công (Thổ) |
+| Cửu Chuyển Huyền Đan | Cửu Chuyển Huyền Công (vô hệ, Thiên phẩm) |
 
 **Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, kỳ, chỉ số, căn cơ và thần thông. Trận đấu tự diễn ra theo lượt, sát thương mỗi đòn dao động nhiều nên kẻ yếu hơn vẫn có cơ hội. Hệ công pháp khắc hệ đối thủ (Kim → Mộc → Thổ → Thủy → Hỏa → Kim) thì gây thêm 5% sát thương. Ai có tốc đánh cao hơn thì ra đòn nhiều hơn.
 
@@ -171,12 +202,21 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 
 | Chuyện gặp | Tỉ lệ |
 |---|---|
-| Yêu thú chặn đường, đủ sức thì tự đánh, không thì tự bỏ trốn, trốn hụt thì bị đánh trước | 32% |
-| Linh thạch | 20% |
-| Vật phẩm: Linh Thảo, Huyền Thiết hoặc vật phẩm cơ duyên | 17% |
-| Yên bình, được ít linh khí | 15% |
+| Yêu thú chặn đường, đủ sức thì tự đánh, không thì tự bỏ trốn, trốn hụt thì bị đánh trước | 29% |
+| Dược liệu | 15% |
+| Linh thạch | 13% |
 | Bị tập kích: không chạy được, yêu thú ra đòn trước | 11% |
-| Trang bị | 5% |
+| Vật phẩm: Linh Thảo, Huyền Thiết, thiên tài địa bảo hoặc vật phẩm cơ duyên | 9% |
+| Yên bình, được ít linh khí | 9% |
+| Đan phương vô chủ, tự học | 5% |
+| Thương nhân lang thang | 4% |
+| Trang bị | 4% |
+| Phiên đấu giá | 1% |
+
+- **Thương nhân** bán một món với 60–85% giá trị, chỉ người gặp mua được trong 30 phút. Bot không tự trừ linh thạch, phải bấm nút mua.
+- **Đấu giá** mở cho cả máy chủ trong 10 phút, khởi điểm bằng nửa giá trị, mỗi lần trả thêm ít nhất 10%. Trả giá thì linh thạch bị giữ ngay, bị vượt giá được trả lại. Trả giá trong phút cuối thì phiên kéo dài thêm 1 phút. Mỗi máy chủ một phiên một lúc.
+
+**Thiên Đạo:** mọi chuyện tu luyện (lịch luyện, luyện đan, đan phương, mua bán, đấu giá, cơ duyên, kiếp nạn, đột phá, tỉ thí, sự kiện nhóm) được ghi lại, xem ở `/thiendao`, giữ khoảng 500 dòng gần nhất. Quản trị dùng `/caidat thiendao` để tạo kênh Thiên Đạo, từ đó các tin này tự đăng vào kênh đó thay vì kênh đang chat.
 
 Đan dụ yêu chắc chắn gọi ra yêu thú loại tương ứng, nhưng phải lắp vào ô đan ở `/trangbi`. Mỗi chuyến tự đốt 1 viên và luôn đánh, không muốn thì tháo ra:
 
@@ -202,7 +242,7 @@ Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua thì mất thêm 1
 - **Phẩm cấp:** Phàm, Hoàng, Huyền, Địa, Thiên, chỉ số nhân ×1, ×2, ×3, ×4, ×6, sức chứa nhân ×1, ×1,5, ×2, ×3, ×4. Phàm phẩm mua 150 linh thạch ở `/cuahang`, phẩm cao rơi khi lịch luyện.
 - **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô không mất khi chết.
 - **Độ bền:** đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
-- **Sức chứa:** mọi vật phẩm có kích thước (dị vật 2, y phục 5, mũ và giày 3, túi 2, còn lại 1). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
+- **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, mũ và giày 3, túi 2, còn lại 1). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
 
 **Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Linh thạch được chia theo khí vận cho tối đa 5 người hoạt động trong 5 phút gần nhất. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
@@ -228,7 +268,8 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 
 | File | Nội dung |
 |---|---|
-| `luyen-dan.json` | Cấp đan sư, tỉ lệ thành công, phẩm đan ra lò và đan phương |
+| `luyen-dan.json` | Phẩm đan sư, thông thạo, tự luyện, độ hiếm và đan phương |
+| `giao-dich.json` | Hàng và giá của thương nhân, đấu giá |
 | `vat-pham.json` | Đan dược, bùa, dị vật, nguyên liệu và giá |
 | `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, kiếp nạn, cơ duyên nhận thể chất và linh căn |
 | `cong-phap.json` | Công pháp, phẩm cấp, tác dụng gốc theo hệ |
