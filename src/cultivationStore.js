@@ -31,7 +31,6 @@ import {
   speed,
 } from './realms.js';
 import { POWERS, POWER_RANKS, focusOf, rankWeights } from './powers.js';
-import { split } from './share.js';
 import { EXOTICS } from './roots.js';
 import { createTalents } from './talentStore.js';
 import { DEFAULT_TECHNIQUE, ELEMENTS } from './techniques.js';
@@ -464,7 +463,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return { ...result, after: progressOf(row) };
   }
 
-  /** Cơ duyên riêng khi đang hoạt động: vật phẩm cho người gặp, hoặc linh thạch chia cho những người đang hoạt động. */
+  /** Cơ duyên riêng khi đang hoạt động: người gặp nhận trọn vật phẩm hoặc linh thạch. */
   function find(row, chance, now) {
     if (random() >= chance * (1 + luckOf(row) * config.stats.luckFind)) return null;
     resetDay(row, now);
@@ -474,19 +473,9 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     if (random() < itemChance) {
       return { points: 0, ...receive(row, rollItem(), now) };
     }
-    const { activeMs, maxPeople, crowdBonus, finderWeight } = config.find;
-    const others = activePeople(row.guild_id, now, activeMs).filter(({ user_id: id }) => id !== row.user_id);
-    const people = [row, ...others.slice(0, maxPeople - 1)];
-    const points = Math.round(
-      between(minPoints, maxPoints) * (1 + row.realm * realmBonus) * (1 + (people.length - 1) * crowdBonus),
-    );
-    const parts = split(points, people.map((person, index) => luckWeight(person) * (index ? 1 : finderWeight)));
-    const shares = people.map((person, index) => ({ userId: person.user_id, points: parts[index] }));
-    for (const { userId, points: part } of shares) {
-      ensure(row.guild_id, userId);
-      addPoints(row.guild_id, userId, part, 'Nhặt được linh thạch');
-    }
-    return { item: null, points, shares };
+    const points = Math.round(between(minPoints, maxPoints) * (1 + row.realm * realmBonus));
+    addPoints(row.guild_id, row.user_id, points, 'Nhặt được linh thạch');
+    return { item: null, points };
   }
 
   /** Mọi điều kiện đột phá của một người, dùng cho cả hiển thị lẫn kiểm tra. `joinedAt` là lúc vào máy chủ. */

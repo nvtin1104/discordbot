@@ -137,9 +137,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
   function findText(userId, find) {
     const start = `🍀 ${mention(userId)} gặp cơ duyên, `;
     if (find.item) return `${start}nhặt được **${lootText(find)}**!`;
-    if (find.shares.length === 1) return `${start}nhặt được **${prize(find)}**!`;
-    const parts = find.shares.map(({ userId: id, points }) => `${mention(id)} **${number(points)}**`);
-    return `${start}**${prize(find)}** được chia theo khí vận cho người đang hoạt động: ${parts.join(', ')}.`;
+    return `${start}nhặt được **${prize(find)}**!`;
   }
 
   function woeText(userId, { kind, blocked, lost, until, enemy, win }) {

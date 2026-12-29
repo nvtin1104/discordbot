@@ -660,19 +660,17 @@
     },
     "quyCoDuyen": {
       "ten": "Linh thạch của cơ duyên riêng",
-      "congThuc": "lamTron(ngauNhien * (1 + canhGioi * realmBonus) * (1 + (soNguoi - 1) * crowdBonus))",
+      "congThuc": "lamTron(ngauNhien * (1 + canhGioi * realmBonus))",
       "so": {
-        "realmBonus": "ky-ngo.find.realmBonus",
-        "crowdBonus": "ky-ngo.find.crowdBonus"
+        "realmBonus": "ky-ngo.find.realmBonus"
       },
       "bien": {
         "ngauNhien": "Số nguyên từ find.minPoints đến find.maxPoints",
-        "canhGioi": "Cảnh giới người gặp, Luyện Khí là 0",
-        "soNguoi": "Số người được chia"
+        "canhGioi": "Cảnh giới người gặp, Luyện Khí là 0"
       }
     },
     "trongSoCoDuyen": {
-      "ten": "Trọng số chia cơ duyên",
+      "ten": "Trọng số chia cơ duyên chung",
       "congThuc": "1 + khiVan * luckWeight + canhGioi * realmWeight",
       "so": {
         "luckWeight": "ky-ngo.drop.luckWeight",
@@ -681,8 +679,7 @@
       "bien": {
         "khiVan": "Điểm khí vận, tính cả thể chất",
         "canhGioi": "Cảnh giới, Luyện Khí là 0"
-      },
-      "ghiChu": "Người gặp cơ duyên riêng nhân thêm find.finderWeight"
+      }
     },
     "trongSoChienLuc": {
       "ten": "Trọng số chia bí cảnh và yêu thú tập kích",

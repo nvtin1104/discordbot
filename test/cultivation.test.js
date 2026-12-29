@@ -1737,18 +1737,18 @@ test('yêu thú tập kích: người đang hoạt động tự ra đánh, thắ
   assert.equal(store.getCultivator(G, U).realm, 0);
 });
 
-test('cơ duyên khi chat: linh thạch chia cho người đang hoạt động, người gặp được nhiều nhất', () => {
-  const { store, dice } = make();
+test('cơ duyên khi chat: người gặp nhận trọn linh thạch, không chia cho người đang hoạt động', async () => {
+  const { store, features, sent, dice } = make();
   for (const user of ['a', 'b']) store.idle(G, user, 1, NOW - MINUTE);
-  store.idle(G, 'xa', 1, NOW - DAY);
   store.getCultivator(G, U);
   dice.next = [0.5, 0, 0.9, 0.5];
-  const { find } = store.chat(G, U, NOW);
-  assert.deepEqual(find.shares.map(({ userId }) => userId), [U, 'a', 'b']);
-  assert.equal(find.shares.reduce((sum, { points }) => sum + points, 0), find.points);
-  assert.ok(find.shares[0].points > find.shares[1].points);
-  assert.equal(store.getMember(G, 'a').points, find.shares[1].points);
-  assert.equal(store.getMember(G, 'xa').points, 0);
+  await features.chatted(G, U, 'chat', NOW);
+  const { points } = store.getMember(G, U);
+  assert.ok(points >= config.find.minPoints && points <= config.find.maxPoints);
+  for (const user of ['a', 'b']) assert.equal(store.getMember(G, user).points, 0);
+  const { body } = sent.find((message) => /gặp cơ duyên/.test(message.body));
+  assert.match(body, new RegExp(`<@u> gặp cơ duyên, nhặt được \\*\\*${points} linh thạch`));
+  assert.doesNotMatch(body, /chia/);
 });
 
 test('tốc đánh cho đúng tỉ lệ số đòn, cộng thêm có giới hạn', () => {
