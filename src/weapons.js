@@ -27,10 +27,18 @@ export const WEAPONS = Object.fromEntries([
 ]);
 export const isWeapon = (key) => Object.hasOwn(WEAPONS, key);
 export const classOf = (model) => WEAPON_CLASSES[WEAPONS[model].rank];
-export const elementLabel = (element) => (element === 'vo' ? '☯️ Vô hệ' : `${ELEMENTS[element].emoji} Hệ ${ELEMENTS[element].name}`);
+/** Dị hệ (Lôi, Băng, Phong): { name, emoji, parent, bonus }. */
+const elementOf = (element) => ELEMENTS[element] ?? catalog.rare[element];
+export const isRare = (element) => Object.hasOwn(catalog.rare, element);
+/** Tên hệ viết thường để ghép vào câu. */
+export const elementName = (element) => (element === 'vo' ? 'vô hệ' : `hệ ${elementOf(element).name}`);
+export const elementLabel = (element) => (element === 'vo' ? '☯️ Vô hệ' : `${elementOf(element).emoji} Hệ ${elementOf(element).name}`);
 
-/** Vũ khí cùng hệ với công pháp chủ tu. */
-export const resonates = (row, model) => (TECHNIQUES[row.technique].element ?? 'vo') === WEAPONS[model].element;
+/** Vũ khí cùng hệ với công pháp chủ tu. Dị hệ thì tính theo hệ gốc. */
+export function resonates(row, model) {
+  const { element } = WEAPONS[model];
+  return (TECHNIQUES[row.technique].element ?? 'vo') === (catalog.rare[element]?.parent ?? element);
+}
 
 const spiritRate = (tier) => 1 + (tier - 1) * config.weapon.spiritBonus;
 /** Linh tính của một món, hoặc null: { exp, tier, name, next }. Cột `spirit` là 0 khi chưa có linh tính, có rồi thì là kinh nghiệm cộng 1. */
@@ -44,10 +52,12 @@ export function spiritOf({ spirit = 0 }) {
 
 /** Phần trăm cộng thêm của vũ khí phàm phẩm chưa nâng cấp, tính cả cảnh giới, linh tính và cộng hưởng với `row`. */
 export function weaponBonus(row, item) {
-  const { type, realm, unique } = WEAPONS[item.model];
+  const { type, element, realm, unique } = WEAPONS[item.model];
   const { realmBonus, uniqueBonus, resonance } = config.weapon;
   const rate = (1 + realm * realmBonus) * (unique ? uniqueBonus : 1) * (resonates(row, item.model) ? resonance : 1) * spiritRate(spiritOf(item)?.tier ?? 1);
-  return Object.fromEntries(Object.entries(WEAPON_TYPES[type].bonus).map(([key, value]) => [key, value * rate]));
+  const bonus = { ...WEAPON_TYPES[type].bonus };
+  for (const [key, value] of Object.entries(catalog.rare[element]?.bonus ?? {})) bonus[key] = (bonus[key] ?? 0) + value;
+  return Object.fromEntries(Object.entries(bonus).map(([key, value]) => [key, value * rate]));
 }
 
 /** Các kỹ năng khí linh mà vũ khí này có thể sinh ra. */

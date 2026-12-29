@@ -95,7 +95,7 @@ export async function execute(interaction, { store }, deck) {
     const content =
       status === 'busy'
         ? 'Bạn đang có một ván chưa xong.'
-        : `Bạn không đủ linh thạch, hiện có **${number(store.getMember(guildId, user.id).points)}**. Dùng /diemdanh để nhận thêm.`;
+        : `Bạn không đủ linh thạch, hiện có **${number(store.getMember(guildId, user.id).points)}**. Mỗi ngày hoạt động lần đầu được tự điểm danh nhận thêm.`;
     await interaction.reply({ content, flags: MessageFlags.Ephemeral });
     return;
   }

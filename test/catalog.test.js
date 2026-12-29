@@ -7,7 +7,7 @@ import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
 import { GEAR_GRADES, LURES, SLOTS, STARTER, capacityOf, gearCost, pieceBonus, pieceCapacity, repairCost, slotCost } from '../src/gear.js';
 import { FORMULAS, RARITIES, bonusChance, brewChance, brewGrades } from '../src/alchemy.js';
-import { BLUEPRINTS, COMMON_BLUEPRINTS, forgeChance, forgeGrades, planOf } from '../src/forge.js';
+import { BLUEPRINTS, COMMON_BLUEPRINTS, forgeBoost, forgeChance, forgeGrades, isTool, planOf } from '../src/forge.js';
 import { craftMs } from '../src/furnaceStore.js';
 import { WEAPONS, WEAPON_CLASSES, spiritPool, weaponBonus } from '../src/weapons.js';
 import { AUCTION, MERCHANT } from '../src/market.js';
@@ -150,10 +150,10 @@ test('đan 9 phẩm: phẩm cao mạnh hơn, chỉ phẩm 1 bán và nhặt theo
   assert.match(ITEMS.ho_mach_p9.note, /75%/);
 });
 
-test('1.000 vũ khí: tên không trùng, món nào cũng luyện được, cảnh giới cao thì mạnh, bền và luyện lâu hơn', () => {
+test('1.468 vũ khí: tên không trùng, món nào cũng luyện được, cảnh giới cao thì mạnh, bền và luyện lâu hơn', () => {
   const list = Object.values(WEAPONS);
-  assert.equal(list.length, 1000);
-  assert.equal(new Set(list.map(({ name }) => name)).size, 1000);
+  assert.equal(list.length, 1468);
+  assert.equal(new Set(list.map(({ name }) => name)).size, 1468);
   assert.equal(files['vu-khi'].classByRealm.length, REALMS.length);
   for (const names of Object.values(files['vu-khi'].names)) assert.equal(names.length, REALMS.length);
   for (const { spirit } of WEAPON_CLASSES) assert.equal(spirit.length, GEAR_GRADES.length);
@@ -161,7 +161,7 @@ test('1.000 vũ khí: tên không trùng, món nào cũng luyện được, cả
   assert.equal(new Set(BLUEPRINTS).size, BLUEPRINTS.length);
   for (const key of BLUEPRINTS) assert.ok(!Object.hasOwn(FORMULAS, key), key); // khí phổ và đan phương dùng chung cột khi mua bán
   assert.ok(Object.hasOwn(WEAPONS, config.weapon.starter) && config.forge.start.every((key) => COMMON_BLUEPRINTS.includes(key)));
-  for (const target of [...Object.keys(WEAPONS), ...['ao', 'mu', 'giay', 'nhan', 'tui'].flatMap((slot) => GEAR_GRADES.map((_, grade) => `${slot}@${grade}`))]) {
+  for (const target of [...Object.keys(WEAPONS), ...COMMON_BLUEPRINTS.filter(isTool), ...['ao', 'mu', 'giay', 'nhan', 'tui', 'dai', 'ngoc'].flatMap((slot) => GEAR_GRADES.map((_, grade) => `${slot}@${grade}`))]) {
     const { items, level, minutes, chance, blueprint } = planOf(target);
     for (const [item, count] of Object.entries(items)) assert.ok(isItem(item) && count > 0, `${target}: ${item}`);
     assert.ok(level >= 1 && level <= 9 && minutes > 0 && chance > 0 && BLUEPRINTS.includes(blueprint), target);
@@ -175,6 +175,10 @@ test('1.000 vũ khí: tên không trùng, món nào cũng luyện được, cả
     assert.ok(power(high) > power(low) && planOf(high).minutes > planOf(low).minutes, high);
   }
   for (const item of Object.keys(config.journey.ores)) assert.ok(isItem(item) && ITEMS[item].sell, item);
+  // Khoáng và thiên tài địa bảo nào cũng kiếm được và có chỗ dùng.
+  const needed = new Set([...Object.keys(WEAPONS), ...COMMON_BLUEPRINTS.filter(isTool), ...['dai', 'ngoc'].map((slot) => `${slot}@4`)].flatMap((target) => Object.keys(planOf(target).items)));
+  for (const item of [...Object.keys(config.journey.ores), 'hoa_lien', 'phuong_vu', 'long_lan', 'nguyet_hoa', 'thai_duong', 'bo_de']) assert.ok(needed.has(item), item);
+  for (const item of needed) assert.ok(item === 'yeu_dan' || [config.journey.ores, config.journey.treasures, config.journey.herbs].some((table) => Object.hasOwn(table, item)), item);
   for (const [key, { minutes }] of Object.entries(FORMULAS)) assert.ok(minutes > 0, key);
 });
 
@@ -295,10 +299,11 @@ test('công thức: khớp với mã', () => {
   same('trangBi.vuKhi', { ...weapon, congHuong: resonance }, weaponBonus({ ...row, technique: 'thuy_1' }, blade).attack);
 
   // Luyện khí
+  const boost = forgeBoost(1.5, ['dia_hoa_tinh', 'toi_linh']);
   const plan = planOf('kiem_hoa_5');
   same('luyenKhi.thoiGian', { phut: plan.minutes, soMe: 1, phamNghe: 7, yeuCau: plan.level, thongThao: 3 }, craftMs(config.forge, plan.minutes, 1, 7 - plan.level, 3));
-  same('luyenKhi.thanhCong', { chance: plan.chance, khiSu: 7, yeuCau: plan.level, thongThao: 3 }, forgeChance(plan, 7, 3));
-  same('luyenKhi.phamChat', { quality: config.forge.quality[2], khiSu: 7, yeuCau: plan.level, thongThao: 3, pham: 2 }, forgeGrades(plan, 7, 3)[2][1]);
+  same('luyenKhi.thanhCong', { chance: plan.chance, khiSu: 7, yeuCau: plan.level, thongThao: 3, them: 1.5 * config.forge.oreChance + ITEMS.dia_hoa_tinh.aid.chance }, forgeChance(plan, 7, 3, boost));
+  same('luyenKhi.phamChat', { quality: config.forge.quality[2], khiSu: 7, yeuCau: plan.level, thongThao: 3, tinhLuyen: 1.5 + ITEMS.toi_linh.aid.fine, pham: 2 }, forgeGrades(plan, 7, 3, boost)[2][1]);
   same('trangBi.sucChua', { nhan: pieceCapacity(geared, ring), tui: 0 }, capacityOf(geared));
   same('trangBi.nangCapLinhThach', { cap: 2, pham: 1 }, gearCost(ring).points);
   same('trangBi.nangCapHuyenThiet', { cap: 2, pham: 1 }, gearCost(ring).ore);

@@ -69,6 +69,10 @@ const COLUMNS = {
 		"brew_on",
 		"forge_exp",
 		"slot_vu_khi",
+		"slot_dai",
+		"slot_ngoc",
+		"tran",
+		"tran_until",
 		"dao_speed",
 		"dao_hp",
 		"dao_attack",
@@ -123,6 +127,7 @@ const COLUMNS = {
 		"channel_id",
 		"started_at",
 		"ends_at",
+		"extra",
 	],
 	gear: [
 		"id",

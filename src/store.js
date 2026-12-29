@@ -222,6 +222,7 @@ export function createStore(db, random = Math.random) {
     /** Trả về null nếu hôm nay đã điểm danh. */
     checkIn(guildId, userId, now) {
       const { today, yesterday } = attendanceDays(now);
+      if (read(guildId, userId)?.last_day >= today) return null; // gọi ở mỗi tương tác nên kiểm tra nhanh trước
       return transaction(() => {
         ensure(guildId, userId);
         const { changes } = sql(`

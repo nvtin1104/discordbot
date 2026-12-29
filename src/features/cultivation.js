@@ -4,7 +4,7 @@ import { config } from '../config.js';
 import { EVENT_KINDS, TRIAL_KINDS } from '../eventStore.js';
 import { COLOR, durationText, number } from '../format.js';
 import { gearName } from '../gear.js';
-import { ITEMS, battlePill, itemLabel, pillKey } from '../items.js';
+import { ITEMS, battlePill, formation, itemLabel, pillKey } from '../items.js';
 import { willOf } from '../journeyStore.js';
 import { learnedText } from './alchemy.js';
 import { createJourney } from './journey.js';
@@ -82,7 +82,7 @@ export function lootText({ item, used, grant, learned, skill, recipe, exotic, fo
     const what = skill.known ? `thêm ${config.skill.bookExp} thuần thục` : 'lĩnh ngộ';
     return `1 ${itemLabel(item)} (tự học, ${what} ${skillLabel(skill.skill)})`;
   }
-  if (recipe) return `1 ${itemLabel(item)} (tự học ${RECIPES[recipe].name}, xem \`/linhcan\`)`;
+  if (recipe) return `1 ${itemLabel(item)} (tự học ${RECIPES[recipe].name}, xem ở \`/hoso\`, mục Thể chất & linh căn)`;
   if (exotic) return `1 ${itemLabel(item)} (đã biết hết, đổi thành 1 ${itemLabel(exotic)}${left ? ', túi đầy nên phải bỏ lại' : ''})`;
   if (left) return `1 ${itemLabel(item)} (túi đầy nên phải bỏ lại)`;
   return `1 ${itemLabel(item)}${used ? ' (tự dùng, hết trạng thái xấu)' : ''}`;
@@ -295,7 +295,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     const will = willOf(person, now);
     const boost = store.getBoost(guildId, now);
     const { level } = store.getWorld(guildId);
-    const buffs = [...activeBuffs(person, now), battlePill(person, now)].filter(Boolean).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
+    const buffs = [...activeBuffs(person, now), battlePill(person, now), formation(person, now)].filter(Boolean).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
     const { yesterday } = attendanceDays(now);
     const streak = member.last_day >= yesterday ? member.streak : 0; // chuỗi đã đứt thì hiện 0
     const stats = Object.entries(STATS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[key]}**`);
@@ -388,7 +388,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       '\n__Yêu cầu bắt buộc__',
       `${mark(progress.full)} Viên mãn tầng ${TIERS}`,
       line('days', 'Số ngày đã ở máy chủ'),
-      ...(need.pk ? [line('pk', 'Điểm tỉ thí (`/pk`, mỗi đối thủ tính 1 trận/ngày)')] : []),
+      ...(need.pk ? [line('pk', 'Điểm tỉ thí (`/tithi`, mỗi đối thủ tính 1 trận/ngày)')] : []),
       line('cores', itemLabel('yeu_dan')),
       `${mark(has.pill > 0)} 1 ${itemLabel(needs.pill)} (mua ở \`/cuahang\`)`,
       `\n__Hoạt động, làm xong ít nhất ${need.activities} loại__${progress.full ? '' : ' (bắt đầu tính khi viên mãn)'}`,
@@ -496,35 +496,17 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       return `đã bật sự kiện linh khí ${times(event.rate)} trong ${durationText(event.ms)}.`;
     },
 
-    async checkIn(interaction) {
-      const { guild_id: guildId, channel_id: channelId, member } = interaction;
-      const userId = member.user.id;
-      const result = store.checkIn(guildId, userId, Date.now());
-      const { points, streak } = store.getMember(guildId, userId);
-      if (!result) {
-        await api.reply(interaction, {
-          content: `Hôm nay bạn đã điểm danh rồi. Chuỗi hiện tại: **${streak} ngày**. Quay lại sau 0h (giờ Việt Nam) nhé!`,
-        });
-        return null;
-      }
-      const { grant } = result;
-      const lines = [
-        `Nhận **${number(result.points)} linh thạch** và **${number(grant.amount)} linh khí**.`,
-        `🔥 Chuỗi: **${number(streak)} ngày**`,
-      ];
-      if (grant.reward) {
-        lines.push(`⬆️ Lên **${realmName(grant.realm, grant.after)}**, thưởng thêm **${number(grant.reward)} linh thạch**`);
-      }
-      lines.push(...checkInLines(result), `💎 Tổng linh thạch: **${number(points)}**`);
+    /** Báo kết quả tự điểm danh `result` của store.checkIn. */
+    async checkedIn(guildId, userId, channelId, result, roles = []) {
+      const { grant, points, streak } = result;
+      const reward = grant.reward ? `\n⬆️ Lên **${realmName(grant.realm, grant.after)}**, thưởng thêm **${number(grant.reward)} linh thạch**` : '';
+      const text = `✅ ${mention(userId)} tự động điểm danh, nhận **${number(points)} linh thạch** và **${number(grant.amount)} linh khí**. 🔥 Chuỗi: **${number(streak)} ngày**${reward}`;
       try {
-        await api.reply(interaction, {
-          embeds: [{ color: COLOR, title: '✅ Điểm danh thành công', description: lines.join('\n') }],
-        });
+        await tell(guildId, userId, [text, ...checkInLines(result)].join('\n'), channelId);
       } finally {
         // Bù role cho người đã đạt mốc trước khi admin cài role mốc.
-        await syncRoles({ guildId, userId, realm: grant.realm, roles: member.roles ?? [] });
+        await syncRoles({ guildId, userId, realm: grant.realm, roles });
       }
-      return { guildId, channelId, result };
     },
 
     async profile(interaction) {

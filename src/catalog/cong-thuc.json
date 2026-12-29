@@ -37,7 +37,7 @@
         "theChat": "% tu luyện của thể chất",
         "thanThong": "% tu luyện của thần thông",
         "chiSo": "Ngộ tính khi nhắn tin, Căn cốt khi treo voice, nguồn khác là 0",
-        "dan": "Tổng rate của đan tăng tốc đang dùng",
+        "dan": "Tổng rate của đan tăng tốc đang dùng, cộng Tụ Linh Trận Bàn",
         "tauHoa": "woe.speed ở ky-ngo.json khi tẩu hỏa nhập ma, bình thường là 1"
       }
     },
@@ -472,11 +472,11 @@
         "yeuCau": "Phẩm cần có",
         "thongThao": "Bậc thông thạo, từ 1 đến 5"
       },
-      "ghiChu": "Luyện đan dùng ba hằng số cùng tên ở luyen-dan.json"
+      "ghiChu": "Luyện đan dùng ba hằng số cùng tên ở luyen-dan.json. Thần Hành Hỏa Phù nhân thêm phần thời gian còn lại"
     },
     "thanhCong": {
       "ten": "Tỉ lệ luyện khí thành công",
-      "congThuc": "min(chance + max(khiSu - yeuCau, 0) * levelChance + (thongThao - 1) * masteryChance, maxChance)",
+      "congThuc": "min(chance + max(khiSu - yeuCau, 0) * levelChance + (thongThao - 1) * masteryChance + them, maxChance)",
       "so": {
         "levelChance": "luyen-khi.settings.levelChance",
         "masteryChance": "luyen-khi.settings.masteryChance",
@@ -484,6 +484,7 @@
       },
       "bien": {
         "chance": "chance của hạng, cộng phần của vũ khí độc bản",
+        "them": "Phẩm khoáng trung bình trên hạ phẩm * oreChance, cộng chance của phụ trợ",
         "khiSu": "Phẩm luyện khí sư",
         "yeuCau": "Phẩm cần có",
         "thongThao": "Bậc thông thạo, từ 1 đến 5"
@@ -491,13 +492,15 @@
     },
     "phamChat": {
       "ten": "Trọng số ra vũ khí một phẩm chất",
-      "congThuc": "quality * (1 + max(khiSu - yeuCau, 0) * levelQuality + (thongThao - 1) * masteryQuality) ** pham",
+      "congThuc": "quality * (1 + max(khiSu - yeuCau, 0) * levelQuality + (thongThao - 1) * masteryQuality + tinhLuyen * oreQuality) ** pham",
       "so": {
         "levelQuality": "luyen-khi.settings.levelQuality",
-        "masteryQuality": "luyen-khi.settings.masteryQuality"
+        "masteryQuality": "luyen-khi.settings.masteryQuality",
+        "oreQuality": "luyen-khi.settings.oreQuality"
       },
       "bien": {
         "quality": "quality của phẩm chất đó",
+        "tinhLuyen": "Phẩm khoáng trung bình trên hạ phẩm, cộng fine của phụ trợ",
         "khiSu": "Phẩm luyện khí sư",
         "yeuCau": "Phẩm cần có",
         "thongThao": "Bậc thông thạo, từ 1 đến 5",

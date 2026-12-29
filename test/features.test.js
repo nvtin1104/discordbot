@@ -19,7 +19,7 @@ function setup(testing = {}) {
     sent.push({ method, path, body: JSON.stringify(body) });
     return { id: `m${sent.length}` };
   });
-  const features = createFeatures({ store, api, ...testing });
+  const features = createFeatures({ store, api, autoCheckIn: false, ...testing });
   let counter = 0;
   /** Gửi một tương tác, trả về mọi thứ bot đã gửi để đáp lại. */
   const act = async (user, type, data, permissions = '0') => {

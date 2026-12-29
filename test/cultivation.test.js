@@ -8,9 +8,9 @@ import { config } from '../src/config.js';
 import { connect, openStore } from '../src/db.js';
 import { commandData, createApi, createFeatures, settingsSubcommands } from '../src/features/index.js';
 import { FORMULAS, brewChance } from '../src/alchemy.js';
-import { BLUEPRINTS, forgeGrades, planOf } from '../src/forge.js';
+import { AIDS, BLUEPRINTS, RICH, aidBit, forgeGrades, planOf } from '../src/forge.js';
 import { WEAPONS, spiritSkill } from '../src/weapons.js';
-import { ITEMS } from '../src/items.js';
+import { ITEMS, ORES, oreKeys, oreWeights } from '../src/items.js';
 import { LURES, SLOTS, capacityOf, gearCost, maxDurability } from '../src/gear.js';
 import { willOf } from '../src/journeyStore.js';
 import { fight, fighter, monster } from '../src/combat.js';
@@ -31,7 +31,7 @@ const DAY = 86_400_000;
 const JOINED = NOW - 1000 * DAY;
 
 /** Store với bộ sinh ngẫu nhiên điều khiển được. Mặc định 0,5: không nhặt được gì, đột phá đầu thành công. */
-function make() {
+function make({ autoCheckIn = false } = {}) {
   const dice = { value: 0.5, next: [] };
   const db = new DatabaseSync(':memory:');
   const store = connect(db, () => dice.next.shift() ?? dice.value);
@@ -43,7 +43,7 @@ function make() {
     sent.push({ method, path, body: JSON.stringify(body) });
     return { id: `m${sent.length}` };
   });
-  const features = createFeatures({ store, api, syncRoles: async (target) => void roles.push(target), sleep: async () => {} });
+  const features = createFeatures({ store, api, syncRoles: async (target) => void roles.push(target), sleep: async () => {}, autoCheckIn });
   let counter = 0;
   /** Mua đan dụ yêu và lắp vào ô, không làm đổi số linh thạch. */
   const charm = (user = U, item = 'phu_thuong', count = 1) => {
@@ -684,7 +684,7 @@ test('thương nhân: chỉ người gặp mua được, mua một lần', async
   store.getCultivator(G, U);
   const real = store.wander;
   store.wander = (guild, user, source, at) => {
-    dice.next = [0, 0.15, 0.57, 0]; // đi, gặp thương nhân bán Băng Tâm Thảo, giá thấp nhất
+    dice.next = [0, 0.15, 0.65, 0]; // đi, gặp thương nhân bán Băng Tâm Thảo, giá thấp nhất
     return real(guild, user, source, at);
   };
   await features.chatted(G, U, 'c', Date.now());
@@ -705,7 +705,7 @@ test('đấu giá: giữ linh thạch, trả lại người bị vượt giá, h
   const start = Date.now();
   const real = store.wander;
   store.wander = (guild, user, source, at) => {
-    dice.next = [0, 0.185, 0.5]; // đi, gặp đấu giá Cửu Thiên Tiên Thảo
+    dice.next = [0, 0.185, 0.57]; // đi, gặp đấu giá Cửu Thiên Tiên Thảo
     return real(guild, user, source, at);
   };
   await features.chatted(G, U, 'c', start);
@@ -1015,9 +1015,9 @@ test('nâng cấp trang bị và ô, hỏng thì mất tác dụng đến khi s�
   const { store, press, dice, hunt } = make();
   assert.equal(store.upgradeGear(G, U, 'ao').status, 'ore');
   dice.next = [];
-  // Linh thạch 0,2 -> vật phẩm 0,4 -> Huyền Thiết 0,5
+  // Linh thạch 0,2 -> vật phẩm 0,35 -> Huyền Thiết 0,5
   for (let i = 0; i < 6; i += 1) {
-    dice.next = [0.4, 0.5];
+    dice.next = [0.35, 0.5];
     assert.equal(store.roam(G, U, NOW + i * DAY).loot[0].item, 'huyen_thiet');
   }
   store.adjust(G, U, -1_000_000);
@@ -1090,12 +1090,132 @@ test('luyện khí: cần khí phổ, phẩm, nguyên liệu; ra đồ đúng m�
   for (const bad of ['luyenkhi:go:x:99:y', 'luyenkhi:page:99', 'luyenkhi:page:-1', 'luyenkhi:go']) await press(U, bad);
 });
 
+/** Đặt số vật phẩm trong túi. */
+function put(db, items) {
+  for (const [item, count] of Object.entries(items)) {
+    db.prepare('INSERT INTO inventory VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET count = excluded.count').run(G, U, item, count);
+  }
+}
+const bagged = (store) => Object.fromEntries(store.bag(G, U).map(({ item, count }) => [item, count]));
+
+test('khoáng phẩm chất và phụ trợ: chọn khoáng nào dùng trước, dễ thành, đồ ra lò có cấp', async () => {
+  const { store, db, dice, press } = make();
+  store.getCultivator(G, U);
+  put(db, { huyen_thiet: 6, tinh_thiet: 2, tinh_thiet_q2: 2, tinh_thiet_q4: 3, thach_kim: 1, thach_kim_q4: 1, than_hanh: 1 });
+  assert.equal(store.forge(G, U, 'kiem_kim_0', NOW, 'c', aidBit('ho_lo_phu')).status, 'aid');
+  assert.match(await press(U, 'luyenkhi:he:kiem:0:vo:0', ['kim']), /7\/3 .*Dùng khoáng phẩm thấp trước/);
+  const page = await press(U, 'luyenkhi:phu:kiem:0:kim:0', ['cao', 'than_hanh']);
+  assert.match(page, /phẩm cao trước: \+9% thành công, tinh luyện 3, -30% thời gian/);
+  const picks = RICH | aidBit('than_hanh');
+  assert.ok(page.includes(`luyenkhi:go:kiem:0:kim:${picks}`));
+  const { endsAt } = store.forge(G, U, 'kiem_kim_0', NOW, 'c', picks);
+  assert.equal(endsAt, NOW + Math.round(planOf('kiem_kim_0').minutes * 0.7 * MINUTE));
+  assert.deepEqual(bagged(store), { huyen_thiet: 3, tinh_thiet: 2, tinh_thiet_q2: 2, thach_kim: 1 });
+  dice.next = [0.93, 0.99]; // 85% thì hỏng, khoáng cực phẩm thành 94%
+  const [{ result }] = store.finishCrafts(endsAt);
+  assert.equal(result.piece.level, 3);
+  assert.equal(store.gear(G, U).loose[0].level, 3);
+
+  // Mặc định dùng phẩm thấp trước. Hộ Lô Phù giữ lại 70% khi hỏng, đúng phẩm đã bỏ vào.
+  put(db, { ho_lo_phu: 1 });
+  const next = store.forge(G, U, 'kiem_kim_0', endsAt, 'c', aidBit('ho_lo_phu')).endsAt;
+  assert.deepEqual(bagged(store), { tinh_thiet_q2: 1 });
+  dice.next = [0.99];
+  assert.deepEqual(store.finishCrafts(next)[0].result.back, { huyen_thiet: 2, tinh_thiet: 1, tinh_thiet_q2: 1, thach_kim: 1 });
+  assert.deepEqual(bagged(store), { huyen_thiet: 2, tinh_thiet: 1, tinh_thiet_q2: 2, thach_kim: 1 });
+  const cuc = (edge) => oreWeights(edge)[3][1] / oreWeights(edge).reduce((sum, [, weight]) => sum + weight, 0);
+  assert.ok(cuc(12) > cuc(0) * 2);
+});
+
+test('luyện đồ dùng, trận bàn và Phích Lịch Châu', async () => {
+  const { store, db, dice, features, sent, press, run, hunt } = make();
+  store.getCultivator(G, U);
+  assert.equal(store.forge(G, U, 'dia_hoa_tinh', NOW, 'c').status, 'none');
+  db.prepare("INSERT INTO blueprints VALUES (?, ?, 'dia_hoa_tinh', 0)").run(G, U);
+  put(db, planOf('dia_hoa_tinh').items);
+  const { endsAt } = store.forge(G, U, 'dia_hoa_tinh', NOW, 'c');
+  assert.match(await press(U, 'luyenkhi:loai:kiem:12:hoa:0', ['dia_hoa_tinh']), /Lò đang luyện.*Địa Hỏa Tinh ×2.*mỗi lần luyện/);
+  dice.next = [0];
+  await features.tick(endsAt);
+  assert.match(sent.at(-1).body, /Ra lò \*\*🔥 Địa Hỏa Tinh ×2/);
+  assert.deepEqual(bagged(store), { dia_hoa_tinh: 2 });
+
+  put(db, { tran_tu_linh: 1, tran_sat: 1, phich_lich: 1 });
+  const chat = (at) => store.idle(G, U, 1, at).amount;
+  const plain = chat(NOW);
+  const now = Date.now();
+  assert.match(await press(U, 'bag:use', ['tran_tu_linh']), /Đã dùng .*Tụ Linh Trận Bàn/);
+  assert.match(await press(U, 'bag:use', ['tran_sat']), /Đang có trận pháp vận hành/);
+  assert.equal(chat(now + MINUTE), Math.round(plain * 1.3));
+  assert.match(await run(U, 'hoso'), /Tụ Linh Trận Bàn hết/);
+  const later = now + 5 * 3_600_000;
+  assert.equal(chat(later), plain);
+  const before = fighter(store.getCultivator(G, U), later).attack;
+  assert.equal(store.useItem(G, U, 'tran_sat', later).status, 'ok');
+  assert.ok(fighter(store.getCultivator(G, U), later).attack > before);
+
+  assert.equal(hunt(U, 'thuong').bombed, false);
+  assert.equal(hunt(U, 'tinhanh', NOW + DAY).bombed, true);
+  assert.equal(bagged(store).phich_lich, undefined);
+});
+
+test('kho khoáng: bán theo phẩm, phân giải nhiều món, không động tới đồ đang mặc', async () => {
+  const { store, db, press, run, sent } = make();
+  const worn = store.gear(G, U).worn[0].id;
+  put(db, { tinh_kim_q3: 2 });
+  assert.match(await run(U, 'tuido'), /Khoáng thạch ×\*\*2/);
+  const { points } = store.getMember(G, U);
+  assert.match(await press(U, 'luyenkhi:ban:0', ['tinh_kim_q3']), /Đã bán 2 .*Thái Ất Tinh Kim thượng phẩm/);
+  assert.equal(store.getMember(G, U).points, points + 2 * 4 * ITEMS.tinh_kim.sell);
+  await press(U, 'luyenkhi:ban:0', ['yeu_dan']);
+
+  const add = (slot, grade, level, model) =>
+    db.prepare('INSERT INTO gear (guild_id, user_id, slot, grade, level, durability, model) VALUES (?, ?, ?, ?, ?, 9, ?) RETURNING id').get(G, U, slot, grade, level, model).id;
+  const ids = [add('mu', 0, 2, null), add('vu_khi', 1, 0, 'kiem_loi_5')].map(String);
+  assert.match(await press(U, 'luyenkhi:tan', [...ids, String(worn), '999']), /Đã phân giải.*Nón Lá \+2.*Lôi Đình Kiếm/);
+  // Nón: 3 x 0,4 + (1 + 2) x 0,5 = 3. Kiếm hạng Pháp bảo: 8 x 0,4 = 3.
+  assert.equal(bagged(store).huyen_thiet, 6);
+  const count = (base) => oreKeys(base).reduce((sum, key) => sum + (bagged(store)[key] ?? 0), 0);
+  assert.deepEqual(['tinh_thiet', 'huyen_ngoc', 'thach_loi', 'long_lan'].map(count), [1, 1, 1, 0]);
+  assert.deepEqual([store.gear(G, U).loose.length, store.gear(G, U).worn.length], [0, 2]);
+  assert.match(await press(U, 'luyenkhi:tan', ids), /Không còn món này/);
+
+  for (let i = 0; i < 30; i += 1) add('ao', 0, 0, null);
+  store.bag = () => Object.keys(ITEMS).map((item) => ({ item, count: 9999 }));
+  await press(U, 'luyenkhi:kho');
+  const { data } = JSON.parse(sent.at(-1).body);
+  assert.ok(data.components.length <= 5 && data.embeds[0].description.length < 4096);
+  const menus = data.components.map(({ components: [first] }) => first.options).filter(Boolean);
+  assert.ok(menus.every((options) => options.length <= 25));
+  assert.equal(menus.slice(0, 3).flat().length, ORES.length * 4);
+  await press(U, 'luyenkhi:ve');
+});
+
+test('lò đang cháy của bản trước vẫn mở được sau khi thêm cột', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'lo-'));
+  const file = join(folder, 'bot.db');
+  try {
+    openStore(file).close();
+    const old = new DatabaseSync(file);
+    old.exec(`ALTER TABLE furnaces DROP COLUMN extra;
+      INSERT INTO furnaces VALUES ('g', 'u', 'khi', 'ao@0', 1, 'c', 0, 1)`);
+    old.close();
+    const next = openStore(file);
+    assert.equal(next.finishCrafts(NOW)[0].result.exp > 0, true);
+    next.close();
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
 test('trang luyện khí: mọi khí phổ nằm trong giới hạn của Discord', async () => {
   const { store, press, sent } = make();
   const person = store.getCultivator(G, U);
+  store.bag = () => Object.keys(ITEMS).map((item) => ({ item, count: 9999 }));
+  const picks = AIDS.reduce((sum, key) => sum | aidBit(key), RICH);
   store.blueprints = () => ({ row: { ...person, forge_exp: 900 }, known: new Map(BLUEPRINTS.map((key) => [key, 34])) });
   for (const key of BLUEPRINTS) {
-    await press(U, 'luyenkhi:loai:kiem:12:hoa', [key]);
+    await press(U, `luyenkhi:loai:kiem:12:loi:${picks}`, [key]);
     const { data } = JSON.parse(sent.at(-1).body);
     assert.ok(data.components.length <= 5 && data.embeds[0].description.length < 4096, key);
     assert.doesNotMatch(data.embeds[0].description, /undefined|NaN/);
@@ -1202,8 +1322,8 @@ test('độ khó yêu thú: thường dễ, tinh anh ngang sức, boss khó', ()
 
 test('tỉ thí: chỉ người được mời nhận, mỗi cặp tính một trận mỗi ngày', async () => {
   const { store, run, press, sent } = make();
-  const invite = async (from, to) => /pk:yes:([\w:]+)/.exec(await run(from, 'pk', { doithu: to }))[1];
-  assert.match(await run('a', 'pk', { doithu: 'a' }), /thành viên khác/);
+  const invite = async (from, to) => /pk:yes:([\w:]+)/.exec(await run(from, 'tithi', { doithu: to }))[1];
+  assert.match(await run('a', 'tithi', { doithu: 'a' }), /thành viên khác/);
   const id = await invite('a', 'b');
   assert.match(await press('c', `pk:yes:${id}`), /không dành cho bạn/);
   assert.match(await press('a', `pk:yes:${id}`), /không dành cho bạn/);
@@ -1321,7 +1441,7 @@ test('mọi thay đổi linh căn đều cho kết quả hợp lệ', () => {
 test('phương thuốc linh căn: phải học, đủ dị vật, hỏi lại trước khi luyện', async () => {
   const { store, run, press, dice } = make();
   const before = store.getCultivator(G, U);
-  assert.match(await run(U, 'linhcan'), /Tứ linh căn sơ cấp.*Chưa học/);
+  assert.match(await press(U, 'hoso:linhcan'), /Tứ linh căn sơ cấp.*Chưa học/);
   assert.equal(store.refineRoot(G, U, 'nang:0').status, 'recipe');
   dice.value = 0; // học lần lượt theo thứ tự
   give(store, U, 'dan_phuong', 4);
@@ -1332,7 +1452,7 @@ test('phương thuốc linh căn: phải học, đủ dị vật, hỏi lại tr
   assert.equal(store.refineRoot(G, U, 'nang:0').status, 'poor');
   give(store, U, 'thien_linh_qua', config.root.gradeCosts[0] - 1);
   give(store, U, 'yeu_dan', 2);
-  assert.match(await run(U, 'linhcan'), /Nâng lên Trung cấp/);
+  assert.match(await press(U, 'hoso:linhcan'), /Nâng lên Trung cấp/);
   assert.match(await press(U, 'linhcan:pick', ['nang:0']), /linhcan:do:nang:0/);
   assert.equal(store.getCultivator(G, U).root_grade, 0);
   assert.match(await press(U, 'linhcan:do:nang:0'), /Tứ linh căn trung cấp/);
@@ -1506,12 +1626,31 @@ test('bán vật phẩm nhặt được, không bán được đan', async () =>
   assert.equal(store.bag(G, U).length, 1);
 });
 
-test('/diemdanh: nhận linh thạch và linh khí một lần mỗi ngày', async () => {
-  const { run, roles } = make();
-  const first = await run(U, 'diemdanh');
-  assert.match(first, /100 linh thạch\*\* và \*\*[\d.]+ linh khí/);
+test('tự điểm danh lần đầu trong ngày khi chat, treo voice, vào máy chủ hoặc dùng bot, không còn lệnh', async () => {
+  const { store, features, sent, run, press, roles } = make({ autoCheckIn: true });
+  store.setOption(G, 'next_drop', NOW + 1000 * DAY);
+  store.setChannel(G, 'bot');
+  assert.ok(!commandData.some(({ name }) => name === 'diemdanh'));
+  const news = () => sent.filter(({ body }) => body?.includes('tự động điểm danh'));
+  await features.chatted(G, U, 'c', NOW);
+  assert.match(news()[0].body, /<@u> tự động điểm danh, nhận \*\*100 linh thạch\*\* và \*\*[\d.]+ linh khí/);
+  assert.equal(news()[0].path, '/channels/c/messages');
   assert.equal(roles.length, 1);
-  assert.match(await run(U, 'diemdanh'), /đã điểm danh/);
+  await features.chatted(G, U, 'c', NOW + MINUTE);
+  await features.idled(G, [{ id: U, rate: 1 }], NOW + 2 * MINUTE);
+  assert.equal(news().length, 1); // mỗi ngày một lần
+  await features.idled(G, [{ id: U, rate: 1 }], NOW + DAY);
+  assert.equal(store.getMember(G, U).streak, 2);
+  assert.equal(news()[1].path, '/channels/bot/messages');
+
+  await features.joined(G, 'Test', { id: 'moi' }, NOW);
+  await features.joined(G, 'Test', { id: 'may', bot: true }, NOW);
+  assert.deepEqual(['moi', 'may'].map((id) => store.getMember(G, id).streak), [1, 0]);
+
+  // Dùng lệnh hoặc nút: được trả lời trước, số linh thạch đã gồm điểm danh.
+  assert.match(await run('lenh', 'top', { loai: 'linhthach' }), /callback.*<@lenh>: 1\d\d linh thạch.*tự động điểm danh/s);
+  assert.match(await press('nut', 'hoso:chiso'), /tự động điểm danh/);
+  assert.doesNotMatch(await press('nut', 'hoso:chiso'), /tự động điểm danh/);
 });
 
 test('mở dữ liệu của bản cũ: giữ linh thạch và chuỗi, tu luyện từ đầu', () => {

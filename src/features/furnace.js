@@ -1,6 +1,5 @@
 import { FORMULAS, pillName } from '../alchemy.js';
-import { planOf } from '../forge.js';
-import { gearName } from '../gear.js';
+import { planName, planOf } from '../forge.js';
 import { ITEMS } from '../items.js';
 import { button, row } from './api.js';
 
@@ -11,7 +10,7 @@ export const SEALED = 'Đang canh lò thì nhắn tin và treo voice không có 
 /** Tên món đang luyện, theo nghề. */
 const NAMES = {
   dan: ({ recipe, count }) => (Object.hasOwn(FORMULAS, recipe) ? `${count} mẻ ${ITEMS[recipe].emoji} ${pillName(recipe)}` : 'đan'),
-  khi: ({ recipe }) => gearName(planOf(recipe).piece),
+  khi: ({ recipe }) => planName(planOf(recipe)),
 };
 export const furnaceText = (job) => (job ? `🔥 Lò đang luyện **${NAMES[job.kind](job)}**, xong ${time(job.ends_at)}` : '🔥 Lò đang trống');
 /** Nút dập lò, dạng mảng để gắn vào một hàng nút. */

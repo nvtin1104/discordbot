@@ -2,9 +2,9 @@ import { FORMULAS, RARITIES, alchemyLevel, brewChance, masteryLevel, pillName } 
 import { fighter } from '../combat.js';
 import { config } from '../config.js';
 import { durationText, number } from '../format.js';
-import { BLUEPRINTS, armorTarget, blueprintName, forgeChance, forgeLevel, forgeMastery, isArmor, isUnique, planOf } from '../forge.js';
+import { BLUEPRINTS, armorTarget, blueprintName, forgeChance, forgeLevel, forgeMastery, isArmor, isTool, isUnique, planOf } from '../forge.js';
 import { GEAR_GRADES, SLOTS, gearName, gradeName, maxDurability, realmNeed } from '../gear.js';
-import { ITEMS, battlePill } from '../items.js';
+import { ITEMS, battlePill, formation, stockOf } from '../items.js';
 import { willOf } from '../journeyStore.js';
 import { AUCTION, MERCHANT } from '../market.js';
 import { PHYSIQUES, PHYSIQUE_GRADES, physiqueLabel, physiqueText } from '../physiques.js';
@@ -13,7 +13,7 @@ import { REALMS, STATS, activeBuffs, progressOf, realmName, rootLabel, speed } f
 import { RECIPES } from '../roots.js';
 import { SKILLS, SKILL_TYPES, priceOf, skillText } from '../skills.js';
 import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, levelOf } from '../techniques.js';
-import { WEAPONS, WEAPON_TYPES, classOf, elementLabel, spiritOf, spiritPool, spiritText } from '../weapons.js';
+import { WEAPONS, WEAPON_ELEMENTS, WEAPON_TYPES, classOf, elementLabel, elementName, spiritOf, spiritPool, spiritText } from '../weapons.js';
 import { worldRate } from '../world.js';
 import { effectLine } from './gear.js';
 
@@ -51,13 +51,13 @@ export function createLookup({ store }) {
   const materials = (items, stock) =>
     Object.entries(items)
       .map(([item, need]) => {
-        const has = stock[item] ?? 0;
+        const has = stockOf(stock, item);
         return `${need} ${pillOr(item)} (có ${number(has)}${has < need ? `, thiếu ${need - has}, kiếm ở: ${join(sources(ITEMS[item].base ?? item), 'không rõ')}` : ''})`;
       })
       .join(', ');
   const pillOr = (item) => ITEMS[item].name.replace(/ phẩm 1$/, '');
   /** Số mẻ luyện được với nguyên liệu đang có. */
-  const batches = (items, stock) => Math.min(...Object.entries(items).map(([item, need]) => Math.floor((stock[item] ?? 0) / need)));
+  const batches = (items, stock) => Math.min(...Object.entries(items).map(([item, need]) => Math.floor(stockOf(stock, item) / need)));
 
   function sources(base) {
     const { journey } = config;
@@ -67,6 +67,8 @@ export function createLookup({ store }) {
     return [
       price && `mua ở /cuahang giá ${number(price)} linh thạch`,
       Object.hasOwn(FORMULAS, base) && 'luyện ở /luyendan',
+      isTool(base) && 'luyện ở /luyenkhi',
+      ITEMS[base].purity && 'phân giải trang bị ở /luyenkhi',
       [journey.herbs, journey.ores, journey.treasures, journey.items].some((table) => Object.hasOwn(table, base)) && 'nhặt khi lịch luyện (tự diễn ra lúc nhắn tin hoặc treo voice)',
       base === 'yeu_dan' && 'rơi khi hạ yêu thú',
       find && 'nhặt từ cơ duyên',
@@ -76,13 +78,14 @@ export function createLookup({ store }) {
   }
 
   function itemText(base, mine) {
-    const { name, note, grade, sell, size = 1 } = ITEMS[base];
+    const { name, note, grade, purity, sell, size = 1 } = ITEMS[base];
     const owned = Object.entries(mine.stock).filter(([item]) => item === base || ITEMS[item].base === base);
     const uses = Object.entries(FORMULAS).filter(([, { items }]) => Object.hasOwn(items, base)).map(([key]) => pillName(key));
     const lines = [
-      `${grade ? pillName(base) : name}: ${note}${grade ? ` (phẩm 1); phẩm 9: ${ITEMS[`${base}_p9`].note}` : ''}. Người hỏi đang có: ${join(owned.map(([item, count]) => `${number(count)}${grade ? ` viên phẩm ${ITEMS[item].grade}` : ''}`), '0')}. Có được từ: ${join(sources(base), 'không rõ')}. ${sell ? `Bán được ${number(sell)} linh thạch mỗi món. ` : ''}Kích thước ${size}.`,
+      `${grade ? pillName(base) : name}: ${note}${grade ? ` (phẩm 1); phẩm 9: ${ITEMS[`${base}_p9`].note}` : ''}. Người hỏi đang có: ${join(owned.map(([item, count]) => `${number(count)}${grade ? ` viên phẩm ${ITEMS[item].grade}` : purity ? ` ${ITEMS[item].name}` : ''}`), '0')}. Có được từ: ${join(sources(base), 'không rõ')}. ${sell ? `Bán được ${number(sell)} linh thạch mỗi món${purity ? ' hạ phẩm, phẩm cao bán được nhiều hơn' : ''}. ` : ''}Kích thước ${size}.`,
     ];
     if (uses.length) lines.push(`Dùng để luyện: ${more(uses, 12).join(', ')}.`);
+    if (isTool(base)) lines.push(forgeText(base, mine));
     if (Object.hasOwn(FORMULAS, base)) {
       const { items, level, rarity, count } = FORMULAS[base];
       const exp = mine.formulas.get(base);
@@ -101,7 +104,7 @@ export function createLookup({ store }) {
     const { piece } = plan;
     const own = forgeLevel(mine.person.forge_exp);
     const exp = mine.blueprints.get(plan.blueprint);
-    const spirits = piece.model ? spiritPool(piece.model).map((skill) => spiritText({ ...piece, spirit: 1, skill })) : [];
+    const spirits = piece?.model ? spiritPool(piece.model).map((skill) => spiritText({ ...piece, spirit: 1, skill })) : [];
     return `Luyện ở /luyenkhi: cần luyện khí sư phẩm ${plan.level} (người hỏi phẩm ${own}), ${exp === undefined ? `CHƯA biết khí phổ ${blueprintName(plan.blueprint)}` : `đã biết khí phổ, tỉ lệ thành công ${percent(forgeChance(plan, own, forgeMastery(exp)))}`}, tốn ${plan.will} tinh lực, nguyên liệu ${materials(plan.items, mine.stock)}.${spirits.length ? ` Linh tính có thể có: ${spirits.join('; ')}.` : ''}`;
   }
 
@@ -138,10 +141,10 @@ export function createLookup({ store }) {
     const add = (name, about, text) => ({ name, key: fold(name), words: new Set(fold(`${name} ${about}`).split(' ')), brief: `${name} (${about})`, text });
     catalog = [
       ...Object.entries(ITEMS)
-        .filter(([, { grade }]) => !grade || grade === 1)
+        .filter(([, { grade = 1, purity = 1 }]) => grade === 1 && purity === 1)
         .map(([key, { note, grade }]) => add(grade ? pillName(key) : ITEMS[key].name, note, (mine) => itemText(key, mine))),
       ...Object.values(WEAPONS).map(({ key, name, type, element, realm, unique }) =>
-        add(name, `vũ khí ${WEAPON_TYPES[type].name}, ${element === 'vo' ? 'vô hệ' : `hệ ${ELEMENTS[element].name}`}, ${REALMS[realm].name}, ${classOf(key).name}${unique ? ' độc bản' : ''}`, (mine) => weaponText(key, mine)),
+        add(name, `vũ khí ${WEAPON_TYPES[type].name}, ${elementName(element)}, ${REALMS[realm].name}, ${classOf(key).name}${unique ? ' độc bản' : ''}`, (mine) => weaponText(key, mine)),
       ),
       ...Object.entries(SLOTS).flatMap(([slot, { name, names }]) =>
         (names ?? []).map((piece, grade) => add(piece, `trang bị ${name}, ${GEAR_GRADES[grade].name}`, (mine) => armorText(slot, grade, mine))),
@@ -156,7 +159,7 @@ export function createLookup({ store }) {
         add(name, `thể chất ${PHYSIQUE_GRADES[grade]}`, ({ person }) => `${name}: thể chất ${PHYSIQUE_GRADES[grade]}, với linh căn và công pháp của người hỏi: ${physiqueText({ ...person, physique: key })}. Chỉ có được nhờ cơ duyên.${person.physique === key ? ' Người hỏi đang có thể chất này.' : ''}`),
       ),
       ...Object.entries(POWERS).map(([key, { name }]) => add(name, 'thần thông', () => `${name}: thần thông ngẫu nhiên khi đột phá, phẩm thấp nhất ${powerText({ key, rank: 0 })}.`)),
-      ...Object.values(RECIPES).map(({ name, item, note }) => add(name, `phương thuốc linh căn, ${note}`, () => `${name}: ${note}, dùng ở /linhcan, cần ${ITEMS[item].name}.`)),
+      ...Object.values(RECIPES).map(({ name, item, note }) => add(name, `phương thuốc linh căn, ${note}`, () => `${name}: ${note}, dùng ở /hoso, mục Thể chất & linh căn, cần ${ITEMS[item].name}.`)),
     ];
     return catalog;
   }
@@ -179,7 +182,7 @@ export function createLookup({ store }) {
     const said = ` ${fold(text)} `;
     const has = (words) => said.includes(` ${fold(words)} `);
     const types = Object.keys(WEAPON_TYPES).filter((type) => has(WEAPON_TYPES[type].name));
-    const elements = [...Object.keys(ELEMENTS).filter((key) => has(`hệ ${ELEMENTS[key].name}`)), ...(has('vô hệ') ? ['vo'] : [])];
+    const elements = WEAPON_ELEMENTS.filter((key) => has(elementName(key)));
     const realms = REALMS.flatMap(({ name }, realm) => (has(name) ? [realm] : []));
     const enough = types.length ? elements.length || realms.length : has('vũ khí') && elements.length && realms.length;
     if (!enough) return [];
@@ -245,7 +248,7 @@ export function createLookup({ store }) {
       const { hp, attack, defense } = fighter(person, now);
       const pace = speed(person, now) * (store.getBoost(guildId, now)?.rate ?? 1) * worldRate(store.getWorld(guildId).level);
       const wear = (item) => `${gearName(item)} (${gradeName(item)}, ${item.durability ? effectLine(person, item) : 'HỎNG nên mất tác dụng'}, độ bền ${item.durability}/${maxDurability(item)}${spiritOf(item) ? `, linh tính ${spiritOf(item).name}` : ''})`;
-      const buffs = [...activeBuffs(person, now), battlePill(person, now)].filter(Boolean).map(({ item, until }) => `${ITEMS[item].name} còn ${durationText(until - now)}`);
+      const buffs = [...activeBuffs(person, now), battlePill(person, now), formation(person, now)].filter(Boolean).map(({ item, until }) => `${ITEMS[item].name} còn ${durationText(until - now)}`);
       const bad = [
         ...(person.debuff_speed > now ? [`tẩu hỏa nhập ma, tu chậm, còn ${durationText(person.debuff_speed - now)}`] : []),
         ...(person.debuff_combat > now ? [`tâm ma, giảm công thủ, còn ${durationText(person.debuff_combat - now)}`] : []),

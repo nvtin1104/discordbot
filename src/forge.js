@@ -1,21 +1,25 @@
 import catalog from './catalog/luyen-khi.json' with { type: 'json' };
 import { config } from './config.js';
-import { GEAR_GRADES, SLOTS } from './gear.js';
-import { WEAPONS, WEAPON_TYPES, isWeapon } from './weapons.js';
+import { GEAR_GRADES, SLOTS, gearName } from './gear.js';
+import { ITEMS, itemLabel, oreKeys } from './items.js';
+import { WEAPONS, WEAPON_TYPES, classOf, isRare, isWeapon } from './weapons.js';
 
 const ARMOR = Object.keys(catalog.armor.time);
+/** Đồ dùng luyện được: phụ trợ, trận bàn, Phích Lịch Châu. Khóa vật phẩm cũng là khóa khí phổ. */
+const TOOLS = Object.keys(catalog.tools);
 const UNIQUES = Object.keys(WEAPONS).filter((key) => WEAPONS[key].unique);
-/** Khí phổ thường: mỗi loại vũ khí một quyển dùng cho mọi cảnh giới và hệ, mỗi ô trang bị một quyển. Khóa được lưu trong cơ sở dữ liệu. */
-export const COMMON_BLUEPRINTS = [...Object.keys(WEAPON_TYPES), ...ARMOR];
+/** Khí phổ thường: mỗi loại vũ khí một quyển dùng cho mọi cảnh giới và hệ, mỗi ô trang bị và mỗi đồ dùng một quyển. Khóa được lưu trong cơ sở dữ liệu. */
+export const COMMON_BLUEPRINTS = [...Object.keys(WEAPON_TYPES), ...ARMOR, ...TOOLS];
 /** Mọi khí phổ, bản vẽ độc bản dùng khóa của vũ khí đó. */
 export const BLUEPRINTS = [...COMMON_BLUEPRINTS, ...UNIQUES];
 export const isBlueprint = (key) => BLUEPRINTS.includes(key);
 export const isUnique = (blueprint) => isWeapon(blueprint);
+export const isTool = (blueprint) => TOOLS.includes(blueprint);
 export const isArmor = (blueprint) => ARMOR.includes(blueprint);
 export const blueprintPrice = (key) => (isUnique(key) ? config.forge.uniquePrice : config.forge.price);
 /** Emoji và tên của thứ luyện được từ khí phổ. */
-export const blueprintEmoji = (key) => (isArmor(key) ? SLOTS[key].emoji : WEAPON_TYPES[isUnique(key) ? WEAPONS[key].type : key].emoji);
-export const blueprintName = (key) => (isArmor(key) ? SLOTS[key].name : isUnique(key) ? WEAPONS[key].name : WEAPON_TYPES[key].name);
+export const blueprintEmoji = (key) => (isTool(key) ? ITEMS[key].emoji : isArmor(key) ? SLOTS[key].emoji : WEAPON_TYPES[isUnique(key) ? WEAPONS[key].type : key].emoji);
+export const blueprintName = (key) => (isTool(key) ? ITEMS[key].name : isArmor(key) ? SLOTS[key].name : isUnique(key) ? WEAPONS[key].name : WEAPON_TYPES[key].name);
 export const blueprintLabel = (key) => `📐 ${isUnique(key) ? 'Bản vẽ độc bản' : 'Khí phổ'} ${blueprintName(key)}`;
 
 /** Phẩm luyện khí sư, từ 1 đến 9. */
@@ -26,32 +30,57 @@ export const forgeMastery = (exp) => config.forge.masteryExp.filter((need) => ex
 /** Khóa món định luyện: vũ khí thì là khóa vũ khí, trang bị thì là ô và phẩm cấp, ví dụ `ao@2`. */
 export const armorTarget = (slot, grade) => `${slot}@${grade}`;
 
-/** Mọi thứ cần để luyện một món, hoặc null nếu không có món đó: { target, blueprint, piece, level, minutes, chance, will, exp, items }. */
+/** Đổi khoáng chính của một hạng sang khoáng thay thế. */
+function swapped({ ore, alt, items }) {
+  const { [ore]: count, ...rest } = items;
+  return { ...rest, [alt]: count };
+}
+function addTo(items, extra) {
+  for (const [item, count] of Object.entries(extra)) items[item] = (items[item] ?? 0) + count;
+}
+
+/**
+ * Mọi thứ cần để luyện một món, hoặc null nếu không có món đó: { target, blueprint, piece, goods, level, minutes, chance, will, exp, items }.
+ * Trang bị thì có `piece`, đồ dùng thì có `goods`: { item, count }. `items` ghi khóa gốc của khoáng thạch, phẩm chất nào cũng dùng được.
+ */
 export function planOf(target) {
+  if (isTool(target)) {
+    const { rank, level, minutes, count, items } = catalog.tools[target];
+    const { chance, will, exp } = catalog.ranks[rank];
+    return { chance, will, exp, target, blueprint: target, piece: null, goods: { item: target, count }, level, minutes, items: { ...items } };
+  }
   if (isWeapon(target)) {
     const { type, element, realm, rank, unique } = WEAPONS[target];
-    const { crystals, items: base, ...rest } = catalog.ranks[rank];
-    const items = { ...base };
+    const { crystals, chance, will, exp } = catalog.ranks[rank];
+    const items = isRare(element) ? swapped(catalog.ranks[rank]) : { ...catalog.ranks[rank].items };
     if (element === 'vo') items.huyen_thiet += crystals;
     else items[`thach_${element}`] = crystals;
-    if (unique) for (const [item, count] of Object.entries(catalog.unique.items)) items[item] = (items[item] ?? 0) + count;
+    if (isRare(element) && rank >= 2) addTo(items, { [catalog.rare[element]]: 1 });
+    if (unique) addTo(items, catalog.unique.items);
     return {
-      ...rest,
+      will,
+      exp,
       target,
       blueprint: unique ? target : type,
       piece: { slot: 'vu_khi', grade: 0, level: 0, model: target },
       level: catalog.weapon.level[realm] + (unique ? catalog.unique.level : 0),
       minutes: catalog.weapon.minutes[realm] * WEAPON_TYPES[type].time * (unique ? catalog.unique.time : 1),
-      chance: rest.chance + (unique ? catalog.unique.chance : 0),
+      chance: chance + (unique ? catalog.unique.chance : 0),
       items,
     };
   }
   const [slot, text] = String(target).split('@');
   const grade = Number(text);
   if (!isArmor(slot) || !text || !GEAR_GRADES[grade] || target !== armorTarget(slot, grade)) return null;
-  const { crystals, ...rest } = catalog.ranks[grade];
+  const { chance, will, exp, items: base } = catalog.ranks[grade];
+  const extra = catalog.armor.extra[slot];
+  const items = extra ? swapped(catalog.ranks[grade]) : { ...base };
+  if (extra) addTo(items, extra[grade]);
   return {
-    ...rest,
+    chance,
+    will,
+    exp,
+    items,
     target,
     blueprint: slot,
     piece: { slot, grade, level: 0 },
@@ -60,14 +89,56 @@ export function planOf(target) {
   };
 }
 
+/** Tên thứ luyện ra. */
+export const planName = ({ piece, goods }) => (piece ? gearName(piece) : `${itemLabel(goods.item)} ×${goods.count}`);
+
+/** Phụ trợ bỏ kèm khi khai lò. */
+export const AIDS = Object.keys(ITEMS).filter((key) => ITEMS[key].aid);
+/** Lựa chọn khi khai lò gói trong một số để nhét vào custom_id: bit 0 là dùng khoáng phẩm cao trước, mỗi bit sau là một phụ trợ. */
+export const RICH = 1;
+export const aidBit = (key) => 2 << AIDS.indexOf(key);
+/** Dẫn Linh Hương chỉ có ích khi món đó có thể sinh linh tính mà chưa chắc có. */
+const fits = ({ piece }, key) => !ITEMS[key].aid.spirit || Boolean(piece?.model && !WEAPONS[piece.model].unique && classOf(piece.model).spirit.some(Boolean));
+export const aidsFor = (plan) => AIDS.filter((key) => fits(plan, key));
+export const pickedAids = (plan, picks) => aidsFor(plan).filter((key) => picks & aidBit(key));
+
+/**
+ * Lấy nguyên liệu từ túi: { used: { khóa: số lượng }, lack, fine }. `rich` thì dùng khoáng phẩm cao trước, không thì phẩm thấp trước.
+ * `fine` là phẩm chất trung bình của khoáng đã lấy, 0 là toàn hạ phẩm, 3 là toàn cực phẩm.
+ */
+export function gatherOres(items, stock, rich) {
+  const used = {};
+  let [lack, units, sum] = [false, 0, 0];
+  for (const [item, need] of Object.entries(items)) {
+    let left = need;
+    for (const key of rich ? oreKeys(item).toReversed() : oreKeys(item)) {
+      const count = Math.min(left, stock[key] ?? 0);
+      if (!count) continue;
+      used[key] = count;
+      left -= count;
+      if (!ITEMS[key].purity) continue;
+      units += count;
+      sum += count * (ITEMS[key].purity - 1);
+    }
+    lack ||= left > 0;
+  }
+  return { used, lack, fine: units ? sum / units : 0 };
+}
+/** Tổng tác dụng của khoáng tốt và phụ trợ: { chance, fine, spirit, time, refund }. */
+export function forgeBoost(fine, aids) {
+  const total = (key) => aids.reduce((sum, aid) => sum + (ITEMS[aid].aid[key] ?? 0), 0);
+  return { chance: fine * config.forge.oreChance + total('chance'), fine: fine + total('fine'), spirit: total('spirit'), time: total('time'), refund: total('refund') };
+}
+export const NO_BOOST = forgeBoost(0, []);
+
 /** Tỉ lệ thành công. */
-export function forgeChance({ chance, level: need }, level, mastery) {
+export function forgeChance({ chance, level: need }, level, mastery, boost = NO_BOOST) {
   const { levelChance, masteryChance, maxChance } = config.forge;
-  return Math.min(chance + Math.max(0, level - need) * levelChance + (mastery - 1) * masteryChance, maxChance);
+  return Math.min(chance + Math.max(0, level - need) * levelChance + (mastery - 1) * masteryChance + boost.chance, maxChance);
 }
 /** Trọng số phẩm chất vũ khí ra lò: [[phẩm, trọng số]]. Áo, mũ, giày, nhẫn, túi luôn ra đúng phẩm đã chọn. */
-export function forgeGrades({ level: need }, level, mastery) {
-  const { quality, levelQuality, masteryQuality } = config.forge;
-  const skill = 1 + Math.max(0, level - need) * levelQuality + (mastery - 1) * masteryQuality;
+export function forgeGrades({ level: need }, level, mastery, boost = NO_BOOST) {
+  const { quality, levelQuality, masteryQuality, oreQuality } = config.forge;
+  const skill = 1 + Math.max(0, level - need) * levelQuality + (mastery - 1) * masteryQuality + boost.fine * oreQuality;
   return quality.map((weight, grade) => [grade, weight * skill ** grade]);
 }

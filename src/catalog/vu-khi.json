@@ -1,8 +1,9 @@
 {
-  "moTa": "1.000 vũ khí: 12 loại × 13 cảnh giới × 6 hệ (936 món, khóa là loại_hệ_cảnh giới, vo là vô hệ) cộng 64 món độc bản. Khóa được lưu trong cơ sở dữ liệu, không được đổi.",
+  "moTa": "1.468 vũ khí: 12 loại × 13 cảnh giới × 9 hệ (1.404 món, khóa là loại_hệ_cảnh giới, vo là vô hệ) cộng 64 món độc bản. Khóa được lưu trong cơ sở dữ liệu, không được đổi.",
   "chuThich": {
     "types": "bonus: % cộng thêm của phàm phẩm ở Luyện Khí. time: hệ số thời gian luyện",
     "names": "Tên theo hệ, mỗi hệ 13 tên từ Luyện Khí đến Đạo Tổ, ghép trước tên loại",
+    "rare": "Dị hệ. parent: hệ gốc để cộng hưởng với công pháp, bonus: % cộng thêm vào chỉ số của loại vũ khí",
     "classes": "Hạng vũ khí từ thấp đến cao. sell: nhân giá thu mua. durability: nhân độ bền. spirit: tỉ lệ sinh linh tính theo phẩm chất từ Phàm đến Thiên",
     "classByRealm": "Hạng của vũ khí theo cảnh giới cần có",
     "skills": "Kỹ năng khí linh. Loại active là một kỹ năng tự tung sau các kỹ năng đang lắp, ghi như ky-nang.json. Loại passive ghi như effect ở than-thong.json",
@@ -40,7 +41,15 @@
     "thuy": ["Hàn Tuyền", "Bích Ba", "Thủy Nguyệt", "Hàn Băng", "Lam Hải", "Huyền Băng", "Băng Phách", "Thương Hải", "Nhược Thủy", "Bắc Minh", "Thiên Hà", "Huyền Đế", "Quy Khư"],
     "hoa": ["Xích Đồng", "Viêm Dương", "Liệt Hỏa", "Xích Viêm", "Hỏa Vân", "Phần Tâm", "Chu Tước", "Cửu Dương", "Tam Muội", "Nghiệp Hỏa", "Kim Ô", "Viêm Đế", "Phần Thiên"],
     "tho": ["Thanh Thạch", "Hậu Thổ", "Hoàng Nham", "Bàn Thạch", "Trấn Sơn", "Địa Tâm", "Huyền Hoàng", "Thái Sơn", "Long Mạch", "Côn Luân", "Bất Chu", "Hoàng Đế", "Đại Địa"],
-    "vo": ["Phàm Thiết", "Thanh Phong", "Tụ Linh", "Lưu Vân", "Tử Điện", "Hư Không", "Thái Hư", "Lưỡng Nghi", "Thiên Kiếp", "Tinh Thần", "Vạn Tượng", "Hồng Mông", "Hỗn Độn"]
+    "vo": ["Phàm Thiết", "Thanh Phong", "Tụ Linh", "Lưu Vân", "Tử Điện", "Hư Không", "Thái Hư", "Lưỡng Nghi", "Thiên Kiếp", "Tinh Thần", "Vạn Tượng", "Hồng Mông", "Hỗn Độn"],
+    "loi": ["Kinh Lôi", "Thanh Lôi", "Tử Lôi", "Bôn Lôi", "Thiên Lôi", "Lôi Đình", "Cuồng Lôi", "Dương Lôi", "Thần Tiêu", "Lôi Phạt", "Lôi Tổ", "Lôi Đế", "Thái Sơ Thần Lôi"],
+    "bang": ["Sương Hoa", "Lãnh Nguyệt", "Hàn Sương", "Tuyết Ảnh", "Băng Tinh", "Hàn Ly", "Tuyết Phách", "Cực Hàn", "Vĩnh Đông", "Băng Thiên", "Hàn Uyên", "Băng Đế", "Vạn Cổ Băng Nguyên"],
+    "phong": ["Tật Phong", "Xuân Phong", "Khinh Phong", "Lăng Phong", "Truy Phong", "Cuồng Phong", "Toàn Phong", "Cương Phong", "Phong Ảnh", "Cửu Tiêu", "Côn Bằng", "Phong Đế", "Thái Hư Cương Phong"]
+  },
+  "rare": {
+    "loi": { "name": "Lôi", "emoji": "🌩️", "parent": "kim", "bonus": { "crit": 0.4 } },
+    "bang": { "name": "Băng", "emoji": "❄️", "parent": "thuy", "bonus": { "guard": 0.2 } },
+    "phong": { "name": "Phong", "emoji": "🍃", "parent": "moc", "bonus": { "haste": 0.4 } }
   },
   "classes": [
     { "name": "Pháp khí", "emoji": "⚪", "sell": 1, "durability": 1, "spirit": [0, 0, 0, 0, 0] },
@@ -70,7 +79,10 @@
     "thuy": ["han", "ho"],
     "hoa": ["thieu", "sat"],
     "tho": ["thuan", "phan"],
-    "vo": ["bao", "sinh"]
+    "vo": ["bao", "sinh"],
+    "loi": ["bao", "sat"],
+    "bang": ["han", "phan"],
+    "phong": ["tram", "hut"]
   },
   "uniques": {
     "dd_long_tuyen": {"name": "Long Tuyền Kiếm", "type": "kiem", "element": "thuy", "realm": 4, "skill": "Long Ngâm Cửu Thiên", "base": "han"},

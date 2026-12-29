@@ -263,28 +263,28 @@ test('đọc thời gian viết bằng tiếng Việt', () => {
 });
 
 test('tên lệnh trong câu trả lời bấm được, chỉ với lệnh có thật', () => {
-  const ids = { diemdanh: '1', top: '2', caidat: '3' };
-  assert.equal(linkCommands('Dùng `/diemdanh` hoặc /diemdanh, (/top).', ids), 'Dùng </diemdanh:1> hoặc </diemdanh:1>, (</top:2>).');
+  const ids = { hoso: '1', top: '2', caidat: '3' };
+  assert.equal(linkCommands('Dùng `/hoso` hoặc /hoso, (/top).', ids), 'Dùng </hoso:1> hoặc </hoso:1>, (</top:2>).');
   assert.equal(linkCommands('`/caidat setup`, /caidat setup, /caidat', ids), '</caidat setup:3>, </caidat setup:3>, /caidat');
   for (const text of ['`/top canhgioi`', '/lenhla', 'https://a.vn/top', 'x/top', '</top:2>', '/top/a', '/constructor']) {
     assert.equal(linkCommands(text, ids), text);
   }
-  assert.equal(linkCommands('/diemdanh'), '/diemdanh');
+  assert.equal(linkCommands('/hoso'), '/hoso');
   const long = '/top '.repeat(380);
   assert.equal(linkCommands(long, ids), long); // không vượt giới hạn 2000 ký tự
 });
 
 test('tag bot kèm lệnh gõ bằng chữ: chỉ cách dùng, không gọi AI, không tốn lượt, và nhớ cho câu sau', async () => {
   const { ask, inputs, store } = setup('ok');
-  const commandIds = { diemdanh: '1' };
+  const commandIds = { hoso: '1' };
   store.setChannel(G, 'b');
-  const help = await ask('/diemdanh', { user: 'u', commandIds });
-  assert.match(help, /<\/diemdanh:1> chưa chạy.*sang <#b>, gõ lại.*trong bảng Discord/);
-  assert.match(await ask('/diemdanh', { user: 'v', commandIds, channelId: 'b' }), /bấm vào tên lệnh ở trên/);
-  assert.match(await ask('</diemdanh:1>', { user: 'u', commandIds, canCommand: (id) => id !== 'b' }), /thiếu quyền.*<#b>.*Use Application Commands/);
+  const help = await ask('/hoso', { user: 'u', commandIds });
+  assert.match(help, /<\/hoso:1> chưa chạy.*sang <#b>, gõ lại.*trong bảng Discord/);
+  assert.match(await ask('/hoso', { user: 'v', commandIds, channelId: 'b' }), /bấm vào tên lệnh ở trên/);
+  assert.match(await ask('</hoso:1>', { user: 'u', commandIds, canCommand: (id) => id !== 'b' }), /thiếu quyền.*<#b>.*Use Application Commands/);
   assert.equal(inputs.length, 0);
   await ask('có được đâu', { user: 'u', commandIds });
-  assert.equal(inputs[0].messages[1].content, '/diemdanh');
+  assert.equal(inputs[0].messages[1].content, '/hoso');
 });
 
 test('AI biết tình trạng thật: điểm danh, lò luyện, nơi và quyền dùng lệnh', async () => {
@@ -296,14 +296,14 @@ test('AI biết tình trạng thật: điểm danh, lò luyện, nơi và quyề
   store.setChannel(G, 'b');
   store.checkIn(G, 'u', now);
   await ask('sao không được', { user: 'u', now, canCommand: () => false });
-  assert.match(prompt(), /đã điểm danh rồi.*chỉ ở <#b>, không phải kênh đang chat.*ĐANG BỊ CHẶN/s);
+  assert.match(prompt(), /đã tự điểm danh rồi.*chỉ ở <#b>, không phải kênh đang chat.*ĐANG BỊ CHẶN/s);
 });
 
 test('trả lời tin khác của bot thì vẫn đưa tin đó cho AI dù đang nhớ câu cũ', async () => {
   const { ask, inputs } = setup('một', 'hai');
   await ask('câu 1', { user: 'u' });
-  await ask('câu 2', { user: 'u', quoted: 'Dùng </diemdanh:1> nhé' });
-  assert.match(inputs[1].messages.at(-1).content, /Dùng \/diemdanh nhé.*câu 2/s);
+  await ask('câu 2', { user: 'u', quoted: 'Dùng </hoso:1> nhé' });
+  assert.match(inputs[1].messages.at(-1).content, /Dùng \/hoso nhé.*câu 2/s);
 });
 
 test('AI thấy đúng túi đồ của người hỏi, tra được món nhắc tên không dấu, không lộ túi người khác', async () => {

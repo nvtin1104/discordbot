@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { option } from './api.js';
 
-/** Các dòng thêm vào tin nhắn điểm danh: mốc chuỗi và chuỗi máy chủ. */
+/** Các dòng thêm vào tin điểm danh: mốc chuỗi và chuỗi máy chủ. */
 export function checkInLines({ milestone, server }) {
   const lines = [];
   if (milestone) lines.push(`🏅 Đạt mốc chuỗi, thưởng thêm **${number(milestone)} linh thạch**`);
@@ -19,7 +19,7 @@ export function createMembers({ store, api, broadcast }) {
     const text = (store.getOption(guildId, 'welcome_text') ?? config.welcome.text)
       .replaceAll('{user}', () => `<@${userId}>`)
       .replaceAll('{server}', () => guildName);
-    const note = gift ? `\n🎁 Tặng bạn **${number(gift)} linh thạch**. Dùng \`/diemdanh\` mỗi ngày để nhận thêm nhé!` : '';
+    const note = gift ? `\n🎁 Tặng bạn **${number(gift)} linh thạch**. Mỗi ngày chỉ cần nhắn tin hoặc vào voice là tự điểm danh, nhận thêm quà!` : '';
     return { content: (text + note).slice(0, 2000), allowed_mentions: { users: [userId] } };
   }
 

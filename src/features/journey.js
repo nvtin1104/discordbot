@@ -24,9 +24,10 @@ export function createJourney({ store, heaven, market, report }) {
   const willText = ({ now, max, fullAt }) => `💪 Tinh lực: **${now}/${max}**${now < max ? `, đầy ${time(fullAt)}` : ''}`;
 
   /** Kết quả một trận đánh. */
-  function battleLines({ me, enemy, left, rounds, win, points, grant, loot, gear, used, broken = [] }) {
+  function battleLines({ me, enemy, left, rounds, win, points, grant, loot, gear, used, bombed, broken = [] }) {
     const lines = [
       `**${enemy.name}** (${power(enemy)})`,
+      ...(bombed ? [`Ném 1 ${itemLabel('phich_lich')}, yêu thú trọng thương trước khi giao chiến.`] : []),
       `\nBạn: ${healthBar(left[0], me.hp)}`,
       `Yêu thú: ${healthBar(left[1], enemy.hp)}`,
       `Đánh ${rounds} hiệp.\n`,

@@ -1,5 +1,5 @@
 {
-  "moTa": "Luyện khí: phẩm luyện khí sư, thông thạo, khí phổ, nguyên liệu và thời gian luyện vũ khí, trang bị.",
+  "moTa": "Luyện khí: phẩm luyện khí sư, thông thạo, khí phổ, nguyên liệu và thời gian luyện vũ khí, trang bị, đồ dùng.",
   "chuThich": {
     "settings.start": "Khí phổ ai cũng biết",
     "settings.levelExp": "Kinh nghiệm cần có để đạt từng phẩm luyện khí sư, từ phẩm 1 đến phẩm 9",
@@ -20,7 +20,15 @@
     "settings.uniqueReach": "Chỉ nhận bản vẽ độc bản cao hơn cảnh giới của mình tối đa bấy nhiêu bậc",
     "settings.price": "Giá trị của khí phổ thường khi mua bán",
     "settings.uniquePrice": "Giá trị của bản vẽ độc bản khi mua bán",
-    "ranks": "Theo hạng vũ khí từ Pháp khí đến Thần khí, áo mũ giày nhẫn túi thì theo phẩm cấp từ Phàm đến Thiên. chance: tỉ lệ thành công gốc, will: tinh lực, exp: kinh nghiệm khi thành công, items: nguyên liệu, crystals: số tinh thạch cùng hệ, vũ khí vô hệ thì thay bằng Huyền Thiết",
+    "settings.oreChance": "Tỉ lệ thành công thêm cho mỗi phẩm khoáng thạch trên hạ phẩm, tính trung bình các khoáng đã dùng",
+    "settings.oreQuality": "Như levelQuality, cho mỗi phẩm khoáng thạch trên hạ phẩm",
+    "settings.salvageRate": "Phần Huyền Thiết và khoáng thạch thu lại khi phân giải",
+    "settings.salvageLevel": "Phần Huyền Thiết đã nâng cấp thu lại khi phân giải",
+    "settings.salvageEdge": "Mỗi phẩm cấp của món phân giải làm khoáng phẩm cao dễ ra hơn, tính như bấy nhiêu cảnh giới",
+    "rare": "Vũ khí dị hệ từ hạng Pháp bảo cần thêm thiên tài địa bảo này",
+    "armor.extra": "Trang bị dùng khoáng alt thay cho ore, cần thêm nguyên liệu theo phẩm cấp",
+    "tools": "Đồ dùng luyện được, khóa là khóa vật phẩm và cũng là khóa khí phổ. rank: theo ranks, count: số món mỗi lần",
+    "ranks": "ore là khoáng chính, vũ khí dị hệ, đai lưng và ngọc bội thì dùng alt. Theo hạng vũ khí từ Pháp khí đến Thần khí, áo mũ giày nhẫn túi thì theo phẩm cấp từ Phàm đến Thiên. chance: tỉ lệ thành công gốc, will: tinh lực, exp: kinh nghiệm khi thành công, items: nguyên liệu, crystals: số tinh thạch cùng hệ, vũ khí vô hệ thì thay bằng Huyền Thiết",
     "weapon.level": "Phẩm luyện khí sư cần có theo cảnh giới của vũ khí",
     "weapon.minutes": "Số phút luyện theo cảnh giới của vũ khí, nhân với time của loại vũ khí",
     "armor.level": "Phẩm luyện khí sư cần có theo phẩm cấp trang bị",
@@ -47,14 +55,19 @@
     "uniqueChance": 0.15,
     "uniqueReach": 1,
     "price": 800,
-    "uniquePrice": 8000
+    "uniquePrice": 8000,
+    "oreChance": 0.03,
+    "oreQuality": 0.3,
+    "salvageRate": 0.4,
+    "salvageLevel": 0.5,
+    "salvageEdge": 3
   },
   "ranks": [
-    { "chance": 0.85, "will": 5, "exp": 2, "crystals": 1, "items": { "huyen_thiet": 3, "tinh_thiet": 3 } },
-    { "chance": 0.75, "will": 8, "exp": 4, "crystals": 2, "items": { "huyen_thiet": 5, "han_thiet": 3, "yeu_dan": 1 } },
-    { "chance": 0.65, "will": 12, "exp": 8, "crystals": 3, "items": { "huyen_thiet": 8, "tinh_kim": 3, "yeu_dan": 2, "dia_mach": 1 } },
-    { "chance": 0.55, "will": 15, "exp": 15, "crystals": 4, "items": { "huyen_thiet": 12, "tien_kim": 3, "yeu_dan": 3, "thien_tinh": 1 } },
-    { "chance": 0.45, "will": 20, "exp": 25, "crystals": 5, "items": { "huyen_thiet": 16, "hon_don_thach": 3, "yeu_dan": 4, "thien_tinh": 1, "cuu_khieu": 1 } }
+    { "ore": "tinh_thiet", "alt": "thanh_dong", "chance": 0.85, "will": 5, "exp": 2, "crystals": 1, "items": { "huyen_thiet": 3, "tinh_thiet": 3 } },
+    { "ore": "han_thiet", "alt": "tu_ngan", "chance": 0.75, "will": 8, "exp": 4, "crystals": 2, "items": { "huyen_thiet": 5, "han_thiet": 3, "yeu_dan": 1 } },
+    { "ore": "tinh_kim", "alt": "huyen_ngoc", "chance": 0.65, "will": 12, "exp": 8, "crystals": 3, "items": { "huyen_thiet": 8, "tinh_kim": 3, "yeu_dan": 2, "dia_mach": 1 } },
+    { "ore": "tien_kim", "alt": "tinh_sa", "chance": 0.55, "will": 15, "exp": 15, "crystals": 4, "items": { "huyen_thiet": 12, "tien_kim": 3, "yeu_dan": 3, "thien_tinh": 1 } },
+    { "ore": "hon_don_thach", "alt": "tu_kim", "chance": 0.45, "will": 20, "exp": 25, "crystals": 5, "items": { "huyen_thiet": 16, "hon_don_thach": 3, "yeu_dan": 4, "thien_tinh": 1, "cuu_khieu": 1 } }
   ],
   "weapon": {
     "level": [1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 8],
@@ -63,7 +76,23 @@
   "armor": {
     "level": [1, 2, 4, 6, 8],
     "minutes": [20, 75, 240, 480, 960],
-    "time": { "ao": 1.2, "mu": 1, "giay": 0.95, "nhan": 0.8, "tui": 0.9 }
+    "time": { "ao": 1.2, "mu": 1, "giay": 0.95, "nhan": 0.8, "tui": 0.9, "dai": 1, "ngoc": 1.1 },
+    "extra": {
+      "dai": [{}, {}, { "hoa_lien": 1 }, { "hoa_lien": 1, "thai_duong": 1 }, { "hoa_lien": 2, "thai_duong": 2 }],
+      "ngoc": [{}, {}, { "nguyet_hoa": 1 }, { "nguyet_hoa": 1, "bo_de": 1 }, { "nguyet_hoa": 2, "bo_de": 2 }]
+    }
+  },
+  "rare": { "loi": "long_lan", "bang": "nguyet_hoa", "phong": "phuong_vu" },
+  "tools": {
+    "dia_hoa_tinh": { "rank": 0, "level": 1, "minutes": 20, "count": 2, "items": { "tinh_thiet": 2, "thach_hoa": 2 } },
+    "ho_lo_phu": { "rank": 1, "level": 2, "minutes": 35, "count": 2, "items": { "thanh_dong": 3, "thach_tho": 2, "yeu_dan": 1 } },
+    "than_hanh": { "rank": 1, "level": 2, "minutes": 35, "count": 2, "items": { "tu_ngan": 2, "thach_phong": 1 } },
+    "phich_lich": { "rank": 1, "level": 3, "minutes": 45, "count": 3, "items": { "tu_ngan": 2, "thach_loi": 2, "thach_hoa": 1 } },
+    "toi_linh": { "rank": 2, "level": 4, "minutes": 90, "count": 2, "items": { "huyen_ngoc": 2, "thach_thuy": 2, "hoa_lien": 1 } },
+    "dan_linh": { "rank": 2, "level": 5, "minutes": 100, "count": 2, "items": { "tinh_kim": 2, "thach_moc": 2, "hoa_lien": 1 } },
+    "tran_tu_linh": { "rank": 2, "level": 4, "minutes": 120, "count": 2, "items": { "huyen_ngoc": 3, "thach_moc": 2, "bo_de": 1 } },
+    "tran_sat": { "rank": 2, "level": 5, "minutes": 120, "count": 2, "items": { "huyen_ngoc": 3, "thach_kim": 2, "thai_duong": 1 } },
+    "tran_ho": { "rank": 2, "level": 5, "minutes": 120, "count": 2, "items": { "huyen_ngoc": 3, "thach_tho": 2, "thai_duong": 1 } }
   },
   "unique": { "chance": -0.05, "level": 1, "time": 1.2, "items": { "long_huyet": 2, "dia_mach": 2 } }
 }

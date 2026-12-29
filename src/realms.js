@@ -2,7 +2,7 @@ import roots from './catalog/linh-can.json' with { type: 'json' };
 import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
 import catalog from './catalog/canh-gioi.json' with { type: 'json' };
 import { config } from './config.js';
-import { BUFFS, ITEMS, pillKey } from './items.js';
+import { BUFFS, ITEMS, formation, pillKey } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { powerBonus } from './powers.js';
 import { ELEMENTS, elementsOf, techniqueBonus } from './techniques.js';
@@ -114,15 +114,17 @@ export const activeBuffs = (row, now) =>
     })
     .filter(({ until }) => until > now);
 
-/** Tốc độ tu luyện theo cảnh giới, linh căn, thể chất, công pháp, thần thông, cấp đột phá, đan và trạng thái xấu. `source` là 'chat', 'voice' hoặc bỏ trống. */
+/** Tốc độ tu luyện theo cảnh giới, linh căn, thể chất, công pháp, thần thông, cấp đột phá, đan, trận bàn và trạng thái xấu. `source` là 'chat', 'voice' hoặc bỏ trống. */
 export function speed(row, now, source = null) {
   const stat = source ? row[SOURCES[source]] * config.stats.speed : 0;
   const buff = activeBuffs(row, now)
     .filter(({ kind }) => kind === 'all' || kind === source)
     .reduce((sum, { rate }) => sum + rate, 0);
+  const array = formation(row, now);
+  const field = array?.stat === 'speed' ? array.amount / 100 : 0;
   const natural = (1 + row.realm * config.realm.speedStep) * rootSpeed(row) * (1 + row.dao_speed / 100);
   const talent = 1 + (techniqueBonus(row).speed + physiqueBonus(row).speed + powerBonus(row, 'speed')) / 100;
-  return natural * talent * (1 + stat) * (1 + buff) * (row.debuff_speed > now ? config.woe.speed : 1);
+  return natural * talent * (1 + stat) * (1 + buff + field) * (row.debuff_speed > now ? config.woe.speed : 1);
 }
 
 /** Các yêu cầu để rời cảnh giới này, ngoài linh khí và đan. */

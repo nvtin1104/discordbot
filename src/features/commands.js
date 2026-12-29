@@ -28,7 +28,6 @@ export const realmChoices = REALMS.map(({ name }, value) => ({ name, value }));
 
 /** Các lệnh dùng chung cho hai bản, dạng JSON của Discord. */
 export const commandData = [
-  { name: 'diemdanh', description: 'Điểm danh hằng ngày để nhận linh thạch và linh khí' },
   {
     name: 'hoso',
     description: 'Xem hồ sơ tu tiên: cảnh giới, linh khí, linh thạch và chỉ số',
@@ -37,13 +36,12 @@ export const commandData = [
   { name: 'thegioi', description: 'Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc' },
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
   { name: 'trangbi', description: 'Xem, thay, nâng cấp, sửa trang bị và ô trang bị' },
-  { name: 'pk', description: 'Mời một thành viên tỉ thí, không mất linh thạch', options: [user('doithu', 'Đối thủ')] },
+  { name: 'tithi', description: 'Mời một thành viên tỉ thí, không mất linh thạch', options: [user('doithu', 'Đối thủ')] },
   { name: 'congphap', description: 'Xem, đổi và mua công pháp tu luyện' },
   { name: 'kynang', description: 'Xem, lắp và mua kỹ năng theo hệ của công pháp' },
-  { name: 'linhcan', description: 'Xem linh căn, dùng phương thuốc để nâng cấp, bổ sung, đổi hoặc loại bỏ hệ' },
   { name: 'cuahang', description: 'Mở cửa hàng đan dược và bùa chú' },
   { name: 'luyendan', description: 'Xem đan phương, độ thông thạo, luyện đan và bật tắt tự luyện' },
-  { name: 'luyenkhi', description: 'Xem 1.000 vũ khí, khí phổ, luyện vũ khí và trang bị' },
+  { name: 'luyenkhi', description: 'Luyện vũ khí, trang bị, đồ dùng; xem kho khoáng và phân giải' },
   { name: 'thiendao', description: 'Xem nhật ký Thiên Đạo: lịch luyện, luyện đan, luyện khí, đấu giá, cơ duyên' },
   { name: 'tuido', description: 'Xem túi đồ, dùng đan dược và bán vật phẩm nhặt được' },
   {

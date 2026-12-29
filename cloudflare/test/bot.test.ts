@@ -98,6 +98,13 @@ async function setup(
 	const stub = exports.DiscordBot.getByName(name);
 	await runInDurableObject(stub, async (_instance, { storage }) => {
 		const store = openStore(storage, () => 0.5);
+		// Coi như đã điểm danh, để tin tự điểm danh không chen vào các test khác. Xem `fresh`.
+		for (const id of ["101", "102", "201", "202", "203"]) {
+			storage.sql.exec(
+				"INSERT INTO members (guild_id, user_id, last_day) VALUES ('1', ?, '9999-12-31')",
+				id,
+			);
+		}
 		const rest = new FakeRest();
 		const newXiDach = () =>
 			new XiDach(store, storage.kv, rest, () => {
@@ -141,6 +148,8 @@ async function setup(
 	});
 }
 
+/** Cho mọi người được tự điểm danh lại từ đầu. */
+const fresh = (storage: DurableObjectStorage) => storage.sql.exec("DELETE FROM members");
 const authorized = (headers?: HeadersInit) =>
 	isAuthorized(new Request("https://x/import", { headers }), "dung");
 const handId = (reply: string): string => /xidach:hit:(\w+)/.exec(reply)?.[1] ?? "";
@@ -158,10 +167,10 @@ describe("lệnh", () => {
 		});
 	});
 
-	it("điểm danh một lần mỗi ngày, xem hồ sơ và bảng xếp hạng", async () => {
-		await setup("checkin", async ({ run }) => {
-			expect(await run("101", "diemdanh")).toMatch(/100 linh thạch/);
-			expect(await run("101", "diemdanh")).toMatch(/đã điểm danh/);
+	it("tự điểm danh một lần mỗi ngày, xem hồ sơ và bảng xếp hạng", async () => {
+		await setup("checkin", async ({ run, storage }) => {
+			fresh(storage);
+			expect(await run("101", "hoso")).toMatch(/tự động điểm danh, nhận \*\*100 linh thạch/);
 			expect(await run("101", "hoso")).toMatch(/Luyện Khí tầng 1/);
 			expect(await run("101", "top", [{ name: "loai", value: "linhthach" }])).toMatch(
 				/<@101>: 100 linh thạch/,
@@ -170,20 +179,20 @@ describe("lệnh", () => {
 	});
 
 	it("chỉ nhận lệnh ở kênh bot, trừ /caidat", async () => {
-		await setup("gate", async ({ bot, run, store }) => {
+		await setup("gate", async ({ bot, run, store, storage }) => {
 			expect(await run("101", "caidat", sub("kenh", [{ name: "kenh", value: "12" }]))).toMatch(
 				/chưa có quyền/,
 			);
 			expect(await run("101", "caidat", sub("kenh", [{ name: "kenh", value: "11" }]))).toMatch(
 				/Đã đặt/,
 			);
-			expect(await run("101", "diemdanh")).toMatch(/Hãy dùng lệnh ở <#11>/);
-			expect(store.getMember("1", "101").points).toBe(0);
+			expect(await run("101", "hoso")).toMatch(/Hãy dùng lệnh ở <#11>/);
 			expect(await run("101", "caidat", sub("xem"))).toMatch(/<#11>/);
-			expect(await run("101", "diemdanh", [], "11")).toMatch(/thành công/);
+			fresh(storage);
+			expect(await run("101", "hoso", [], "11")).toMatch(/tự động điểm danh/);
 			await bot.dispatch("CHANNEL_DELETE", { id: "11", guild_id: "1", type: 0 });
 			// Người thứ hai điểm danh nên tin cuối cùng là tin báo máy chủ đủ mục tiêu.
-			expect(await run("102", "diemdanh")).toMatch(/Đủ \*\*2 người\*\* điểm danh/);
+			expect(await run("102", "hoso")).toMatch(/Đủ \*\*2 người\*\* điểm danh/);
 			expect(store.getMember("1", "102").streak).toBe(1);
 		});
 	});
@@ -270,10 +279,11 @@ describe("linh khí", () => {
 	});
 
 	it("gán role mốc khi điểm danh", async () => {
-		await setup("milestone", async ({ rest, run, store }) => {
+		await setup("milestone", async ({ rest, run, store, storage }) => {
 			store.setRealmRole("1", 0, "51");
 			store.setRealmRole("1", 1, "53");
-			await run("101", "diemdanh");
+			fresh(storage);
+			await run("101", "hoso");
 			const roles = rest.sent.filter(({ to }) => to.includes("/roles/"));
 			expect(roles.map(({ to }) => to)).toEqual(["/guilds/1/members/101/roles/51"]);
 		});
@@ -394,7 +404,7 @@ describe("tính năng dùng chung", () => {
 			bot.membersIntent = true;
 			await bot.dispatch("GUILD_MEMBER_ADD", { guild_id: "1", user, roles: [] });
 			expect(text(rest.last)).not.toMatch(/100 linh thạch/);
-			expect(store.getMember("1", "300").points).toBe(100);
+			expect(store.getMember("1", "300").points).toBe(200); // quà chào mừng và điểm danh, mỗi thứ một lần
 		});
 	});
 
@@ -479,6 +489,7 @@ describe("reset dữ liệu", () => {
 describe("nhập dữ liệu", () => {
 	it("chỉ nhập khi chưa có thành viên", async () => {
 		await setup("import", async ({ storage, store }) => {
+			fresh(storage);
 			const member = { guild_id: "1", user_id: "5", xp: 50, points: 100, streak: 1 };
 			const data: ImportData = {
 				members: [{ ...member, last_day: "2026-12-28", last_message_at: 0 }],
@@ -579,7 +590,7 @@ describe("trợ lý AI", () => {
 				const request = rest.request.bind(rest);
 				rest.request = async (method, path, body) => {
 					const result = await request(method, path, body);
-					const registered: DiscordJson = JSON.parse('[{ "id": "88", "name": "diemdanh" }]');
+					const registered: DiscordJson = JSON.parse('[{ "id": "88", "name": "hoso" }]');
 					return path.endsWith("/guilds/1/commands") ? registered : result;
 				};
 				const allow = String((1n << 10n) | (1n << 11n) | (1n << 31n));
@@ -591,9 +602,9 @@ describe("trợ lý AI", () => {
 					item.id === "10" ? { ...item, permission_overwrites: deny } : item,
 				);
 				await target.dispatch("GUILD_CREATE", { ...guild, roles, channels });
-				const typed = { content: "/diemdanh <@999>" };
+				const typed = { content: "/hoso <@999>" };
 				await target.dispatch("MESSAGE_CREATE", message(typed));
-				expect(text(rest.last)).toContain("</diemdanh:88>");
+				expect(text(rest.last)).toContain("</hoso:88>");
 				await target.dispatch("MESSAGE_CREATE", message({ ...typed, member: { roles: ["51"] } }));
 				expect(text(rest.last)).toContain("Use Application Commands");
 			},

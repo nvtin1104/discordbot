@@ -155,7 +155,7 @@ test('/xidach: hết giờ tự kết thúc, lỗi gửi tin thì hoàn cược'
 test('chỉ nhận lệnh ở kênh bot, trừ /caidat', () => {
   const store = openStore(':memory:');
   const guild = makeGuild();
-  const check = (channelId, commandName = 'diemdanh', parentId = null) =>
+  const check = (channelId, commandName = 'hoso', parentId = null) =>
     requiredChannel(store, { guild, guildId: 'g', channelId, commandName, channel: { parentId } });
   assert.equal(check('chat'), null); // chưa đặt kênh
   store.setChannel('g', 'bot');
@@ -163,6 +163,6 @@ test('chỉ nhận lệnh ở kênh bot, trừ /caidat', () => {
   guild.channels.cache.set('bot', {});
   assert.equal(check('chat'), 'bot');
   assert.equal(check('bot'), null);
-  assert.equal(check('chu-de', 'diemdanh', 'bot'), null);
+  assert.equal(check('chu-de', 'hoso', 'bot'), null);
   assert.equal(check('chat', 'caidat'), null);
 });

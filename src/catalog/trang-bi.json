@@ -52,6 +52,20 @@
       "size": 2,
       "capacity": 20,
       "names": ["Túi Vải", "Túi Gấm Linh Tơ", "Huyền Thú Nang", "Địa Tàng Nang", "Càn Khôn Đại"]
+    },
+    "dai": {
+      "name": "Đai lưng",
+      "emoji": "🎗️",
+      "size": 2,
+      "bonus": { "hp": 2.5, "defense": 1.5 },
+      "names": ["Đai Vải Thô", "Thanh Ti Đái", "Huyền Giao Đái", "Địa Giáp Đái", "Cửu Long Đái"]
+    },
+    "ngoc": {
+      "name": "Ngọc bội",
+      "emoji": "📿",
+      "size": 1,
+      "bonus": { "energy": 4, "crit": 0.3 },
+      "names": ["Bạch Ngọc Bội", "Thanh Linh Bội", "Huyền Nguyệt Bội", "Địa Linh Bội", "Thiên Cơ Bội"]
     }
   },
   "lureSlot": { "name": "Đan dụ yêu", "emoji": "🍡" },

@@ -1,7 +1,7 @@
 import catalog from './catalog/chien-dau.json' with { type: 'json' };
 import { config } from './config.js';
 import { gearBonus } from './gear.js';
-import { battlePill } from './items.js';
+import { battlePill, formation } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { powerBonus, powerEffects } from './powers.js';
 import { REALMS, STAGES, progressOf } from './realms.js';
@@ -31,7 +31,8 @@ export function fighter(row, now = Date.now()) {
   const physique = physiqueBonus(row);
   const passive = (key) => row.passives.reduce((sum, name) => sum + (SKILLS[name].bonus[key] ?? 0), 0);
   const pill = battlePill(row, now);
-  const extra = (key) => ((pill?.stat === key ? pill.amount : 0) + (row[`dao_${key}`] ?? 0) + (technique[key] ?? 0) + (physique[key] ?? 0) + passive(key) + powerBonus(row, key) + gearBonus(row, key)) / 100;
+  const array = formation(row, now);
+  const extra = (key) => ((pill?.stat === key ? pill.amount : 0) + (array?.stat === key ? array.amount : 0) + (row[`dao_${key}`] ?? 0) + (technique[key] ?? 0) + (physique[key] ?? 0) + passive(key) + powerBonus(row, key) + gearBonus(row, key)) / 100;
   const weapon = row.gear.find(({ slot, durability }) => slot === 'vu_khi' && durability > 0);
   const spirit = weapon ? spiritSkill(weapon) : null;
   const weak = row.debuff_combat > now ? config.woe.combat : 1;

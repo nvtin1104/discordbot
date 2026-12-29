@@ -29,7 +29,10 @@ export function createShop({ store, api, report, heaven }) {
   });
 
   function bagView(guildId, userId, note = '') {
-    const bag = store.bag(guildId, userId);
+    const all = store.bag(guildId, userId);
+    // Khoáng thạch có nhiều phẩm nên xem và bán riêng ở /luyenkhi.
+    const bag = all.filter(({ item }) => !ITEMS[item].purity);
+    const ores = all.filter(({ item }) => ITEMS[item].purity).reduce((sum, { count }) => sum + count, 0);
     const usable = bag.filter(({ item }) => ITEMS[item].use);
     const loot = bag.filter(({ item }) => ITEMS[item].sell);
     const { used, capacity, loose } = store.gear(guildId, userId);
@@ -44,6 +47,7 @@ export function createShop({ store, api, report, heaven }) {
     const listed = lines.map(({ text }) => text);
     while (listed.join('\n').length > 3400) listed.pop();
     if (listed.length < lines.length) listed.push(`... và ${lines.length - listed.length} loại khác`);
+    if (ores) listed.push(`⛏️ Khoáng thạch ×**${number(ores)}**: xem và bán ở \`/luyenkhi\`, nút Kho & phân giải`);
     if (loose.length) listed.push(`🧰 Trang bị chưa mặc ×**${loose.length}** (kích thước ${loose.reduce((sum, { slot }) => sum + SLOTS[slot].size, 0)}): xem ở \`/trangbi\``);
     return {
       embeds: [
@@ -150,14 +154,16 @@ export function createShop({ store, api, report, heaven }) {
         limit: ITEMS[item].use?.will
           ? `Hôm nay bạn đã dùng đủ ${config.journey.pillsPerDay} viên ${label}, hãy nghỉ ngơi.`
           : `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
-        active: ITEMS[item].use?.battle
+        active: ITEMS[item].use?.formation
+          ? 'Đang có trận pháp vận hành, hết tác dụng mới bày trận khác được.'
+          : ITEMS[item].use?.battle
           ? 'Mỗi lúc chỉ dùng được một loại đan chiến đấu, và không dùng được phẩm thấp hơn viên đang có tác dụng.'
           : `${ITEMS[ITEMS[item].base ?? item].name.replace(/ phẩm 1$/, '')} đang có tác dụng, chưa dùng thêm được.`,
         useless: {
           hoi_luc: 'Tinh lực đang đầy, chưa cần dùng.',
           thanh_tam: 'Bạn không có trạng thái xấu nào, chưa cần dùng.',
           hoan_cot: 'Phẩm này không có thể chất khác để đổi. Thể chất phẩm khác chỉ đến từ cơ duyên.',
-          tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được, hãy dùng phương thuốc ở `/linhcan`.',
+          tay_tuy: 'Ngũ linh căn đã có đủ năm hệ nên không đổi được, hãy dùng phương thuốc ở `/hoso`, mục Thể chất & linh căn.',
         }[ITEMS[item].base ?? item] ?? 'Công pháp này đã đại thành, dùng thêm không có tác dụng.',
       };
       let note = notes[result.status];
@@ -166,7 +172,7 @@ export function createShop({ store, api, report, heaven }) {
         note = `Đã dùng ${label}, nhận **${number(amount)} linh khí**. Hiện tại: **${realmName(realm, after)}**.`;
       } else if (result.status === 'ok') {
         const { use } = ITEMS[item];
-        note = use.buff || use.battle
+        note = use.buff || use.battle || use.formation
           ? `Đã dùng ${label}, ${ITEMS[item].note}. Hết tác dụng <t:${Math.ceil(result.until / 1000)}:R>.`
           : use.root
           ? `Đã dùng ${label}, linh căn mới: **${rootLabel(result.row)}**.`

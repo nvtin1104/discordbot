@@ -51,10 +51,11 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
   const owner = (row) => [row.guild_id, row.user_id];
   const all = (row) =>
     sql('SELECT * FROM gear WHERE guild_id = ? AND user_id = ? ORDER BY grade DESC, level DESC, id').all(...owner(row));
-  const insert = (row, { slot, grade, model = null, spirit = 0, skill = null }, worn = 0) =>
-    sql('INSERT INTO gear (guild_id, user_id, slot, grade, durability, worn, model, spirit, skill) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      ...owner(row), slot, grade, maxDurability({ grade, model }), worn, model, spirit, skill,
+  const insert = (row, { slot, grade, level = 0, model = null, spirit = 0, skill = null }, worn = 0) =>
+    sql('INSERT INTO gear (guild_id, user_id, slot, grade, level, durability, worn, model, spirit, skill) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      ...owner(row), slot, grade, level, maxDurability({ grade, model }), worn, model, spirit, skill,
     );
+  const find = (row, id) => all(row).find((item) => item.id === Number(id));
   const setWorn = (id, worn) => sql('UPDATE gear SET worn = ? WHERE id = ?').run(worn, id);
 
   /** Gắn đồ đang mặc vào `row`. Người chưa từng có đồ được phát bộ cơ bản. */
@@ -85,9 +86,9 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
     return fits;
   }
 
-  /** Một vũ khí mới, có thể sinh linh tính tùy hạng và phẩm chất: { slot, grade, model, spirit, skill }. */
-  function mint(model, grade) {
-    const awake = WEAPONS[model].unique || random() < classOf(model).spirit[grade];
+  /** Một vũ khí mới, có thể sinh linh tính tùy hạng và phẩm chất: { slot, grade, model, spirit, skill }. `more` cộng vào tỉ lệ sinh linh tính. */
+  function mint(model, grade, more = 0) {
+    const awake = WEAPONS[model].unique || random() < classOf(model).spirit[grade] + more;
     const pool = spiritPool(model);
     return { slot: 'vu_khi', grade, model, spirit: Number(awake), skill: awake ? pool[Math.floor(random() * pool.length)] : null };
   }
@@ -96,7 +97,15 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
   function gain(row, piece, force = false) {
     const left = !force && freeSpace(row) < SLOTS[piece.slot].size;
     if (!left) insert(row, piece);
-    return { ...piece, level: 0, left };
+    return { ...piece, level: piece.level ?? 0, left };
+  }
+
+  /** Bỏ hẳn một món không mặc. Trả về món đó, hoặc null nếu không có. */
+  function discard(row, id) {
+    const item = find(row, id);
+    if (!item || item.worn) return null;
+    sql('DELETE FROM gear WHERE id = ?').run(item.id);
+    return item;
   }
 
   /** Khí linh của vũ khí đang dùng lớn lên sau một trận. */
@@ -154,10 +163,9 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
       ensure(guildId, userId);
       return work(read(guildId, userId), ...rest);
     });
-  const find = (row, id) => all(row).find((item) => item.id === Number(id));
 
   return {
-    attach, stow, gain, wear, mint, nurture,
+    attach, stow, gain, wear, mint, nurture, discard,
     freeSpace,
     methods: {
       /** { row, worn, loose, used, capacity, ore, lures: [{ item, count }] }. */
@@ -248,9 +256,8 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
 
       /** Bán một món không mặc: { status: 'none' | 'ok', item, points }. */
       sellGear: withRow((row, id) => {
-        const item = find(row, id);
-        if (!item || item.worn) return { status: 'none' };
-        sql('DELETE FROM gear WHERE id = ?').run(item.id);
+        const item = discard(row, id);
+        if (!item) return { status: 'none' };
         const points = sellPrice(item);
         addPoints(...owner(row), points, `Bán ${gearName(item)}`);
         return { status: 'ok', item, points };

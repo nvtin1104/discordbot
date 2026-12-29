@@ -1,10 +1,13 @@
 import { fight, fighter, monster } from './combat.js';
 import { config } from './config.js';
 import { LURES, SLOTS } from './gear.js';
+import { ITEMS, oreKey, oreWeights } from './items.js';
 import { luckOf } from './physiques.js';
 import { WEAPON_ELEMENTS, WEAPON_TYPES, weaponKey } from './weapons.js';
 
-export const ARMOR = ['vu_khi', 'ao', 'mu', 'giay'];
+export const ARMOR = ['vu_khi', 'ao', 'mu', 'giay', 'dai', 'ngoc'];
+/** Tự ném khi gặp yêu thú mạnh. */
+const BOMB = 'phich_lich';
 
 /** Tinh lực hiện có và lúc hồi đầy: { now, max, fullAt }. */
 export function willOf(row, now) {
@@ -30,7 +33,7 @@ export const fleeChance = (row, kind, now) => {
 
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
-  const { transaction, ensure, addPoints, random, between, pick, read, update } = tools;
+  const { transaction, ensure, addPoints, random, between, pick, read, update, takeItem } = tools;
   const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, readFormula, readBlueprint, market, sealed } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
 
@@ -50,10 +53,11 @@ export function createJourney(tools) {
     const realm = between(Math.max(0, row.realm - 1), row.realm);
     return gear.gain(row, gear.mint(weaponKey(any(Object.keys(WEAPON_TYPES)), any(WEAPON_ELEMENTS), realm), grade));
   }
-  /** Bốc một nguyên liệu theo bảng { khóa: { weight, realm, min, max } }, cảnh giới càng cao càng dễ gặp loại hiếm. */
+  /** Bốc một nguyên liệu theo bảng { khóa: { weight, realm, min, max } }, cảnh giới càng cao càng dễ gặp loại hiếm và khoáng phẩm chất tốt. */
   function gather(row, table) {
-    const item = pick(Object.entries(table).map(([key, { weight, realm }]) => [key, weight + realm * row.realm]));
-    const count = between(table[item].min, table[item].max);
+    const base = pick(Object.entries(table).map(([key, { weight, realm }]) => [key, weight + realm * row.realm]));
+    const count = between(table[base].min, table[base].max);
+    const item = ITEMS[base].purity ? oreKey(base, Number(pick(oreWeights(row.realm)))) : base;
     gear.stow(row, item, count);
     return { item, count };
   }
@@ -65,10 +69,12 @@ export function createJourney(tools) {
     const me = { ...battler(row, now), delay: surprised || ambush ? 1 : 0 };
     const enemy = monster(row, kind, random, name);
     if (ambush) enemy.attack = Math.round(enemy.attack * ambushAttack);
+    const bombed = kind !== 'thuong' && takeItem(...owner(row), BOMB);
+    if (bombed) enemy.hp = Math.round(enemy.hp * (1 - ITEMS[BOMB].strike));
     const { win, left, rounds, used } = fight(me, enemy, random);
     spendPills(row, used[0]);
     gear.nurture(row, win);
-    const result = { kind, me, enemy, left, rounds, win, used: used[0] };
+    const result = { kind, me, enemy, left, rounds, win, used: used[0], bombed };
     if (!win) {
       tire(row, lostWill, now);
       result.broken = [...gear.wear(row, ARMOR, gearWearLost), ...gear.wear(row, ['nhan', 'tui'], 1)];

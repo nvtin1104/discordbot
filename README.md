@@ -20,17 +20,15 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 
 | Lệnh | Công dụng |
 |---|---|
-| `/diemdanh` | Điểm danh mỗi ngày, đổi ngày lúc 0h giờ Việt Nam |
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
 | `/dotpha` | Xem yêu cầu và đột phá, chọn 3 loại Trúc Cơ và 9 phẩm Kim Đan |
 | `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
-| `/pk doithu` | Mời một người tỉ thí, trận đấu hiện dần từng lượt, không mất linh thạch |
+| `/tithi doithu` | Mời một người tỉ thí, trận đấu hiện dần từng lượt, không mất linh thạch |
 | `/congphap` | Xem, đổi và mua công pháp |
 | `/kynang` | Xem, lắp và mua kỹ năng |
-| `/linhcan` | Xem linh căn, dùng phương thuốc để thay đổi |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
 | `/luyendan` | Xem đan phương và độ thông thạo, khai lò, bật tắt tự luyện |
-| `/luyenkhi` | Xem 1.000 vũ khí và khí phổ, luyện vũ khí và trang bị |
+| `/luyenkhi` | Xem vũ khí và khí phổ, luyện vũ khí, trang bị, đồ dùng; xem và bán khoáng thạch, phân giải trang bị |
 | `/thiendao` | Nhật ký Thiên Đạo của cả máy chủ hoặc của riêng bạn |
 | `/tuido` | Xem sức chứa, dùng đan dược, bán vật phẩm nhặt được |
 | `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
@@ -108,7 +106,7 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 
 **Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp, từ Phàm Trần đến Đại Đạo Viên Mãn. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh Thiên Đạo hoặc kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
 
-**Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/linhcan`:
+**Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/hoso`, mục Thể chất & linh căn:
 
 | Phương thuốc | Tác dụng | Dị vật |
 |---|---|---|
@@ -224,12 +222,12 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 |---|---|
 | Yêu thú chặn đường, đủ sức thì tự đánh, không thì tự bỏ trốn, trốn hụt thì bị đánh trước | 29% |
 | Dược liệu | 10% |
-| Linh thạch | 13% |
+| Linh thạch | 10% |
 | Bị tập kích: không chạy được, yêu thú ra đòn trước | 11% |
 | Vật phẩm: Linh Thảo, Huyền Thiết, thiên tài địa bảo hoặc vật phẩm cơ duyên | 9% |
 | Yên bình, được ít linh khí | 9% |
 | Đan phương vô chủ, tự học | 5% |
-| Mỏ khoáng: khoáng thạch luyện khí, 25% có thêm khí phổ | 5% |
+| Mỏ khoáng: khoáng thạch luyện khí 4 phẩm chất, 25% có thêm khí phổ | 8% |
 | Thương nhân lang thang | 4% |
 | Trang bị | 4% |
 | Phiên đấu giá | 1% |
@@ -261,14 +259,16 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 | Giày | +1,8% tốc đánh, +0,7% né đòn |
 | Nhẫn trữ vật | +30 sức chứa |
 | Túi trữ vật | +20 sức chứa |
+| Đai lưng | +2,5% HP, +1,5% thủ |
+| Ngọc bội | +4% linh lực, +0,3% chí mạng |
 | Đan dụ yêu | Mang 5 viên, thêm 1 mỗi cấp ô |
 
 - **Phẩm cấp:** Phàm, Hoàng, Huyền, Địa, Thiên, chỉ số nhân ×1, ×2, ×3, ×4, ×6, sức chứa nhân ×1, ×1,5, ×2, ×3, ×4. Phàm phẩm mua 150 linh thạch ở `/cuahang`, phẩm cao rơi khi lịch luyện hoặc tự luyện. Mặc mới Huyền, Địa, Thiên phẩm cần Trúc Cơ, Nguyên Anh, Luyện Hư; đồ đang mặc thì giữ được.
 - **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô không mất khi chết.
 - **Độ bền:** từ 120 (Phàm) đến 340 (Thiên), vũ khí hạng cao bền hơn tới ×3. Đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
-- **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, vũ khí 4, mũ và giày 3, túi 2, còn lại 1; khoáng thạch 0). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
+- **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, vũ khí 4, mũ và giày 3, túi và đai lưng 2, còn lại 1; khoáng thạch 0). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
 
-**Vũ khí:** có đúng 1.000 món: 12 loại (Kiếm, Đao, Thương, Côn, Phủ, Cung, Phiến, Chung, Ấn, Cầm, Kính, Tháp) × 13 cảnh giới × 6 hệ, cộng 64 món độc bản. Xem hết ở `/luyenkhi`. Chưa đủ cảnh giới của món đó thì không dùng được.
+**Vũ khí:** có 1.468 món: 12 loại (Kiếm, Đao, Thương, Côn, Phủ, Cung, Phiến, Chung, Ấn, Cầm, Kính, Tháp) × 13 cảnh giới × 9 hệ, cộng 64 món độc bản. Xem hết ở `/luyenkhi`. Chưa đủ cảnh giới của món đó thì không dùng được.
 
 | Hạng | Cảnh giới | Linh tính khi ra lò | Thời gian luyện |
 |---|---|---|---|
@@ -279,13 +279,28 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 | Thần khí | Đại La, Đạo Tổ | 30–100% | 16–30 giờ |
 
 - **Chỉ số** theo loại, mỗi cảnh giới +5%, nhân tiếp phẩm cấp, cấp nâng và cấp ô như trang bị khác. Cùng hệ với công pháp chủ tu thì ×1,15. Món độc bản ×1,25.
+- **Dị hệ:** Lôi (+0,4% chí mạng), Băng (+0,2% giảm thương), Phong (+0,4% tốc đánh), cộng vào chỉ số gốc của loại vũ khí. Cộng hưởng với công pháp hệ gốc: Kim, Thủy, Mộc.
 - **Linh tính:** vũ khí có khí linh được thêm một kỹ năng: chiêu tự tung (30 linh lực, hồi 5 lượt) hoặc bị động như hút máu, phản đòn, khiên, xuyên thủ, trảm sát, hồi sinh. Món độc bản luôn có và mang tên kỹ năng riêng. Khí linh lớn lên qua các trận với yêu thú, 5 bậc: Sơ Khai, Thông Linh, Hữu Thức, Hóa Hình, Nhân Khí Hợp Nhất, mỗi bậc +8%.
 
-**Luyện khí** ở `/luyenkhi`: chọn khí phổ, cảnh giới (hoặc phẩm cấp) và hệ rồi khai lò.
+**Luyện khí** ở `/luyenkhi`: chọn khí phổ, cảnh giới (hoặc phẩm cấp) và hệ, bỏ thêm phụ trợ nếu muốn, rồi khai lò.
 
-- **Khí phổ:** 17 quyển thường (mỗi loại vũ khí và mỗi ô trang bị một quyển) và 64 bản vẽ độc bản. Ai cũng biết sẵn Kiếm và Y phục. Loại khác có ở mỏ khoáng, cơ duyên, thương nhân; bản vẽ độc bản chỉ gặp khi cảnh giới đủ gần, hoặc mua ở đấu giá.
-- **Luyện khí sư:** 9 phẩm. Phẩm và độ thông thạo từng khí phổ tăng tỉ lệ thành công, dễ ra vũ khí phẩm cấp cao và luyện nhanh hơn. Áo, mũ, giày, nhẫn, túi luôn ra đúng phẩm cấp đã chọn.
-- **Nguyên liệu:** Huyền Thiết, khoáng thạch theo hạng (Tinh Thiết, Vạn Niên Hàn Thiết, Thái Ất Tinh Kim, Cửu Thiên Tiên Kim, Hỗn Độn Thạch), tinh thạch theo hệ, từ Linh khí cần thêm Yêu Đan và thiên tài địa bảo. Hỏng thì mất nguyên liệu.
+- **Khí phổ:** 28 quyển thường (mỗi loại vũ khí, mỗi ô trang bị và mỗi đồ dùng một quyển) và 64 bản vẽ độc bản. Ai cũng biết sẵn Kiếm và Y phục. Loại khác có ở mỏ khoáng, cơ duyên, thương nhân; bản vẽ độc bản chỉ gặp khi cảnh giới đủ gần, hoặc mua ở đấu giá.
+- **Luyện khí sư:** 9 phẩm. Phẩm và độ thông thạo từng khí phổ tăng tỉ lệ thành công, dễ ra vũ khí phẩm cấp cao và luyện nhanh hơn. Trang bị khác vũ khí luôn ra đúng phẩm cấp đã chọn.
+- **Nguyên liệu:** Huyền Thiết, khoáng thạch theo hạng (Tinh Thiết, Vạn Niên Hàn Thiết, Thái Ất Tinh Kim, Cửu Thiên Tiên Kim, Hỗn Độn Thạch), tinh thạch theo hệ, từ Linh khí cần thêm Yêu Đan và thiên tài địa bảo. Vũ khí dị hệ, đai lưng và ngọc bội dùng khoáng khác: Thanh Đồng Khoáng, Tử Tinh Ngân, Huyền Minh Ngọc, Tinh Thần Sa, Hồng Mông Tử Kim; phẩm cao cần thêm thiên tài địa bảo riêng. Hỏng thì mất nguyên liệu.
+- **Phẩm chất khoáng:** hạ, trung, thượng, cực phẩm, bán được ×1, ×2, ×4, ×10. Phẩm nào cũng dùng được, khoáng có từ trước là hạ phẩm. Tính trung bình các khoáng đã bỏ vào lò, mỗi phẩm trên hạ phẩm: +3% thành công, dễ ra vũ khí phẩm cao hơn, đồ ra lò có sẵn thêm một cấp nâng (đồ dùng thì ra thêm nửa món). Mặc định dùng phẩm thấp trước, chọn được phẩm cao trước. Cảnh giới cao thì dễ đào được khoáng tốt. Huyền Thiết không chia phẩm.
+- **Phụ trợ,** bỏ được nhiều loại một lúc, mỗi loại một món:
+
+| Phụ trợ | Tác dụng |
+|---|---|
+| Địa Hỏa Tinh | +10% thành công |
+| Hộ Lô Phù | Hỏng thì giữ lại 70% nguyên liệu |
+| Thần Hành Hỏa Phù | Bớt 30% thời gian |
+| Tôi Linh Dịch | Tính như khoáng tốt hơn một phẩm |
+| Dẫn Linh Hương | +20% sinh linh tính, chỉ cho vũ khí thường từ Pháp bảo |
+
+- Địa Hỏa Tinh và Hộ Lô Phù có bán ở `/cuahang`. Cả năm loại tự luyện được, hoặc nhặt từ cơ duyên; ba loại sau thương nhân cũng bán.
+- **Đồ dùng khác:** Phích Lịch Châu để trong túi, tự ném khi gặp tinh anh hoặc Yêu Vương, lấy ngay 15% HP. Trận bàn dùng ở `/tuido`, kéo dài 4 giờ, mỗi lúc một trận: Tụ Linh (+30% tốc độ tu luyện), Sát Phạt (+8% công), Hộ Sơn (+10% thủ).
+- **Phân giải:** nút "Kho & phân giải" ở `/luyenkhi`, chọn được nhiều món không mặc một lúc. Thu lại 40% Huyền Thiết và khoáng thạch theo công thức của món đó cùng 50% Huyền Thiết đã nâng cấp; phẩm cấp càng cao càng dễ ra khoáng tốt. Không thu lại Yêu Đan và thiên tài địa bảo. Trang này cũng để xem và bán khoáng thạch.
 
 **Cơ duyên:** khi nhắn tin hoặc treo voice tối đa 8 lần mỗi ngày có thể nhặt được 1–3 vật phẩm (45%), linh thạch (40%), hoặc gặp **đại năng chỉ điểm** (15%) được 8.000–120.000 linh khí nhân với tốc độ tu luyện. Ai gặp thì người đó nhận trọn, không chia cho người khác. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
@@ -311,6 +326,7 @@ Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo
 
 ## Linh thạch
 
+- **Tự điểm danh:** không có lệnh. Lần đầu trong ngày (đổi ngày lúc 0h giờ Việt Nam) một người vào máy chủ, nhắn tin, treo voice hoặc dùng lệnh, nút của bot thì được điểm danh, báo ở kênh Thiên Đạo, chưa có thì ở kênh đang chat hoặc kênh bot.
 - Điểm danh 100, thêm 10 cho mỗi ngày liên tiếp (tối đa thêm 100). Lên tầng mới được 40 × thứ tự cảnh giới.
 - **Mốc chuỗi:** điểm danh liên tiếp 7, 30, 100 ngày được thưởng thêm 200, 1.000, 5.000 linh thạch.
 - **Chuỗi máy chủ:** mỗi ngày đủ số người điểm danh (mặc định 2) thì chuỗi tăng 1 và mỗi người đã điểm danh được 20 linh thạch, thêm 5 cho mỗi ngày của chuỗi (tối đa 100). Người điểm danh sau đó trong ngày cũng được nhận.
@@ -322,8 +338,8 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | File | Nội dung |
 |---|---|
 | `luyen-dan.json` | Phẩm đan sư, thông thạo, tự luyện, độ hiếm và đan phương |
-| `luyen-khi.json` | Phẩm luyện khí sư, thông thạo, nguyên liệu và thời gian luyện khí |
-| `vu-khi.json` | 1.000 vũ khí, hạng, linh tính và kỹ năng khí linh |
+| `luyen-khi.json` | Phẩm luyện khí sư, thông thạo, nguyên liệu, thời gian luyện khí, đồ dùng luyện được và phân giải |
+| `vu-khi.json` | 1.468 vũ khí, hạng, dị hệ, linh tính và kỹ năng khí linh |
 | `giao-dich.json` | Hàng và giá của thương nhân, đấu giá |
 | `vat-pham.json` | Đan dược, bùa, dị vật, nguyên liệu và giá |
 | `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, động phủ, truyền thừa, tẩy thể, thí luyện, kiếp nạn, cơ duyên nhận thể chất và linh căn |

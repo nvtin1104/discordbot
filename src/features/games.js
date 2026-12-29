@@ -46,7 +46,7 @@ export function createGames({ store, api, roll = rollDice, newDeck = () => undef
       interaction,
       status === 'busy'
         ? 'Bạn đang ở trong một ván nhóm chưa xong.'
-        : `Bạn không đủ linh thạch, hiện có **${number(points)}**. Dùng /diemdanh để nhận thêm.`,
+        : `Bạn không đủ linh thạch, hiện có **${number(points)}**. Mỗi ngày hoạt động lần đầu được tự điểm danh nhận thêm.`,
     );
   }
 

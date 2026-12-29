@@ -1,7 +1,11 @@
 import { config } from './config.js';
-import { BLUEPRINTS, COMMON_BLUEPRINTS, forgeChance, forgeGrades, forgeLevel, forgeMastery, isUnique, planOf } from './forge.js';
+import {
+  BLUEPRINTS, COMMON_BLUEPRINTS, NO_BOOST, RICH, armorTarget, forgeBoost, forgeChance, forgeGrades, forgeLevel, forgeMastery, gatherOres, isUnique,
+  pickedAids, planOf,
+} from './forge.js';
 import { craftMs } from './furnaceStore.js';
 import { SLOTS, sizeOf } from './gear.js';
+import { ITEMS, oreKey, oreWeights } from './items.js';
 import { tired, willOf } from './journeyStore.js';
 import { WEAPONS } from './weapons.js';
 
@@ -16,7 +20,7 @@ const SCHEMA = `
 `;
 
 /** Khí phổ và luyện khí. Nhận các hàm chung từ cultivationStore.js. */
-export function createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, takeItem, gear, furnace }) {
+export function createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace }) {
   db.exec(SCHEMA);
 
   /** Khí phổ đã biết: Map khóa -> số lần luyện, theo thứ tự danh mục. */
@@ -50,35 +54,67 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
     return pool[Math.floor(random() * pool.length)];
   }
 
-  /** Vì sao chưa luyện được: 'level' | 'items' | 'will' | 'full', hoặc null nếu luyện được. */
-  function blocked(row, { level, items, will, piece }, now) {
+  const stockOf = (row) => Object.fromEntries(bagOf(row.guild_id, row.user_id).map(({ item, count }) => [item, count]));
+
+  /** Vì sao chưa luyện được: 'level' | 'items' | 'aid' | 'will' | 'full', hoặc null nếu luyện được. */
+  function blocked(row, { level, will, piece, goods }, stock, { used, lack }, aids, now) {
     if (forgeLevel(row.forge_exp) < level) return 'level';
-    const stock = new Map(bagOf(row.guild_id, row.user_id).map(({ item, count }) => [item, count]));
-    const needs = Object.entries(items);
-    if (needs.some(([item, need]) => (stock.get(item) ?? 0) < need)) return 'items';
+    if (lack) return 'items';
+    if (aids.some((aid) => (stock[aid] ?? 0) <= (used[aid] ?? 0))) return 'aid';
     if (willOf(row, now).now < will) return 'will';
-    const freed = needs.reduce((sum, [item, need]) => sum + sizeOf(item) * need, 0);
-    return gear.freeSpace(row) + freed < SLOTS[piece.slot].size ? 'full' : null;
+    const freed = [...Object.entries(used), ...aids.map((aid) => [aid, 1])].reduce((sum, [item, count]) => sum + sizeOf(item) * count, 0);
+    return gear.freeSpace(row) + freed < (piece ? SLOTS[piece.slot].size : sizeOf(goods.item) * goods.count) ? 'full' : null;
   }
 
-  /** Mở lò: { target, plan, piece (null nếu hỏng), exp, before, level, mastery }. */
-  function finish(row, target) {
+  /** Khoáng tốt làm đồ ra lò có sẵn cấp nâng, đồ dùng thì ra thêm món. Phần lẻ là tỉ lệ được thêm một. */
+  const surplus = (fine) => (fine > 0 ? Math.floor(fine + random()) : 0);
+  /** Món vừa luyện thành: { piece } hoặc { goods }. */
+  function produce(row, plan, level, mastery, boost) {
+    if (plan.goods) {
+      const goods = { item: plan.goods.item, count: plan.goods.count + surplus(boost.fine / 2) };
+      addItem(row.guild_id, row.user_id, goods.item, goods.count);
+      return { piece: null, goods };
+    }
+    const { slot, grade, model } = plan.piece;
+    const made = model ? gear.mint(model, Number(pick(forgeGrades(plan, level, mastery, boost))), boost.spirit) : { slot, grade };
+    return { piece: gear.gain(row, { ...made, level: surplus(boost.fine) }, true), goods: null };
+  }
+  /** Trả lại một phần nguyên liệu khi hỏng: { khóa: số lượng }. */
+  function refund(row, used, rate) {
+    const back = Object.fromEntries(Object.entries(used).map(([item, count]) => [item, Math.round(count * rate)]).filter(([, count]) => count));
+    for (const [item, count] of Object.entries(back)) addItem(row.guild_id, row.user_id, item, count);
+    return back;
+  }
+
+  /** Mở lò: { target, plan, success, piece, goods, back (nguyên liệu giữ lại khi hỏng), exp, before, level, mastery }. */
+  function finish(row, target, _count, _now, extra) {
+    const { used: spent, boost } = extra ?? { used: {}, boost: NO_BOOST };
     const plan = planOf(target);
     const used = knownBy(row).get(plan.blueprint) ?? 0;
     const before = { level: forgeLevel(row.forge_exp), mastery: forgeMastery(used) };
-    const success = random() < forgeChance(plan, before.level, before.mastery);
+    const success = random() < forgeChance(plan, before.level, before.mastery, boost);
     const exp = success ? plan.exp : config.forge.failExp;
-    let piece = null;
-    if (success) {
-      const { slot, grade, model } = plan.piece;
-      const made = model ? gear.mint(model, Number(pick(forgeGrades(plan, before.level, before.mastery)))) : { slot, grade };
-      piece = gear.gain(row, made, true);
-    }
+    const made = success ? produce(row, plan, before.level, before.mastery, boost) : { piece: null, goods: null };
+    const back = success ? {} : refund(row, spent, boost.refund);
     practise(row, plan.blueprint, 1);
     update(row, { forge_exp: row.forge_exp + exp });
-    return { target, plan, piece, exp, before, level: forgeLevel(row.forge_exp), mastery: forgeMastery(used + 1) };
+    return { target, plan, success, ...made, back, exp, before, level: forgeLevel(row.forge_exp), mastery: forgeMastery(used + 1) };
   }
   furnace.finishers.khi = finish;
+
+  /** Phân giải một món đã bỏ khỏi túi: { khóa: số lượng }. Thu lại một phần Huyền Thiết và khoáng thạch, không thu lại thiên tài địa bảo. */
+  function melt({ slot, grade, level, model }) {
+    const { salvageRate, salvageLevel, salvageEdge } = config.forge;
+    const spent = Array.from({ length: level }, (_, index) => index + 1 + grade).reduce((sum, ore) => sum + ore, 0); // xem gearCost
+    const parts = {};
+    for (const [item, need] of Object.entries(planOf(model ?? armorTarget(slot, grade)).items)) {
+      const iron = item === 'huyen_thiet';
+      if (!iron && !ITEMS[item].purity) continue;
+      const count = Math.round(need * salvageRate + (iron ? spent * salvageLevel : 0));
+      if (count) parts[iron ? item : oreKey(item, Number(pick(oreWeights(grade * salvageEdge))))] = count;
+    }
+    return parts;
+  }
 
   return {
     learn,
@@ -96,9 +132,10 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
 
       /**
        * Khai lò luyện một món (xem planOf): { status: 'none' (không có món này hoặc chưa biết khí phổ) | 'busy' (lò đang cháy) |
-       * 'level' | 'items' | 'will' | 'full' | 'ok', endsAt }. Kết quả ở `finishCrafts`, xem `finish`.
+       * 'level' | 'items' | 'aid' (thiếu phụ trợ đã chọn) | 'will' | 'full' | 'ok', endsAt }. `picks` là lựa chọn khoáng và phụ trợ,
+       * xem aidBit trong forge.js. Kết quả ở `finishCrafts`, xem `finish`.
        */
-      forge(guildId, userId, target, now, channelId) {
+      forge(guildId, userId, target, now, channelId, picks = 0) {
         const plan = planOf(target);
         if (!plan) return { status: 'none' };
         return transaction(() => {
@@ -106,15 +143,32 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
           const row = read(guildId, userId);
           const known = knownBy(row);
           if (!known.has(plan.blueprint)) return { status: 'none' };
-          const status = furnace.burning(row) ? 'busy' : blocked(row, plan, now);
+          const stock = stockOf(row);
+          const ores = gatherOres(plan.items, stock, picks & RICH);
+          const aids = pickedAids(plan, picks);
+          const status = furnace.burning(row) ? 'busy' : blocked(row, plan, stock, ores, aids, now);
           if (status) return { status };
-          for (const [item, need] of Object.entries(plan.items)) takeItem(guildId, userId, item, need);
+          for (const [item, count] of Object.entries(ores.used)) takeItem(guildId, userId, item, count);
+          for (const aid of aids) takeItem(guildId, userId, aid);
+          const boost = forgeBoost(ores.fine, aids);
           update(row, tired(row, plan.will, now));
-          const ms = craftMs(config.forge, plan.minutes, 1, forgeLevel(row.forge_exp) - plan.level, forgeMastery(known.get(plan.blueprint)));
-          const { ends_at: endsAt } = furnace.light(row, { kind: 'khi', recipe: target, count: 1, ms, now, channelId });
+          const ms = craftMs(config.forge, plan.minutes * (1 - boost.time), 1, forgeLevel(row.forge_exp) - plan.level, forgeMastery(known.get(plan.blueprint)));
+          const { ends_at: endsAt } = furnace.light(row, { kind: 'khi', recipe: target, count: 1, ms, now, channelId, extra: { used: ores.used, boost } });
           return { status: 'ok', endsAt };
         });
       },
+
+      /** Phân giải các món không mặc: { pieces: [món], parts: { khóa: số lượng } }. Bỏ qua món không còn hoặc đang mặc. */
+      salvage: (guildId, userId, ids) =>
+        transaction(() => {
+          ensure(guildId, userId);
+          const row = read(guildId, userId);
+          const pieces = [...new Set(ids)].map((id) => gear.discard(row, id)).filter(Boolean);
+          const parts = {};
+          for (const piece of pieces) for (const [item, count] of Object.entries(melt(piece))) parts[item] = (parts[item] ?? 0) + count;
+          for (const [item, count] of Object.entries(parts)) addItem(guildId, userId, item, count);
+          return { pieces, parts };
+        }),
     },
   };
 }

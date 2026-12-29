@@ -16,7 +16,7 @@ function make() {
     sent.push({ method, path, text: JSON.stringify(body) });
     return { id: `m${sent.length}` };
   });
-  const features = createFeatures({ store, api, sleep: async () => {} });
+  const features = createFeatures({ store, api, sleep: async () => {}, autoCheckIn: false });
   store.setChannel(G, 'bot');
   store.setOption(G, 'notice_channel', 'notice');
   /** Đưa thế giới lên ít nhất `qi` linh khí nhờ một người treo voice. */
@@ -92,7 +92,7 @@ test('thế giới: báo ở kênh thông báo một lần', async () => {
 test('thế giới: không gửi được tin vẫn giữ thưởng và không thưởng lại', async () => {
   const store = openStore(':memory:', () => 0.5);
   const api = createApi(async () => { throw new Error('thiếu quyền'); });
-  const features = createFeatures({ store, api });
+  const features = createFeatures({ store, api, autoCheckIn: false });
   store.setChannel(G, 'bot');
   store.idle(G, 'a', WORLD_LEVELS[1].qi / config.voice.qiPerMinute, NOW);
   await features.tick(NOW);

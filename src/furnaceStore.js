@@ -21,10 +21,14 @@ export function craftMs({ levelSpeed, masterySpeed, maxSpeed }, minutes, count, 
   return Math.round(minutes * 60_000 * count * (1 - faster));
 }
 
+// Thêm sau khi bảng đã chạy thật. Khoáng và phụ trợ đã bỏ vào lò, dạng JSON: { used, boost }. Trống là lò của bản trước hoặc lò luyện đan.
+const ADDED_COLUMN = 'extra';
+
 /** Lò luyện. Nhận các hàm chung từ cultivationStore.js. */
 export function createFurnace({ db, sql, transaction, read }) {
   db.exec(SCHEMA);
-  /** Cách mở lò theo nghề: (row, recipe, count, now) => kết quả. Mỗi nghề tự gắn vào. */
+  if (!sql("SELECT 1 FROM pragma_table_info('furnaces') WHERE name = ?").get(ADDED_COLUMN)) db.exec(`ALTER TABLE furnaces ADD COLUMN ${ADDED_COLUMN} TEXT`);
+  /** Cách mở lò theo nghề: (row, recipe, count, now, extra) => kết quả. Mỗi nghề tự gắn vào. */
   const finishers = {};
   const find = (guildId, userId) => sql('SELECT * FROM furnaces WHERE guild_id = ? AND user_id = ?').get(guildId, userId) ?? null;
   const remove = (guildId, userId) => sql('DELETE FROM furnaces WHERE guild_id = ? AND user_id = ?').run(guildId, userId);
@@ -38,9 +42,9 @@ export function createFurnace({ db, sql, transaction, read }) {
       return Boolean(job) && job.ends_at > now && !canMultitask(row, job.kind);
     },
     /** Khai lò, đã chắc là lò trống. */
-    light(row, { kind, recipe, count, ms, now, channelId = null }) {
-      sql('INSERT INTO furnaces (guild_id, user_id, kind, recipe, count, channel_id, started_at, ends_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-        row.guild_id, row.user_id, kind, recipe, count, channelId, now, now + ms,
+    light(row, { kind, recipe, count, ms, now, channelId = null, extra = null }) {
+      sql('INSERT INTO furnaces (guild_id, user_id, kind, recipe, count, channel_id, started_at, ends_at, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+        row.guild_id, row.user_id, kind, recipe, count, channelId, now, now + ms, extra && JSON.stringify(extra),
       );
       return find(row.guild_id, row.user_id);
     },
@@ -65,7 +69,7 @@ export function createFurnace({ db, sql, transaction, read }) {
             .all(now)
             .map((job) => {
               remove(job.guild_id, job.user_id);
-              return { job, result: finishers[job.kind](read(job.guild_id, job.user_id), job.recipe, job.count, now) };
+              return { job, result: finishers[job.kind](read(job.guild_id, job.user_id), job.recipe, job.count, now, job.extra ? JSON.parse(job.extra) : null) };
             }),
         ),
     },

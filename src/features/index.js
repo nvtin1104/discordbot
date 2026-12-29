@@ -29,10 +29,11 @@ const SETTINGS = new Set(['setup', 'thiendao', 'linhthach', 'xem']);
  * `syncRoles` gán role mốc theo cảnh giới, xem cultivation.js.
  * `guild` là { name, hasChannel(id), canSend(id) } do mỗi bản cung cấp. Trợ lý AI cần thêm
  * findChannel(text), findRole(text) và roleProblem(id).
+ * `autoCheckIn` tắt tự điểm danh, chỉ dùng khi test phần khác.
  * `sleep(ms)` chờ giữa các lượt tỉ thí, chỉ thay khi test.
  * `runAi(model, input, { signal })` gọi model AI. Không có thì trợ lý AI tắt.
  */
-export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, sleep = undefined, ...testing }) {
+export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, sleep = undefined, autoCheckIn = true, ...testing }) {
   const channels = createChannels({ store, api });
   const members = createMembers({ store, api, broadcast: channels.broadcast });
   const setup = createSetup({ store, api, memberWelcome: members.memberWelcome });
@@ -55,26 +56,35 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
 
   const assistant = createAssistant({ store, api, setup, predictions, cultivation, runAi });
 
-  async function checkIn(interaction) {
-    const done = await cultivation.checkIn(interaction);
-    if (!done) return;
-    const { guildId, channelId, result } = done;
-    await quietly(members.checkedIn(guildId, result, channelId));
-    // Điểm danh đã báo tầng mới, chỉ gửi thêm ra kênh khi đạt mốc.
-    await quietly(cultivation.report(guildId, interaction.member.user.id, result.grant, channelId));
+  /**
+   * Tự điểm danh ở lần đầu trong ngày một người vào máy chủ, nhắn tin, treo voice hoặc dùng bot.
+   * Linh thạch được cộng ngay, trả về hàm gửi thông báo, hoặc null nếu hôm nay đã điểm danh. Không bao giờ ném lỗi.
+   */
+  function attend(guildId, userId, channelId, now, roles) {
+    if (!autoCheckIn) return null;
+    try {
+      const result = store.checkIn(guildId, userId, now);
+      if (!result) return null;
+      return async () => {
+        await quietly(cultivation.checkedIn(guildId, userId, channelId, result, roles));
+        await quietly(members.checkedIn(guildId, result, channelId));
+        await quietly(cultivation.report(guildId, userId, result.grant, channelId));
+      };
+    } catch (error) {
+      console.error('Không tự điểm danh được:', error);
+      return null;
+    }
   }
 
   const commands = {
-    diemdanh: checkIn,
     hoso: cultivation.profile,
     top: cultivation.top,
     thegioi: world.open,
     dotpha: cultivation.breakthroughInfo,
     trangbi: gear.open,
-    pk: combat.challenge,
+    tithi: combat.challenge,
     congphap: techniques.open,
     kynang: skills.open,
-    linhcan: roots.open,
     cuahang: shop.open,
     tuido: shop.bag,
     luyendan: alchemy.open,
@@ -151,8 +161,14 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   return {
     /** Trả về false nếu tương tác không thuộc phần dùng chung. Không bao giờ ném lỗi. */
     async handle(interaction, guild) {
+      const { guild_id: guildId, channel_id: channelId, member } = interaction;
+      // Cộng linh thạch trước để lệnh thấy ngay, báo sau vì Discord chỉ chờ trả lời 3 giây.
+      const announce = attend(guildId, member.user.id, channelId, Date.now(), member.roles);
       const run = route(interaction);
-      if (!run) return false;
+      if (!run) {
+        void announce?.();
+        return false;
+      }
       try {
         await run(interaction, guild);
       } catch (error) {
@@ -164,14 +180,20 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
           .catch(() => api.followUp(interaction, text))
           .catch(() => console.error('Không báo được lỗi cho người dùng.'));
       }
+      await announce?.();
       return true;
     },
 
-    joined: (guildId, guildName, user) => quietly(members.joined(guildId, guildName, user)),
+    /** Gọi khi có người vào máy chủ: chào mừng rồi điểm danh, vì quà chào mừng chỉ dành cho người bot chưa từng gặp. */
+    async joined(guildId, guildName, user, now = Date.now()) {
+      await quietly(members.joined(guildId, guildName, user));
+      if (!user.bot) await attend(guildId, user.id, null, now)?.();
+    },
     /** Gọi trước chatted với mỗi tin nhắn. Trả về true thì bỏ qua tin này, xem channels.js. */
     keepClean: channels.keepClean,
     /** Gọi khi thành viên nhắn tin. */
     async chatted(guildId, userId, channelId, now = Date.now()) {
+      await attend(guildId, userId, channelId, now)?.();
       await quietly(cultivation.chatted(guildId, userId, channelId, now));
       await quietly(world.settle(now, channelId));
     },
@@ -179,6 +201,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     asked: (question, now) => quietly(assistant.ask(question, now)),
     /** Gọi mỗi phút với những người đang treo voice, dạng [{ id, rate, talk, live }]. */
     async idled(guildId, people, now = Date.now()) {
+      for (const { id } of people) await attend(guildId, id, null, now)?.();
       await quietly(cultivation.idled(guildId, people, now));
       await quietly(world.settle(now));
     },

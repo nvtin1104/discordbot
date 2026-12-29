@@ -10,7 +10,7 @@ import { createAlchemy } from './alchemyStore.js';
 import { createFurnace } from './furnaceStore.js';
 import { createChronicle } from './chronicleStore.js';
 import { createMarket } from './marketStore.js';
-import { FOUND_GRADES, ITEMS, battlePill, battlePillId, itemLabel, pillKey, pillRealmRate } from './items.js';
+import { FOUND_GRADES, ITEMS, battlePill, battlePillId, formation, formationId, itemLabel, pillKey, pillRealmRate } from './items.js';
 import { DEFAULT_PHYSIQUE, luckOf } from './physiques.js';
 import {
   PATHS,
@@ -132,6 +132,8 @@ const ADDED_COLUMNS = [
   'slot_vu_khi', 'forge_exp',
   // Người chơi đã tự tắt hoặc tự bật tự luyện đan. Cả hai là 0 thì theo thể chất.
   'brew_off', 'brew_on',
+  // Cấp ô đai lưng, ngọc bội. Trận bàn đang dùng (xem formation) và lúc hết tác dụng.
+  'slot_dai', 'slot_ngoc', 'tran', 'tran_until',
 ];
 const DAY_MS = 86_400_000;
 /** Bù phần làm tròn của 12 tầng khi đổi thang linh khí, để không ai tụt tầng. */
@@ -554,14 +556,14 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     offerLegacy: talents.offerLegacy, offerBody: talents.offerBody,
   });
   const alchemy = createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace });
-  const forge = createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, takeItem, gear, furnace });
+  const forge = createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace });
   const market = createMarket({
     db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear,
     learn: alchemy.learn, rollFormula: alchemy.rollFormula,
     learnBlueprint: forge.learn, rollBlueprint: forge.rollBlueprint,
   });
   const journey = createJourney({
-    db, sql, transaction, ensure, addPoints, random, between, pick, read, update,
+    db, sql, transaction, ensure, addPoints, random, between, pick, read, update, takeItem,
     grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills,
     readFormula: alchemy.readFormula, readBlueprint: forge.readBlueprint, market, sealed: furnace.sealed,
   });
@@ -795,6 +797,12 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             takeItem(guildId, userId, item);
             update(row, { war_pill: battlePillId(base), war_rank: grade, war_until: until });
             return { status: 'ok', until };
+          }
+          if (use.formation) {
+            if (formation(row, now)) return { status: 'active' };
+            takeItem(guildId, userId, item);
+            update(row, { tran: formationId(item), tran_until: now + use.ms });
+            return { status: 'ok', until: row.tran_until };
           }
           takeItem(guildId, userId, item);
           if (use.qi) {
