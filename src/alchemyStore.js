@@ -1,8 +1,10 @@
 import { FORMULAS, RARITIES, alchemyLevel, bonusChance, brewChance, brewGrades, isFormula, masteryLevel, rarityOf } from './alchemy.js';
 import { config } from './config.js';
+import { craftMs } from './furnaceStore.js';
 import { sizeOf } from './gear.js';
 import { ITEMS, pillKey } from './items.js';
 import { tired, willOf } from './journeyStore.js';
+import { canMultitask } from './physiques.js';
 import { REALMS, pathsFrom, quest } from './realms.js';
 
 const SCHEMA = `
@@ -22,7 +24,7 @@ const PILLS = new Set(REALMS.map(({ pill }) => pill));
 const RANKS = Object.keys(RARITIES);
 
 /** Đan phương và luyện đan. Nhận các hàm chung từ cultivationStore.js. */
-export function createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear }) {
+export function createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace }) {
   const isNew = !sql("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'formulas'").get();
   db.exec(SCHEMA);
   if (isNew) {
@@ -85,14 +87,23 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
     return gear.freeSpace(row) + freed < sizeOf(recipe) * (yields + 1) * count ? 'full' : null;
   }
 
-  /** Luyện `count` mẻ, đã chắc là luyện được. */
-  function refine(row, recipe, count, now) {
-    const { items, count: yields } = FORMULAS[recipe];
-    const { will, exp: gain } = rarityOf(recipe);
+  /** Khai lò luyện `count` mẻ, đã chắc là luyện được: { status: 'ok', recipe, count, endsAt, will }. */
+  function start(row, recipe, count, now, channelId) {
+    const { items, minutes, level } = FORMULAS[recipe];
+    for (const [item, need] of Object.entries(items)) takeItem(row.guild_id, row.user_id, item, need * count);
+    update(row, tired(row, rarityOf(recipe).will * count, now));
+    const ms = craftMs(config.alchemy, minutes, count, alchemyLevel(row.alchemy_exp) - level, masteryLevel(knownBy(row).get(recipe)));
+    const { ends_at: endsAt } = furnace.light(row, { kind: 'dan', recipe, count, ms, now, channelId });
+    return { status: 'ok', recipe, count, endsAt, will: willOf(row, now), sealed: furnace.sealed(row, now) };
+  }
+
+  /** Mở lò: tính kết quả từng mẻ. */
+  function refine(row, recipe, count) {
+    const { count: yields } = FORMULAS[recipe];
+    const { exp: gain } = rarityOf(recipe);
     const { guild_id: guildId, user_id: userId } = row;
-    const mastery = knownBy(row).get(recipe);
+    const mastery = knownBy(row).get(recipe) ?? 0;
     const before = { level: alchemyLevel(row.alchemy_exp), mastery: masteryLevel(mastery) };
-    for (const [item, need] of Object.entries(items)) takeItem(guildId, userId, item, need * count);
     const made = {};
     let [failed, bonus, exp] = [0, 0, 0];
     for (let i = 0; i < count; i += 1) {
@@ -112,12 +123,16 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
       exp += gain;
     }
     practise(row, recipe, count);
-    update(row, { alchemy_exp: row.alchemy_exp + exp, ...tired(row, will * count, now) });
+    update(row, { alchemy_exp: row.alchemy_exp + exp });
     return {
-      status: 'ok', recipe, count, made, failed, bonus, exp, before,
-      level: alchemyLevel(row.alchemy_exp), mastery: masteryLevel(mastery + count), will: willOf(row, now),
+      recipe, count, made, failed, bonus, exp, before,
+      level: alchemyLevel(row.alchemy_exp), mastery: masteryLevel(mastery + count),
     };
   }
+  furnace.finishers.dan = refine;
+
+  /** Tự luyện chỉ bật sẵn cho thể chất vừa luyện vừa tu luyện được, người khác phải tự bật vì luyện đan làm ngừng tu luyện. */
+  const autoOn = (row) => !row.brew_off && (Boolean(row.brew_on) || canMultitask(row, 'dan'));
 
   /** Vật phẩm phải chừa lại cho lần đột phá sắp tới, và những đan mà lần đó cần. */
   function breakthroughNeeds(row) {
@@ -154,39 +169,39 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
     readFormula: (row) => learn(row, rollFormula(row)),
 
     methods: {
-      /** Người luyện đan và các đan phương đã biết: { row, known: [{ key, exp, mastery }] }. */
+      /** Người luyện đan và các đan phương đã biết: { row, known: [{ key, exp, mastery }], auto }. */
       formulas: (guildId, userId) =>
         transaction(() => {
           const row = read(guildId, userId);
-          return { row, known: [...knownBy(row)].map(([key, exp]) => ({ key, exp, mastery: masteryLevel(exp) })) };
+          return { row, known: [...knownBy(row)].map(([key, exp]) => ({ key, exp, mastery: masteryLevel(exp) })), auto: autoOn(row) };
         }),
 
       /**
-       * Luyện `count` mẻ: { status: 'none' (không có hoặc chưa biết đan phương) | 'level' | 'items' | 'will' | 'full' | 'ok',
-       * made, failed, bonus, exp, before, level, mastery, will }. `made` là { khóa đan: số viên }, `failed` là số mẻ hỏng,
-       * `bonus` là số viên ra thêm. Không đủ cho cả `count` mẻ thì không luyện mẻ nào.
+       * Khai lò luyện `count` mẻ: { status: 'none' (không có hoặc chưa biết đan phương) | 'busy' (lò đang cháy) | 'level' | 'items' | 'will' |
+       * 'full' | 'ok', endsAt, will, sealed }. Không đủ cho cả `count` mẻ thì không luyện mẻ nào. Kết quả ở `finishCrafts`:
+       * { made, failed, bonus, exp, before, level, mastery }, `made` là { khóa đan: số viên }, `failed` là số mẻ hỏng, `bonus` là số viên ra thêm.
        */
-      brew(guildId, userId, recipe, count, now) {
+      brew(guildId, userId, recipe, count, now, channelId) {
         if (!isFormula(recipe) || !(Number.isInteger(count) && count >= 1 && count <= config.alchemy.maxBatch)) return { status: 'none' };
         return transaction(() => {
           ensure(guildId, userId);
           const row = read(guildId, userId);
           if (!knownBy(row).has(recipe)) return { status: 'none' };
-          const status = blocked(row, recipe, count, now, stockOf(row));
-          return status ? { status } : refine(row, recipe, count, now);
+          const status = furnace.burning(row) ? 'busy' : blocked(row, recipe, count, now, stockOf(row));
+          return status ? { status } : start(row, recipe, count, now, channelId);
         });
       },
 
-      /** Có thể tự luyện một mẻ khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không luyện. */
-      autoBrew: (guildId, userId, source, now) =>
+      /** Có thể tự khai lò luyện một mẻ khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không luyện. */
+      autoBrew: (guildId, userId, source, now, channelId) =>
         transaction(() => {
           const row = read(guildId, userId);
-          if (row.brew_off) return null;
+          if (!autoOn(row) || furnace.burning(row)) return null;
           const recipe = chooseRecipe(row, now);
-          return recipe && random() < config.alchemy.autoChance[source] ? refine(row, recipe, 1, now) : null;
+          return recipe && random() < config.alchemy.autoChance[source] ? start(row, recipe, 1, now, channelId) : null;
         }),
 
-      setAutoBrew: (guildId, userId, on) => transaction(() => update(read(guildId, userId), { brew_off: on ? 0 : 1 })),
+      setAutoBrew: (guildId, userId, on) => transaction(() => update(read(guildId, userId), { brew_off: on ? 0 : 1, brew_on: on ? 1 : 0 })),
     },
   };
 }

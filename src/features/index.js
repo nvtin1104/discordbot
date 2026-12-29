@@ -6,6 +6,8 @@ import { createChannels } from './channels.js';
 import { createCombat } from './combat.js';
 import { createCultivation } from './cultivation.js';
 import { createGear } from './gear.js';
+import { createForge } from './forge.js';
+import { createFurnace } from './furnace.js';
 import { createGames } from './games.js';
 import { createMembers } from './members.js';
 import { createPredictions } from './predictions.js';
@@ -39,6 +41,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
 
   const heaven = createChronicle({ store, api, channels });
   const alchemy = createAlchemy({ store, api, heaven });
+  const forge = createForge({ store, api, heaven });
+  const furnace = createFurnace({ store, api, heaven, crafts: { dan: alchemy, khi: forge } });
   const market = createMarket({ store, api, heaven });
   const cultivation = createCultivation({ store, api, syncRoles, channels, heaven, alchemy, market });
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
@@ -74,6 +78,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     cuahang: shop.open,
     tuido: shop.bag,
     luyendan: alchemy.open,
+    luyenkhi: forge.open,
     thiendao: heaven.open,
     banxidach: games.openTable,
     oantuti: games.duel,
@@ -103,6 +108,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     congphap: (interaction, [, action]) => techniques.act(interaction, action),
     shop: (interaction, [, , item, count]) => shop.buy(interaction, item, Number(count)),
     luyendan: (interaction, [, action, ...rest]) => alchemy.act(interaction, action, ...rest),
+    luyenkhi: (interaction, [, action, ...rest]) => forge.act(interaction, action, ...rest),
+    lo: (interaction, [, action, startedAt]) => furnace.act(interaction, action, startedAt),
     thiendao: (interaction, [, scope, page]) => heaven.act(interaction, scope, page),
     thuongnhan: (interaction, [, id]) => market.buy(interaction, id),
     daugia: (interaction, [, id, amount]) => market.bid(interaction, id, amount),
@@ -183,6 +190,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       await predictions.tick(now);
       await cultivation.tick(now);
       await quietly(market.tick(now));
+      await quietly(furnace.tick(now));
       // Linh khí từ điểm danh, lịch luyện, đan dược và sự kiện cũng có thể làm thế giới lên cấp.
       await quietly(world.settle(now));
     },

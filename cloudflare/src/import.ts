@@ -1,5 +1,6 @@
 import { QI_ROUNDING } from "../../src/cultivationStore.js";
 import { config } from "../../src/config.js";
+import { OLD_DURABILITY_RATE } from "../../src/gearStore.js";
 import { DEFAULT_ROOT } from "../../src/realms.js";
 
 type Row = Record<string, string | number | null>;
@@ -20,6 +21,8 @@ export type ImportData = {
 	gear?: Array<Row>;
 	powers?: Array<Row>;
 	formulas?: Array<Row>;
+	blueprints?: Array<Row>;
+	furnaces?: Array<Row>;
 };
 
 const COLUMNS = {
@@ -64,6 +67,9 @@ const COLUMNS = {
 		"war_until",
 		"alchemy_exp",
 		"brew_off",
+		"brew_on",
+		"forge_exp",
+		"slot_vu_khi",
 		"dao_speed",
 		"dao_hp",
 		"dao_attack",
@@ -108,7 +114,30 @@ const COLUMNS = {
 	skills: ["guild_id", "user_id", "skill", "exp"],
 	loadouts: ["guild_id", "user_id", "element", "slot", "skill"],
 	recipes: ["guild_id", "user_id", "recipe"],
-	gear: ["id", "guild_id", "user_id", "slot", "grade", "level", "durability", "worn"],
+	blueprints: ["guild_id", "user_id", "blueprint", "exp"],
+	furnaces: [
+		"guild_id",
+		"user_id",
+		"kind",
+		"recipe",
+		"count",
+		"channel_id",
+		"started_at",
+		"ends_at",
+	],
+	gear: [
+		"id",
+		"guild_id",
+		"user_id",
+		"slot",
+		"grade",
+		"level",
+		"durability",
+		"worn",
+		"model",
+		"spirit",
+		"skill",
+	],
 	offers: ["id", "guild_id", "user_id", "kind", "value", "expires_at"],
 } as const;
 const TABLES = [
@@ -128,6 +157,8 @@ const TABLES = [
 	"gear",
 	"powers",
 	"formulas",
+	"blueprints",
+	"furnaces",
 ] as const;
 
 /** Đổi người chơi trong file cũ sang luật mới, như khi nâng cấp tại chỗ. */
@@ -146,6 +177,12 @@ function upgrade(source: Row): Row {
 	return row;
 }
 
+/** Trước khi có vũ khí, độ bền tối đa chỉ bằng một nửa. */
+const upgradeGear = (row: Row): Row =>
+	row["model"] === undefined
+		? { ...row, durability: Number(row["durability"]) * OLD_DURABILITY_RATE }
+		: row;
+
 /** Nhận dữ liệu từ bot cũ, chỉ khi nơi này chưa có thành viên nào để không ghi đè dữ liệu. */
 export function importData(storage: DurableObjectStorage, data: ImportData): string {
 	const { sql } = storage;
@@ -160,7 +197,12 @@ export function importData(storage: DurableObjectStorage, data: ImportData): str
 				if (table === "offers" && source["kind"] === "root" && !String(source["value"]).includes("root_grade")) {
 					continue;
 				}
-				const row = table === "cultivators" ? upgrade(source) : source;
+				const row =
+					table === "cultivators"
+						? upgrade(source)
+						: table === "gear"
+							? upgradeGear(source)
+							: source;
 				// File cũ có thể thiếu cột mới, khi đó dùng giá trị mặc định của bảng.
 				const columns = COLUMNS[table].filter((column) => row[column] !== undefined);
 				const marks = columns.map(() => "?").join(", ");

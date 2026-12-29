@@ -2,7 +2,7 @@
   "moTa": "Thể chất. Khóa được lưu trong cơ sở dữ liệu, không được đổi.",
   "chuThich": {
     "defaultPhysique": "Thể chất của người mới",
-    "physiques": "luck: tính như điểm khí vận khi gặp và chia cơ duyên. Còn lại là % cộng thêm, haste là tốc đánh, speed là tu luyện. element every là hợp mọi hệ, luôn có tác dụng gốc",
+    "physiques": "craft: nghề làm được mà vẫn tu luyện bình thường (dan: luyện đan, khi: luyện khí). luck: tính như điểm khí vận khi gặp và chia cơ duyên. Còn lại là % cộng thêm, haste là tốc đánh, speed là tu luyện. element every là hợp mọi hệ, luôn có tác dụng gốc",
     "settings.resonance": "Hệ số cộng hưởng khi trùng hệ với 0, 1 hoặc cả 2 thứ trong linh căn và công pháp"
   },
   "grades": { "pham": "Phàm phẩm", "linh": "Linh phẩm", "thanh": "Thánh phẩm", "than": "Thần phẩm" },
@@ -25,7 +25,9 @@
     "loi_dinh": { "name": "Lôi Đình Thể", "grade": "thanh", "haste": 10 },
     "dao_the": { "name": "Tiên Thiên Đạo Thể", "grade": "thanh", "speed": 28 },
     "thien_van": { "name": "Thiên Vận Thể", "grade": "thanh", "luck": 12 },
-    "hon_don": { "name": "Hỗn Độn Thể", "grade": "than", "element": "every", "haste": 3, "attack": 3, "defense": 4, "hp": 4, "speed": 20, "luck": 6 }
+    "duoc_vuong": { "name": "Dược Vương Thể", "grade": "thanh", "hp": 5, "speed": 8, "craft": ["dan"] },
+    "thien_cong": { "name": "Thiên Công Thể", "grade": "thanh", "attack": 3, "defense": 5, "speed": 4, "craft": ["khi"] },
+    "hon_don": { "name": "Hỗn Độn Thể", "grade": "than", "element": "every", "craft": ["dan", "khi"], "haste": 3, "attack": 3, "defense": 4, "hp": 4, "speed": 20, "luck": 6 }
   },
   "settings": { "resonance": [0.7, 1, 1.3] }
 }

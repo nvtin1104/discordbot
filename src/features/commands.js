@@ -43,7 +43,8 @@ export const commandData = [
   { name: 'linhcan', description: 'Xem linh căn, dùng phương thuốc để nâng cấp, bổ sung, đổi hoặc loại bỏ hệ' },
   { name: 'cuahang', description: 'Mở cửa hàng đan dược và bùa chú' },
   { name: 'luyendan', description: 'Xem đan phương, độ thông thạo, luyện đan và bật tắt tự luyện' },
-  { name: 'thiendao', description: 'Xem nhật ký Thiên Đạo: lịch luyện, luyện đan, đấu giá, cơ duyên' },
+  { name: 'luyenkhi', description: 'Xem 1.000 vũ khí, khí phổ, luyện vũ khí và trang bị' },
+  { name: 'thiendao', description: 'Xem nhật ký Thiên Đạo: lịch luyện, luyện đan, luyện khí, đấu giá, cơ duyên' },
   { name: 'tuido', description: 'Xem túi đồ, dùng đan dược và bán vật phẩm nhặt được' },
   {
     name: 'top',

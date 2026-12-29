@@ -7,6 +7,9 @@ import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
 import { GEAR_GRADES, LURES, SLOTS, STARTER, capacityOf, gearCost, pieceBonus, pieceCapacity, repairCost, slotCost } from '../src/gear.js';
 import { FORMULAS, RARITIES, bonusChance, brewChance, brewGrades } from '../src/alchemy.js';
+import { BLUEPRINTS, COMMON_BLUEPRINTS, forgeChance, forgeGrades, planOf } from '../src/forge.js';
+import { craftMs } from '../src/furnaceStore.js';
+import { WEAPONS, WEAPON_CLASSES, spiritPool, weaponBonus } from '../src/weapons.js';
 import { AUCTION, MERCHANT } from '../src/market.js';
 import { BUFFS, FOUND_GRADES, ITEMS, PILL_GRADES, isItem, pillKey, pillRealmRate } from '../src/items.js';
 import { fleeChance, willOf } from '../src/journeyStore.js';
@@ -67,7 +70,7 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
   for (const { lure } of Object.values(config.journey.kinds)) assert.ok(LURES.includes(lure), lure);
   for (const kind of Object.keys(config.journey.kinds)) known(kind, BEASTS, 'kinds');
   for (const slot of STARTER) known(slot, SLOTS, 'starter');
-  for (const [slot, { names }] of Object.entries(SLOTS)) assert.equal(names.length, GEAR_GRADES.length, slot);
+  for (const [slot, { names }] of Object.entries(SLOTS)) if (slot !== 'vu_khi') assert.equal(names.length, GEAR_GRADES.length, slot);
   assert.deepEqual([WORLD_LEVELS[0].qi, WORLD_LEVELS[0].speed], [0, 0]);
   for (const [index, { name, qi, speed: rate, items }] of WORLD_LEVELS.entries()) {
     for (const item of Object.keys(items)) assert.ok(isItem(item), `${name}: ${item}`);
@@ -113,7 +116,7 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
   for (const [goods, rate] of [[MERCHANT, config.trade.minRate], [AUCTION, config.trade.startRate]]) {
     for (const [item, { count, price }] of Object.entries(goods)) {
       assert.ok(isItem(item), item);
-      if (item === 'dan_quyen') continue;
+      if (item === 'dan_quyen' || item === 'khi_pho') continue;
       assert.ok(price * rate > (ITEMS[item].sell ?? 0) * count, item);
     }
   }
@@ -145,6 +148,34 @@ test('đan 9 phẩm: phẩm cao mạnh hơn, chỉ phẩm 1 bán và nhặt theo
   assert.match(ITEMS.tu_khi_p9.note, /60\.000/);
   assert.match(ITEMS.tu_linh.note, /^\+50% /);
   assert.match(ITEMS.ho_mach_p9.note, /75%/);
+});
+
+test('1.000 vũ khí: tên không trùng, món nào cũng luyện được, cảnh giới cao thì mạnh, bền và luyện lâu hơn', () => {
+  const list = Object.values(WEAPONS);
+  assert.equal(list.length, 1000);
+  assert.equal(new Set(list.map(({ name }) => name)).size, 1000);
+  assert.equal(files['vu-khi'].classByRealm.length, REALMS.length);
+  for (const names of Object.values(files['vu-khi'].names)) assert.equal(names.length, REALMS.length);
+  for (const { spirit } of WEAPON_CLASSES) assert.equal(spirit.length, GEAR_GRADES.length);
+  for (const { realmPower } of Object.values(config.journey.kinds)) assert.equal(realmPower.length, REALMS.length);
+  assert.equal(new Set(BLUEPRINTS).size, BLUEPRINTS.length);
+  for (const key of BLUEPRINTS) assert.ok(!Object.hasOwn(FORMULAS, key), key); // khí phổ và đan phương dùng chung cột khi mua bán
+  assert.ok(Object.hasOwn(WEAPONS, config.weapon.starter) && config.forge.start.every((key) => COMMON_BLUEPRINTS.includes(key)));
+  for (const target of [...Object.keys(WEAPONS), ...['ao', 'mu', 'giay', 'nhan', 'tui'].flatMap((slot) => GEAR_GRADES.map((_, grade) => `${slot}@${grade}`))]) {
+    const { items, level, minutes, chance, blueprint } = planOf(target);
+    for (const [item, count] of Object.entries(items)) assert.ok(isItem(item) && count > 0, `${target}: ${item}`);
+    assert.ok(level >= 1 && level <= 9 && minutes > 0 && chance > 0 && BLUEPRINTS.includes(blueprint), target);
+  }
+  for (const { key } of list) for (const skill of spiritPool(key)) assert.ok(Object.hasOwn(files['vu-khi'].skills, skill), key);
+  const row = person();
+  for (const { type, element, realm, unique } of list) {
+    if (unique || !realm) continue;
+    const [low, high] = [realm - 1, realm].map((at) => `${type}_${element}_${at}`);
+    const power = (model) => Object.values(weaponBonus(row, { model })).reduce((sum, value) => sum + value, 0);
+    assert.ok(power(high) > power(low) && planOf(high).minutes > planOf(low).minutes, high);
+  }
+  for (const item of Object.keys(config.journey.ores)) assert.ok(isItem(item) && ITEMS[item].sell, item);
+  for (const [key, { minutes }] of Object.entries(FORMULAS)) assert.ok(minutes > 0, key);
 });
 
 test('catalog: mọi file có mô tả, chú thích trỏ đúng mục', () => {
@@ -240,7 +271,7 @@ test('công thức: khớp với mã', () => {
   same('chienDau.giamThuong', { canCot: 4, congThem: technique.guard + worn('guard') }, me.guard);
   same('chienDau.chienLuc', { cong: me.attack, thu: me.defense, hp: me.hp, tocDanh: me.haste }, powerOf(me));
   const beast = config.journey.kinds.tinhanh;
-  same('chienDau.yeuThu', { goc: stats.attack, heSoCanhGioi, power: beast.power }, monster(row, 'tinhanh', () => 0).attack);
+  same('chienDau.yeuThu', { goc: stats.attack, heSoCanhGioi, power: beast.power, realmPower: beast.realmPower[2] }, monster(row, 'tinhanh', () => 0).attack);
   // Người đầu dùng kỹ năng khắc hệ, người sau chỉ đánh thường. random 0,5 thì không dao động và không chí mạng.
   const first = { hp: 9999, attack: 100, defense: 40, crit: 0, haste: 200, element: 'hoa', skills: [{ name: 'A', cooldown: 1, power: 1.4, pierce: 0.4 }] };
   const second = { hp: 9999, attack: 90, defense: 55, crit: 1, guard: 0.2, element: 'kim' };
@@ -257,6 +288,17 @@ test('công thức: khớp với mã', () => {
   assert.equal(pieceCapacity(geared, ring), Math.round(size));
   const robe = { slot: 'ao', grade: 2, level: 1, durability: 9 };
   same('trangBi.tacDung', { goc: SLOTS.ao.bonus.hp, pham: GEAR_GRADES[2].rate, cap: 1, capO: 0 }, pieceBonus({ ...row, slot_ao: 0 }, robe).hp);
+  const blade = { slot: 'vu_khi', grade: 1, model: 'dd_long_tuyen', spirit: 1 + config.weapon.spiritExp[2] };
+  const { uniqueBonus, resonance } = config.weapon;
+  const weapon = { goc: files['vu-khi'].types.kiem.bonus.attack, canhGioi: 4, docBan: uniqueBonus, bac: 3 };
+  same('trangBi.vuKhi', { ...weapon, congHuong: 1 }, weaponBonus(row, blade).attack);
+  same('trangBi.vuKhi', { ...weapon, congHuong: resonance }, weaponBonus({ ...row, technique: 'thuy_1' }, blade).attack);
+
+  // Luyện khí
+  const plan = planOf('kiem_hoa_5');
+  same('luyenKhi.thoiGian', { phut: plan.minutes, soMe: 1, phamNghe: 7, yeuCau: plan.level, thongThao: 3 }, craftMs(config.forge, plan.minutes, 1, 7 - plan.level, 3));
+  same('luyenKhi.thanhCong', { chance: plan.chance, khiSu: 7, yeuCau: plan.level, thongThao: 3 }, forgeChance(plan, 7, 3));
+  same('luyenKhi.phamChat', { quality: config.forge.quality[2], khiSu: 7, yeuCau: plan.level, thongThao: 3, pham: 2 }, forgeGrades(plan, 7, 3)[2][1]);
   same('trangBi.sucChua', { nhan: pieceCapacity(geared, ring), tui: 0 }, capacityOf(geared));
   same('trangBi.nangCapLinhThach', { cap: 2, pham: 1 }, gearCost(ring).points);
   same('trangBi.nangCapHuyenThiet', { cap: 2, pham: 1 }, gearCost(ring).ore);

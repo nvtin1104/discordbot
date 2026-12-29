@@ -436,12 +436,13 @@
     },
     "yeuThu": {
       "ten": "HP, công hoặc thủ của yêu thú",
-      "congThuc": "lamTron(goc * heSoCanhGioi * power)",
+      "congThuc": "lamTron(goc * heSoCanhGioi * power * realmPower)",
       "so": {},
       "bien": {
         "goc": "stats của cảnh giới người gặp ở canh-gioi.json",
         "heSoCanhGioi": "Hệ số theo tầng và kỳ của người gặp",
-        "power": "power của loại yêu thú ở lich-luyen.json"
+        "power": "power của loại yêu thú ở lich-luyen.json",
+        "realmPower": "realmPower của loại yêu thú ở cảnh giới người gặp"
       }
     },
     "thuongTiThi": {
@@ -452,6 +453,55 @@
       },
       "bien": {
         "canhGioi": "Cảnh giới người thắng, Luyện Khí là 0"
+      }
+    }
+  },
+  "luyenKhi": {
+    "thoiGian": {
+      "ten": "Thời gian luyện đan hoặc luyện khí, mili giây",
+      "congThuc": "lamTron(phut * 60000 * soMe * (1 - min(max(phamNghe - yeuCau, 0) * levelSpeed + (thongThao - 1) * masterySpeed, maxSpeed)))",
+      "so": {
+        "levelSpeed": "luyen-khi.settings.levelSpeed",
+        "masterySpeed": "luyen-khi.settings.masterySpeed",
+        "maxSpeed": "luyen-khi.settings.maxSpeed"
+      },
+      "bien": {
+        "phut": "Số phút gốc của món đó",
+        "soMe": "Số mẻ, luyện khí luôn là 1",
+        "phamNghe": "Phẩm luyện khí sư hoặc đan sư",
+        "yeuCau": "Phẩm cần có",
+        "thongThao": "Bậc thông thạo, từ 1 đến 5"
+      },
+      "ghiChu": "Luyện đan dùng ba hằng số cùng tên ở luyen-dan.json"
+    },
+    "thanhCong": {
+      "ten": "Tỉ lệ luyện khí thành công",
+      "congThuc": "min(chance + max(khiSu - yeuCau, 0) * levelChance + (thongThao - 1) * masteryChance, maxChance)",
+      "so": {
+        "levelChance": "luyen-khi.settings.levelChance",
+        "masteryChance": "luyen-khi.settings.masteryChance",
+        "maxChance": "luyen-khi.settings.maxChance"
+      },
+      "bien": {
+        "chance": "chance của hạng, cộng phần của vũ khí độc bản",
+        "khiSu": "Phẩm luyện khí sư",
+        "yeuCau": "Phẩm cần có",
+        "thongThao": "Bậc thông thạo, từ 1 đến 5"
+      }
+    },
+    "phamChat": {
+      "ten": "Trọng số ra vũ khí một phẩm chất",
+      "congThuc": "quality * (1 + max(khiSu - yeuCau, 0) * levelQuality + (thongThao - 1) * masteryQuality) ** pham",
+      "so": {
+        "levelQuality": "luyen-khi.settings.levelQuality",
+        "masteryQuality": "luyen-khi.settings.masteryQuality"
+      },
+      "bien": {
+        "quality": "quality của phẩm chất đó",
+        "khiSu": "Phẩm luyện khí sư",
+        "yeuCau": "Phẩm cần có",
+        "thongThao": "Bậc thông thạo, từ 1 đến 5",
+        "pham": "Phẩm chất, Phàm phẩm là 0"
       }
     }
   },
@@ -470,6 +520,21 @@
         "capO": "Cấp ô"
       },
       "ghiChu": "Độ bền về 0 thì mất tác dụng. Sức chứa được làm tròn"
+    },
+    "vuKhi": {
+      "ten": "Chỉ số (%) gốc của vũ khí, dùng làm goc ở tacDung",
+      "congThuc": "goc * (1 + canhGioi * realmBonus) * docBan * congHuong * (1 + (bac - 1) * spiritBonus)",
+      "so": {
+        "realmBonus": "vu-khi.settings.realmBonus",
+        "spiritBonus": "vu-khi.settings.spiritBonus"
+      },
+      "bien": {
+        "goc": "bonus của loại vũ khí",
+        "canhGioi": "Cảnh giới của vũ khí, Luyện Khí là 0",
+        "docBan": "uniqueBonus nếu là vũ khí độc bản, không thì 1",
+        "congHuong": "resonance nếu cùng hệ với công pháp chủ tu, không thì 1",
+        "bac": "Bậc linh tính, chưa có linh tính là 1"
+      }
     },
     "sucChua": {
       "ten": "Sức chứa túi đồ",

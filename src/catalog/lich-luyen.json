@@ -6,8 +6,10 @@
     "settings.chance": "Tỉ lệ tự đi một chuyến khi còn đủ tinh lực. chat: mỗi tin được tính linh khí, voice: mỗi phút treo voice",
     "settings.regenMs": "Thời gian hồi 1 tinh lực, mili giây (10 phút)",
     "settings.pillsPerDay": "Số Hồi Lực Đan mỗi ngày",
-    "settings.outcomes": "Trọng số chuyện gặp trên đường. recipe: đan phương vô chủ, merchant: thương nhân, auction: phiên đấu giá, herb: dược liệu",
+    "settings.outcomes": "Trọng số chuyện gặp trên đường. recipe: đan phương vô chủ, merchant: thương nhân, auction: phiên đấu giá, herb: dược liệu, ore: mỏ khoáng",
     "settings.herbs": "Dược liệu hái được. weight: trọng số ở Luyện Khí, realm: trọng số thêm mỗi cảnh giới, min và max: số lượng",
+    "settings.ores": "Khoáng thạch đào được, ghi như herbs",
+    "settings.blueprintChance": "Tỉ lệ mỏ khoáng có khí phổ",
     "settings.items": "Trọng số vật phẩm nhặt được, khac là vật phẩm cơ duyên bất kỳ, bao là thiên tài địa bảo theo treasures",
     "settings.treasures": "Trọng số từng loại thiên tài địa bảo",
     "settings.treasureChance": "Tỉ lệ yêu thú rơi thiên tài địa bảo, theo loại",
@@ -20,7 +22,7 @@
     "settings.gearWear": "Độ bền mất mỗi trận",
     "settings.gearWearLost": "Độ bền mất khi thua",
     "settings.bossBook": "Tỉ lệ Yêu Vương rơi Ngọc Giản",
-    "settings.kinds": "lure: đan dụ loại này. power: sức mạnh, rất nhạy, 1.02 là ngang sức người chưa cộng gì, 1.1 thì gần như luôn thắng người chơi. kills: điểm săn yêu. cores: số Yêu Đan rơi với tỉ lệ chance. flee: tỉ lệ bỏ trốn. gear: tỉ lệ rơi trang bị với trọng số phẩm cấp grades"
+    "settings.kinds": "lure: đan dụ loại này. power: sức mạnh, rất nhạy, 1.02 là ngang sức người chưa cộng gì, 1.1 thì gần như luôn thắng người chơi. realmPower: hệ số nhân thêm theo cảnh giới, bù cho trang bị và thần thông của người chơi. Người có đồ đúng tầm thắng tinh anh khoảng 65%, Yêu Vương khoảng 25%. kills: điểm săn yêu. cores: số Yêu Đan rơi với tỉ lệ chance. flee: tỉ lệ bỏ trốn. gear: tỉ lệ rơi trang bị với trọng số phẩm cấp grades"
   },
   "settings": {
     "will": 100,
@@ -28,7 +30,7 @@
     "chance": { "chat": 0.08, "voice": 0.03 },
     "regenMs": 600000,
     "pillsPerDay": 3,
-    "outcomes": { "calm": 9, "recipe": 5, "merchant": 4, "auction": 1, "stones": 13, "item": 9, "herb": 15, "gear": 4, "beast": 29, "ambush": 11 },
+    "outcomes": { "calm": 9, "recipe": 5, "merchant": 4, "auction": 1, "stones": 13, "item": 9, "herb": 10, "ore": 5, "gear": 4, "beast": 29, "ambush": 11 },
     "calmQi": 1000,
     "minPoints": 15,
     "maxPoints": 45,
@@ -41,6 +43,20 @@
       "long_huyet": { "weight": 3, "realm": 2, "min": 1, "max": 2 },
       "tien_thao": { "weight": 0.5, "realm": 0.8, "min": 1, "max": 1 }
     },
+    "ores": {
+      "huyen_thiet": { "weight": 24, "realm": 0, "min": 2, "max": 4 },
+      "tinh_thiet": { "weight": 26, "realm": 0, "min": 2, "max": 4 },
+      "han_thiet": { "weight": 4, "realm": 5, "min": 1, "max": 3 },
+      "tinh_kim": { "weight": 0, "realm": 2.2, "min": 1, "max": 3 },
+      "tien_kim": { "weight": 0, "realm": 1.2, "min": 1, "max": 2 },
+      "hon_don_thach": { "weight": 0, "realm": 0.6, "min": 1, "max": 2 },
+      "thach_kim": { "weight": 6, "realm": 1, "min": 1, "max": 3 },
+      "thach_moc": { "weight": 6, "realm": 1, "min": 1, "max": 3 },
+      "thach_thuy": { "weight": 6, "realm": 1, "min": 1, "max": 3 },
+      "thach_hoa": { "weight": 6, "realm": 1, "min": 1, "max": 3 },
+      "thach_tho": { "weight": 6, "realm": 1, "min": 1, "max": 3 }
+    },
+    "blueprintChance": 0.25,
     "treasures": { "dia_mach": 12, "thien_tinh": 6, "cuu_khieu": 5 },
     "treasureChance": { "tinhanh": 0.08, "boss": 0.5 },
     "grades": [70, 25, 5, 0, 0],
@@ -57,6 +73,7 @@
       "thuong": {
         "lure": "phu_thuong",
         "power": 0.88,
+        "realmPower": [1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2, 2.1, 2.2],
         "minPoints": 20,
         "maxPoints": 50,
         "qi": 1000,
@@ -70,6 +87,7 @@
       "tinhanh": {
         "lure": "phu_tinhanh",
         "power": 1.04,
+        "realmPower": [1, 1.35, 1.62, 1.98, 2.2, 2.55, 3.1, 3.35, 3.7, 4, 5.05, 5.35, 5.75],
         "minPoints": 50,
         "maxPoints": 120,
         "qi": 3000,
@@ -83,6 +101,7 @@
       "boss": {
         "lure": "phu_boss",
         "power": 1.35,
+        "realmPower": [1, 1.16, 1.34, 1.67, 1.84, 2.15, 2.59, 2.82, 3.1, 3.34, 4.27, 4.53, 4.88],
         "minPoints": 150,
         "maxPoints": 350,
         "qi": 8000,

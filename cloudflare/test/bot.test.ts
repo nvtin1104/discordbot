@@ -490,6 +490,9 @@ describe("nhập dữ liệu", () => {
 					{ guild_id: "1", user_id: "5", realm: 1, qi: 1000, root: 0 },
 					{ guild_id: "1", user_id: "6", realm: 1, qi: 1000, root: 0, technique: "kim_1" },
 				],
+				gear: [
+					{ id: 1, guild_id: "1", user_id: "6", slot: "ao", grade: 0, durability: 30, worn: 0 },
+				],
 				techniques: [{ guild_id: "1", user_id: "6", technique: "kim_1", exp: 70 }],
 				skills: [{ guild_id: "1", user_id: "6", skill: "kim_1", exp: 5 }],
 				loadouts: [{ guild_id: "1", user_id: "6", element: "kim", slot: 1, skill: "kim_1" }],
@@ -502,6 +505,10 @@ describe("nhập dữ liệu", () => {
 			expect(store.getCultivator("1", "5").physique).toBe("pham");
 			expect(store.getCultivator("1", "5").root).toBe(1); // Tứ linh căn
 			expect(store.getCultivator("1", "6").skills).toEqual([{ key: "kim_1", level: 1 }]);
+			const [old] = storage.sql
+				.exec<{ durability: number }>("SELECT durability FROM gear WHERE id = 1")
+				.toArray();
+			expect(old?.durability).toBe(60); // độ bền tối đa đã gấp đôi
 			expect(store.getChannel("1")).toBe("10");
 			expect(store.getRealmRoles("1")).toHaveLength(1);
 			expect(importData(storage, data)).toMatch(/Không nhập/);

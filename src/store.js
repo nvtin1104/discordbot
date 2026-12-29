@@ -465,16 +465,16 @@ export function createStore(db, random = Math.random) {
 
     /** Thời điểm gần nhất cần chạy tick, hoặc Infinity. */
     nextDeadline() {
-      const { at } = sql(`
-        SELECT MIN(at) AS at FROM (
-          SELECT MIN(deadline) AS at FROM games
-          UNION ALL SELECT MIN(closes_at) FROM predictions WHERE status = 'open'
-          UNION ALL SELECT MIN(expires_at) FROM world_events
-          UNION ALL SELECT MIN(ends_at) FROM boosts
-          UNION ALL SELECT MIN(expires_at) FROM auctions
-        )
-      `).get();
-      return at ?? Infinity;
+      // Hỏi từng bảng một: SQLite của Cloudflare chỉ cho nối tối đa 5 câu SELECT.
+      const times = [
+        'SELECT MIN(deadline) AS at FROM games',
+        "SELECT MIN(closes_at) AS at FROM predictions WHERE status = 'open'",
+        'SELECT MIN(expires_at) AS at FROM world_events',
+        'SELECT MIN(ends_at) AS at FROM boosts',
+        'SELECT MIN(expires_at) AS at FROM auctions',
+        'SELECT MIN(ends_at) AS at FROM furnaces',
+      ].map((query) => sql(query).get().at ?? Infinity);
+      return Math.min(...times);
     },
 
     close: () => db.close(),

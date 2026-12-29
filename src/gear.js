@@ -1,17 +1,18 @@
 import catalog from './catalog/trang-bi.json' with { type: 'json' };
 import { config } from './config.js';
 import { ITEMS } from './items.js';
+import { WEAPONS, WEAPON_TYPES, classOf, spiritOf, weaponBonus } from './weapons.js';
 
 /**
  * Các ô trang bị. `bonus` là phần trăm cộng thêm của món phàm phẩm chưa nâng cấp, `capacity` là sức chứa của nó.
- * `names` theo phẩm cấp. `size` là kích thước khi cất trong túi, đang mặc thì không tính.
+ * `names` theo phẩm cấp. Riêng ô vũ khí không có hai mục này, mỗi món ghi khóa ở `model` (xem weapons.js). `size` là kích thước khi cất trong túi, đang mặc thì không tính.
  */
 export const SLOTS = catalog.slots;
 /** Ô chứa đan dụ yêu, nâng cấp để mang được nhiều hơn. */
 export const LURE_SLOT = catalog.lureSlot;
 export const ALL_SLOTS = { ...SLOTS, dan: LURE_SLOT };
 
-/** Phẩm cấp. `rate` nhân chỉ số, `capacity` nhân sức chứa, `sell` là giá thu mua. */
+/** Phẩm cấp. `realm` là cảnh giới cần có để mặc áo, mũ, giày, nhẫn, túi. `rate` nhân chỉ số, `capacity` nhân sức chứa, `sell` là giá thu mua. */
 export const GEAR_GRADES = catalog.grades;
 /** Đồ có sẵn khi bắt đầu. */
 export const STARTER = catalog.starter;
@@ -19,8 +20,18 @@ export const STARTER = catalog.starter;
 /** Các loại đan dụ yêu theo số lưu ở cột `lure`, 0 là chưa lắp. */
 export const LURES = catalog.lures;
 
-export const maxDurability = ({ grade }) => GEAR_GRADES[grade].durability;
-export const gearName = ({ slot, grade, level }) => `${SLOTS[slot].emoji} ${SLOTS[slot].names[grade]}${level ? ` +${level}` : ''}`;
+export const maxDurability = ({ grade, model }) => Math.round(GEAR_GRADES[grade].durability * (model ? classOf(model).durability : 1));
+export function gearName({ slot, grade, level, model, spirit }) {
+  const [emoji, name] = model ? [WEAPON_TYPES[WEAPONS[model].type].emoji, WEAPONS[model].name] : [SLOTS[slot].emoji, SLOTS[slot].names[grade]];
+  return `${emoji} ${name}${level ? ` +${level}` : ''}${spiritOf({ spirit }) ? ' ✨' : ''}`;
+}
+/** Phẩm cấp của một món, vũ khí thì kèm hạng. */
+export const gradeName = ({ grade, model }) => `${model ? `${classOf(model).emoji} ${classOf(model).name} ` : ''}${GEAR_GRADES[grade].name}`;
+/** Cảnh giới cần có để mặc. */
+export const realmNeed = ({ grade, model }) => (model ? WEAPONS[model].realm : GEAR_GRADES[grade].realm);
+export const sellPrice = ({ grade, model }) => Math.round(GEAR_GRADES[grade].sell * (model ? classOf(model).sell : 1));
+/** Món bán ở cửa hàng của một ô. */
+export const shopPiece = (slot) => ({ slot, grade: 0, level: 0, model: SLOTS[slot].names ? null : config.weapon.starter });
 export const sizeOf = (item) => ITEMS[item].size ?? 1;
 export const slotLevel = (row, slot) => row[`slot_${slot}`];
 
@@ -28,10 +39,10 @@ export const slotLevel = (row, slot) => row[`slot_${slot}`];
 const factor = (row, item, rate) =>
   item.durability > 0 ? rate * (1 + item.level * config.gear.levelBonus) * (1 + slotLevel(row, item.slot) * config.gear.slotBonus) : 0;
 
-/** Phần trăm cộng thêm của một món đang mặc: { hp?, attack?, defense?, haste? }. */
+/** Phần trăm cộng thêm của một món đang mặc: { hp?, attack?, defense?, haste?, crit?, energy?, dodge?, guard? }. */
 export const pieceBonus = (row, item) =>
   Object.fromEntries(
-    Object.entries(SLOTS[item.slot].bonus ?? {}).map(([key, value]) => [key, value * factor(row, item, GEAR_GRADES[item.grade].rate)]),
+    Object.entries(item.model ? weaponBonus(row, item) : (SLOTS[item.slot].bonus ?? {})).map(([key, value]) => [key, value * factor(row, item, GEAR_GRADES[item.grade].rate)]),
   );
 export const pieceCapacity = (row, item) =>
   Math.round((SLOTS[item.slot].capacity ?? 0) * factor(row, item, GEAR_GRADES[item.grade].capacity));

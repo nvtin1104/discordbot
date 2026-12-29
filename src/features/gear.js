@@ -2,25 +2,30 @@ import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import {
   ALL_SLOTS,
-  GEAR_GRADES,
   LURES,
   SLOTS,
   gearCost,
   gearName,
+  gradeName,
   lureCapacity,
   maxDurability,
   pieceBonus,
   pieceCapacity,
+  realmNeed,
   repairCost,
+  sellPrice,
+  shopPiece,
   slotCost,
   slotLevel,
 } from '../gear.js';
 import { ITEMS, itemLabel } from '../items.js';
+import { REALMS } from '../realms.js';
+import { resonates, spiritOf, spiritText } from '../weapons.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
 const MAX_OPTIONS = 25; // giới hạn menu của Discord
-const STAT = { hp: 'HP', attack: 'công', defense: 'thủ', haste: 'tốc đánh', dodge: 'né đòn', guard: 'giảm thương' };
+const STAT = { hp: 'HP', attack: 'công', defense: 'thủ', haste: 'tốc đánh', dodge: 'né đòn', guard: 'giảm thương', crit: 'chí mạng', energy: 'linh lực' };
 const MISSING = {
   ore: `Không đủ ${itemLabel('huyen_thiet')}, nhặt thêm khi lịch luyện.`,
   poor: 'Không đủ linh thạch.',
@@ -29,6 +34,11 @@ const MISSING = {
   full: 'Túi không đủ chỗ. Hãy dùng hoặc bán bớt đồ trước.',
 };
 const decimal = (value) => number(Math.round(value * 10) / 10);
+/** Tác dụng của một món nếu `person` mặc nó. */
+export const effectLine = (person, item) =>
+  SLOTS[item.slot].capacity
+    ? `sức chứa +${pieceCapacity(person, item)}`
+    : Object.entries(pieceBonus(person, item)).map(([key, value]) => `+${decimal(value)}% ${STAT[key]}`).join(', ');
 
 /** Trang bị: xem, mặc, tháo, nâng cấp, sửa và bán. Mọi trang đều chỉ chủ nhân thấy. */
 export function createGear({ store, api }) {
@@ -37,11 +47,14 @@ export function createGear({ store, api }) {
       ? [row({ type: 3, custom_id: `gear:${action}`, placeholder, options: options.slice(0, MAX_OPTIONS), min_values: 1, max_values: 1 })]
       : [];
 
-  /** Tác dụng của một món nếu `person` mặc nó. */
-  const effect = (person, item) =>
-    SLOTS[item.slot].capacity
-      ? `sức chứa +${pieceCapacity(person, item)}`
-      : Object.entries(pieceBonus(person, item)).map(([key, value]) => `+${decimal(value)}% ${STAT[key]}`).join(', ');
+  /** Các dòng thêm của vũ khí đang dùng: cộng hưởng và linh tính. */
+  function weaponLines(person, item) {
+    const spirit = spiritOf(item);
+    return [
+      ...(item.model && resonates(person, item.model) ? [`└ Cộng hưởng với công pháp chủ tu, mạnh ×${number(config.weapon.resonance)}`] : []),
+      ...(spirit ? [`└ Linh tính **${spirit.name}**${spirit.next ? ` ${spirit.exp}/${spirit.next}` : ''}: ${spiritText(item)}`] : []),
+    ];
+  }
   const wearText = (item) => `độ bền ${item.durability}/${maxDurability(item)}`;
   const price = ({ points, ore }) => `${number(points)} linh thạch, ${ore} ${ITEMS.huyen_thiet.name}`;
 
@@ -53,8 +66,8 @@ export function createGear({ store, api }) {
       const item = worn.find((one) => one.slot === slot);
       const head = `${emoji} **${name}** (ô cấp ${slotLevel(person, slot)})`;
       if (!item) return `${head}: trống`;
-      const state = item.durability ? effect(person, item) : '**hỏng, mất tác dụng**';
-      return `${head}: ${gearName(item)}, ${GEAR_GRADES[item.grade].name}\n└ ${state}, ${wearText(item)}`;
+      const state = item.durability ? effectLine(person, item) : '**hỏng, mất tác dụng**';
+      return `${head}: ${gearName(item)}, ${gradeName(item)}\n${[`└ ${state}, ${wearText(item)}`, ...weaponLines(person, item)].join('\n')}`;
     });
     const lure = person.lure_count ? `${itemLabel(LURES[person.lure])} ` : '';
     lines.push(`${ALL_SLOTS.dan.emoji} **${ALL_SLOTS.dan.name}** (ô cấp ${slotLevel(person, 'dan')}): ${lure}${person.lure_count}/${lureCapacity(person)}`);
@@ -62,7 +75,7 @@ export function createGear({ store, api }) {
 
     const wearable = [
       ...lures.map(({ item, count }) => ({ label: `Lắp ${ITEMS[item].name}`, value: `lure:${item}`, description: `Có ${count} viên`, emoji: { name: ITEMS[item].emoji } })),
-      ...loose.map((item) => ({ label: gearName(item), value: `gear:${item.id}`, description: `${GEAR_GRADES[item.grade].name}, ${item.durability ? effect(person, item) : 'đã hỏng'}, ${wearText(item)}` })),
+      ...loose.map((item) => ({ label: gearName(item), value: `gear:${item.id}`, description: `${realmNeed(item) > person.realm ? `🔒 Cần ${REALMS[realmNeed(item)].name}. ` : ''}${gradeName(item)}, ${item.durability ? effectLine(person, item) : 'đã hỏng'}, ${wearText(item)}`.slice(0, 100) })),
     ];
     const upgrades = [
       ...worn.filter(({ level }) => level < maxLevel).map((item) => ({ label: `Nâng ${gearName(item)} lên +${item.level + 1}`, value: `gear:${item.slot}`, description: price(gearCost(item)) })),
@@ -74,7 +87,7 @@ export function createGear({ store, api }) {
       ...worn.map((item) => ({ label: `Tháo ${gearName(item)}`, value: item.slot })),
       ...(person.lure_count ? [{ label: `Tháo ${ITEMS[LURES[person.lure]].name}`, value: 'dan' }] : []),
     ];
-    const sellable = loose.map((item) => ({ label: `Bán ${gearName(item)}`, value: String(item.id), description: `${GEAR_GRADES[item.grade].name}, được ${number(GEAR_GRADES[item.grade].sell)} linh thạch` }));
+    const sellable = loose.map((item) => ({ label: `Bán ${gearName(item)}`, value: String(item.id), description: `${gradeName(item)}, được ${number(sellPrice(item))} linh thạch` }));
     return {
       embeds: [
         {
@@ -107,6 +120,7 @@ export function createGear({ store, api }) {
         return status === 'ok' ? `Đã lắp ${count} ${itemLabel(id)}.` : status === 'full' ? 'Ô đan đã đầy, hoặc túi không đủ chỗ để đổi loại đan.' : MISSING[status];
       }
       const { status, item } = store.wearGear(guildId, userId, id);
+      if (status === 'realm') return `**${gearName(item)}** cần cảnh giới **${REALMS[realmNeed(item)].name}** mới dùng được.`;
       return status === 'ok' ? `Đã mặc **${gearName(item)}**.` : MISSING[status];
     },
     off(guildId, userId, slot) {
@@ -143,7 +157,7 @@ export function createGear({ store, api }) {
       if (action === 'buy') {
         // Bấm từ cửa hàng nên trả lời bằng tin mới.
         const { status } = store.buyGear(guildId, userId, slot);
-        await api.whisper(interaction, status === 'ok' ? `Đã mua **${SLOTS[slot].emoji} ${SLOTS[slot].names[0]}**. Mặc ở \`/trangbi\`.` : MISSING[status]);
+        await api.whisper(interaction, status === 'ok' ? `Đã mua **${gearName(shopPiece(slot))}**. Mặc ở \`/trangbi\`.` : MISSING[status]);
         return;
       }
       if (!Object.hasOwn(actions, action)) return;

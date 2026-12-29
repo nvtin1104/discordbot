@@ -61,15 +61,11 @@ export function createShop({ store, api, report, heaven }) {
             ? [select(page ? `bag:use:${page}` : 'bag:use', page ? `Dùng 1 vật phẩm (tiếp ${page + 1})` : 'Dùng 1 vật phẩm', part.map(({ item }) => choice(item, ITEMS[item].note)))]
             : [];
         }),
-        ...(loot.length
-          ? [
-              select(
-                'bag:sell',
-                'Bán hết một loại',
-                loot.map(({ item, count }) => choice(item, `Bán ${number(count)} được ${number(count * ITEMS[item].sell)} linh thạch`)),
-              ),
-            ]
-          : []),
+        ...[0, 1].flatMap((page) => {
+          const part = loot.slice(page * MENU, (page + 1) * MENU);
+          const options = part.map(({ item, count }) => choice(item, `Bán ${number(count)} được ${number(count * ITEMS[item].sell)} linh thạch`));
+          return part.length ? [select(page ? `bag:sell:${page}` : 'bag:sell', page ? 'Bán hết một loại (tiếp)' : 'Bán hết một loại', options)] : [];
+        }),
       ],
     };
   }
@@ -106,7 +102,7 @@ export function createShop({ store, api, report, heaven }) {
               balance(interaction.guild_id, interaction.member.user.id),
               '',
               ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(item.price)}** linh thạch. ${item.note}`),
-              `\nCửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Loại đan nào cũng có đan phương, nhiều loại chỉ luyện mới có. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Trang bị phàm phẩm **${number(config.gear.price)}** linh thạch một món, bấm nút bên dưới.`,
+              `\nCửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Loại đan nào cũng có đan phương, nhiều loại chỉ luyện mới có. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Vũ khí khởi đầu và trang bị phàm phẩm **${number(config.gear.price)}** linh thạch một món, bấm nút bên dưới; đồ tốt hơn luyện ở \`/luyenkhi\` hoặc nhặt được.`,
             ].join('\n'),
           },
         ],
@@ -120,7 +116,8 @@ export function createShop({ store, api, report, heaven }) {
                 .map(([key, item]) => choice(key, `${number(item.price)} linh thạch, kích thước ${sizeOf(key)}`)),
             ),
           ),
-          row(...Object.entries(SLOTS).map(([slot, { name, emoji }]) => button(`gear:buy:${slot}`, `${emoji} ${name}`, 'secondary'))),
+          // Mỗi hàng tối đa 5 nút.
+          ...[0, 5].map((from) => row(...Object.entries(SLOTS).slice(from, from + 5).map(([slot, { name, emoji }]) => button(`gear:buy:${slot}`, `${emoji} ${name}`, 'secondary')))),
         ],
         flags: EPHEMERAL,
       });

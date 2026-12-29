@@ -1,0 +1,69 @@
+{
+  "moTa": "Luyện khí: phẩm luyện khí sư, thông thạo, khí phổ, nguyên liệu và thời gian luyện vũ khí, trang bị.",
+  "chuThich": {
+    "settings.start": "Khí phổ ai cũng biết",
+    "settings.levelExp": "Kinh nghiệm cần có để đạt từng phẩm luyện khí sư, từ phẩm 1 đến phẩm 9",
+    "settings.levelChance": "Tỉ lệ thành công thêm cho mỗi phẩm luyện khí sư cao hơn yêu cầu",
+    "settings.masteryExp": "Số lần luyện cần có để đạt từng bậc thông thạo của một khí phổ",
+    "settings.masteryNames": "Tên các bậc thông thạo",
+    "settings.masteryChance": "Tỉ lệ thành công thêm cho mỗi bậc thông thạo trên bậc đầu",
+    "settings.maxChance": "Tỉ lệ thành công tối đa",
+    "settings.failExp": "Kinh nghiệm khi luyện hỏng",
+    "settings.readExp": "Số lần luyện được tính thêm khi nhận trùng khí phổ",
+    "settings.levelSpeed": "Phần thời gian luyện bớt được cho mỗi phẩm luyện khí sư cao hơn yêu cầu",
+    "settings.masterySpeed": "Phần thời gian luyện bớt được cho mỗi bậc thông thạo trên bậc đầu",
+    "settings.maxSpeed": "Bớt được tối đa bấy nhiêu phần thời gian",
+    "settings.quality": "Trọng số phẩm chất vũ khí ra lò khi vừa đủ phẩm luyện khí sư, từ Phàm đến Thiên",
+    "settings.levelQuality": "Mỗi phẩm luyện khí sư cao hơn yêu cầu làm phẩm chất cao dễ ra hơn, xem công thức luyenKhi.phamChat",
+    "settings.masteryQuality": "Như levelQuality, cho mỗi bậc thông thạo trên bậc đầu",
+    "settings.uniqueChance": "Tỉ lệ khí phổ nhận được là bản vẽ độc bản, khi cảnh giới đủ gần",
+    "settings.uniqueReach": "Chỉ nhận bản vẽ độc bản cao hơn cảnh giới của mình tối đa bấy nhiêu bậc",
+    "settings.price": "Giá trị của khí phổ thường khi mua bán",
+    "settings.uniquePrice": "Giá trị của bản vẽ độc bản khi mua bán",
+    "ranks": "Theo hạng vũ khí từ Pháp khí đến Thần khí, áo mũ giày nhẫn túi thì theo phẩm cấp từ Phàm đến Thiên. chance: tỉ lệ thành công gốc, will: tinh lực, exp: kinh nghiệm khi thành công, items: nguyên liệu, crystals: số tinh thạch cùng hệ, vũ khí vô hệ thì thay bằng Huyền Thiết",
+    "weapon.level": "Phẩm luyện khí sư cần có theo cảnh giới của vũ khí",
+    "weapon.minutes": "Số phút luyện theo cảnh giới của vũ khí, nhân với time của loại vũ khí",
+    "armor.level": "Phẩm luyện khí sư cần có theo phẩm cấp trang bị",
+    "armor.minutes": "Số phút luyện theo phẩm cấp trang bị",
+    "armor.time": "Hệ số thời gian luyện của từng ô",
+    "unique": "Phần thêm của vũ khí độc bản. chance: cộng vào tỉ lệ thành công, level: cộng vào phẩm cần có, time: nhân thời gian, items: nguyên liệu thêm"
+  },
+  "settings": {
+    "start": ["kiem", "ao"],
+    "levelExp": [0, 10, 30, 70, 140, 250, 400, 600, 900],
+    "levelChance": 0.03,
+    "masteryExp": [0, 3, 8, 18, 35],
+    "masteryNames": ["Sơ học", "Nhập môn", "Thuần thục", "Tinh thông", "Viên mãn"],
+    "masteryChance": 0.04,
+    "maxChance": 0.95,
+    "failExp": 1,
+    "readExp": 4,
+    "levelSpeed": 0.02,
+    "masterySpeed": 0.03,
+    "maxSpeed": 0.3,
+    "quality": [60, 28, 9, 2.5, 0.5],
+    "levelQuality": 0.15,
+    "masteryQuality": 0.1,
+    "uniqueChance": 0.15,
+    "uniqueReach": 1,
+    "price": 800,
+    "uniquePrice": 8000
+  },
+  "ranks": [
+    { "chance": 0.85, "will": 5, "exp": 2, "crystals": 1, "items": { "huyen_thiet": 3, "tinh_thiet": 3 } },
+    { "chance": 0.75, "will": 8, "exp": 4, "crystals": 2, "items": { "huyen_thiet": 5, "han_thiet": 3, "yeu_dan": 1 } },
+    { "chance": 0.65, "will": 12, "exp": 8, "crystals": 3, "items": { "huyen_thiet": 8, "tinh_kim": 3, "yeu_dan": 2, "dia_mach": 1 } },
+    { "chance": 0.55, "will": 15, "exp": 15, "crystals": 4, "items": { "huyen_thiet": 12, "tien_kim": 3, "yeu_dan": 3, "thien_tinh": 1 } },
+    { "chance": 0.45, "will": 20, "exp": 25, "crystals": 5, "items": { "huyen_thiet": 16, "hon_don_thach": 3, "yeu_dan": 4, "thien_tinh": 1, "cuu_khieu": 1 } }
+  ],
+  "weapon": {
+    "level": [1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 8],
+    "minutes": [25, 40, 90, 120, 160, 240, 300, 360, 480, 600, 780, 1080, 1440]
+  },
+  "armor": {
+    "level": [1, 2, 4, 6, 8],
+    "minutes": [20, 75, 240, 480, 960],
+    "time": { "ao": 1.2, "mu": 1, "giay": 0.95, "nhan": 0.8, "tui": 0.9 }
+  },
+  "unique": { "chance": -0.05, "level": 1, "time": 1.2, "items": { "long_huyet": 2, "dia_mach": 2 } }
+}

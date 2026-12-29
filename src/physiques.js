@@ -23,6 +23,10 @@ const EFFECTS = {
 
 export const physiqueOf = (row) => PHYSIQUES[row.physique] ?? PHYSIQUES[DEFAULT_PHYSIQUE];
 
+const CRAFTS = { dan: 'luyện đan', khi: 'luyện khí' };
+/** Thể chất này có vừa làm nghề `kind` ('dan' hoặc 'khi') vừa tu luyện được không. */
+export const canMultitask = (row, kind) => physiqueOf(row).craft?.includes(kind) ?? false;
+
 /** Số thứ trùng hệ với thể chất trong linh căn và công pháp (0-2), hoặc null nếu thể chất không theo một hệ. */
 export function resonanceOf(row) {
   const { element } = physiqueOf(row);
@@ -43,10 +47,12 @@ export const luckOf = (row) => row.khi_van + physiqueBonus(row).luck;
 const short = (value) => value.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 /** Tác dụng của thể chất dạng chữ, đã tính cộng hưởng. */
 export const physiqueText = (row) =>
-  Object.entries(physiqueBonus(row))
-    .filter(([, value]) => value)
-    .map(([key, value]) => `+${short(value)}${key === 'luck' ? '' : '%'} ${EFFECTS[key]}`)
-    .join(', ') || 'không cộng thêm';
+  [
+    ...Object.entries(physiqueBonus(row))
+      .filter(([, value]) => value)
+      .map(([key, value]) => `+${short(value)}${key === 'luck' ? '' : '%'} ${EFFECTS[key]}`),
+    ...(physiqueOf(row).craft ?? []).map((kind) => `vừa ${CRAFTS[kind]} vừa tu luyện được`),
+  ].join(', ') || 'không cộng thêm';
 
 export function physiqueLabel(row) {
   const { name, grade, element } = physiqueOf(row);

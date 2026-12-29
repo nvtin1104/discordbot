@@ -1,5 +1,6 @@
 import { rarityOf } from './alchemy.js';
 import { config } from './config.js';
+import { blueprintPrice, isBlueprint } from './forge.js';
 import { sizeOf } from './gear.js';
 import { AUCTION, MERCHANT, goodsLabel, minBid } from './market.js';
 
@@ -31,18 +32,23 @@ const SCHEMA = `
 `;
 
 /** Thương nhân lang thang và đấu giá, gặp khi lịch luyện. Nhận các hàm chung từ cultivationStore.js. */
-export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear, learn, rollFormula }) {
+export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint }) {
   db.exec(SCHEMA);
 
+  /** Bốc một lô hàng. `rarities`: độ hiếm của đan phương, có thì khí phổ cũng là bản vẽ độc bản. */
   function roll(goods, rarities) {
     const item = pick(Object.entries(goods).map(([key, { weight }]) => [key, weight]));
     const { count, price } = goods[item];
+    if (item === 'khi_pho') {
+      const formula = rollBlueprint(null, Boolean(rarities));
+      return { item, count, formula, worth: blueprintPrice(formula) };
+    }
     const formula = item === 'dan_quyen' ? rollFormula(null, rarities) : null;
     return { item, count, formula, worth: formula ? rarityOf(formula).price : price };
   }
-  /** Giao hàng: đan phương thì tự học, vật phẩm thì vào túi. */
+  /** Giao hàng: đan phương, khí phổ thì tự học, vật phẩm thì vào túi. */
   function deliver(row, { item, count, formula }) {
-    if (formula) return learn(row, formula);
+    if (formula) return (isBlueprint(formula) ? learnBlueprint : learn)(row, formula);
     addItem(row.guild_id, row.user_id, item, count);
     return null;
   }

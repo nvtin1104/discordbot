@@ -6,6 +6,7 @@ import { physiqueBonus } from './physiques.js';
 import { powerBonus, powerEffects } from './powers.js';
 import { REALMS, STAGES, progressOf } from './realms.js';
 import { SKILLS, skillAt } from './skills.js';
+import { spiritSkill } from './weapons.js';
 import { TECHNIQUES, beats, techniqueBonus } from './techniques.js';
 
 /** Yêu thú theo cảnh giới của người gặp. */
@@ -31,6 +32,8 @@ export function fighter(row, now = Date.now()) {
   const passive = (key) => row.passives.reduce((sum, name) => sum + (SKILLS[name].bonus[key] ?? 0), 0);
   const pill = battlePill(row, now);
   const extra = (key) => ((pill?.stat === key ? pill.amount : 0) + (row[`dao_${key}`] ?? 0) + (technique[key] ?? 0) + (physique[key] ?? 0) + passive(key) + powerBonus(row, key) + gearBonus(row, key)) / 100;
+  const weapon = row.gear.find(({ slot, durability }) => slot === 'vu_khi' && durability > 0);
+  const spirit = weapon ? spiritSkill(weapon) : null;
   const weak = row.debuff_combat > now ? config.woe.combat : 1;
   return {
     hp: Math.round(stats.hp * (1 + row.the_phach * stat + extra('hp'))),
@@ -41,8 +44,8 @@ export function fighter(row, now = Date.now()) {
     energy: Math.round((energy + row.realm * energyRealm) * (1 + row.ngo_tinh * energyStat + extra('energy'))),
     dodge: Math.min(dodge + row.khi_van * dodgeStat + extra('dodge'), maxDodge),
     guard: Math.min(row.can_cot * guardStat + extra('guard'), maxDamageGuard),
-    skills: row.skills.map(({ key, level }) => skillAt(key, level)),
-    powers: powerEffects(row),
+    skills: [...row.skills.map(({ key, level }) => skillAt(key, level)), ...(spirit?.active ? [spirit] : [])],
+    powers: Object.fromEntries(Object.entries(powerEffects(row)).map(([key, value]) => [key, value + ((!spirit?.active && spirit?.[key]) || 0)])),
     element: TECHNIQUES[row.technique].element,
   };
 }
@@ -53,7 +56,8 @@ export const powerOf = ({ hp, attack, defense, haste = 100 }) => ((attack + defe
 /** `name` là tên đã chọn từ trước, không có thì bốc ngẫu nhiên. */
 export function monster(row, kind, random, name) {
   const { hp, attack, defense, crit } = base(row);
-  const { power } = config.journey.kinds[kind];
+  const { power: start, realmPower } = config.journey.kinds[kind];
+  const power = start * realmPower[row.realm];
   const names = MONSTERS[row.realm];
   return {
     name: name ?? BEASTS[kind].prefix + names[Math.floor(random() * names.length)],

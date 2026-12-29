@@ -1,9 +1,13 @@
 import { FORMULAS, alchemyLevel, bonusChance, brewChance, brewGrades, formulaLabel, isFormula, pillName, rarityOf } from '../alchemy.js';
 import { config } from '../config.js';
-import { COLOR, number } from '../format.js';
+import { COLOR, durationText, number } from '../format.js';
+import { craftMs } from '../furnaceStore.js';
+import { isBlueprint } from '../forge.js';
 import { ITEMS, itemLabel } from '../items.js';
 import { willOf } from '../journeyStore.js';
 import { button, row } from './api.js';
+import { learnedBlueprint } from './forge.js';
+import { SEALED, cancelButton, furnaceText, time } from './furnace.js';
 
 const EPHEMERAL = 64;
 const PAGE = 8;
@@ -14,9 +18,9 @@ const costText = (recipe, stock) =>
     .map(([item, count]) => `${stock ? `${number(stock[item] ?? 0)}/` : ''}${count} ${ITEMS[item].name}`)
     .join(', ');
 
-/** Một đan phương vừa nhận, dùng khi kể chuyện. */
+/** Một đan phương hoặc khí phổ vừa nhận, dùng khi kể chuyện. */
 export const learnedText = ({ formula, known }) =>
-  `**${formulaLabel(formula)}** (${known ? `đã biết nên thêm ${config.alchemy.readExp} thông thạo` : 'tự học'})`;
+  isBlueprint(formula) ? learnedBlueprint({ formula, known }) : `**${formulaLabel(formula)}** (${known ? `đã biết nên thêm ${config.alchemy.readExp} thông thạo` : 'tự học'})`;
 
 /** Tỉ lệ ra từng phẩm khi thành công, phẩm cao trước, chỉ nêu những phẩm đáng kể. */
 export function gradeText(level) {
@@ -54,9 +58,11 @@ function gist({ recipe, made, failed, level, before }) {
 /** Luyện đan: tự diễn ra khi tu luyện, hoặc bấm tay ở /luyendan. */
 export function createAlchemy({ store, api, heaven }) {
   function view(guildId, userId, note = '', page = 0, last = null) {
-    const { row: person, known } = store.formulas(guildId, userId);
+    const { row: person, known, auto } = store.formulas(guildId, userId);
     const stock = Object.fromEntries(store.bag(guildId, userId).map(({ item, count }) => [item, count]));
-    const { alchemy_exp: exp, brew_off: off } = person;
+    const { alchemy_exp: exp } = person;
+    const off = !auto;
+    const job = store.furnace(guildId, userId);
     const { levelExp, masteryExp, masteryNames } = config.alchemy;
     const level = alchemyLevel(exp);
     const next = levelExp[level];
@@ -67,12 +73,12 @@ export function createAlchemy({ store, api, heaven }) {
     const shown = known.slice(at * PAGE, (at + 1) * PAGE);
     const materials = [...new Set(Object.values(FORMULAS).flatMap(({ items }) => Object.keys(items)))].filter((item) => stock[item]);
     const line = ({ key, exp: used, mastery }) => {
-      const { level: need, count } = FORMULAS[key];
+      const { level: need, count, minutes } = FORMULAS[key];
       const { emoji, will: cost } = rarityOf(key);
       const more = bonusChance(key, level, mastery);
       const goal = masteryExp[mastery];
       return [
-        `${emoji} **${label(key)}**${count > 1 ? ` ×${count}` : ''}: ${costText(key, stock)}, ${cost} tinh lực`,
+        `${emoji} **${label(key)}**${count > 1 ? ` ×${count}` : ''}: ${costText(key, stock)}, ${cost} tinh lực, ${durationText(craftMs(config.alchemy, minutes, 1, level - need, mastery))}`,
         level < need
           ? `  🔒 Cần đan sư phẩm ${need}`
           : `  Thành công ${percent(brewChance(key, level, mastery))}${more ? `, ${percent(more)} thêm 1 viên` : ''}. ${masteryNames[mastery - 1]}${goal ? ` ${number(used)}/${number(goal)}` : ''}`,
@@ -86,8 +92,9 @@ export function createAlchemy({ store, api, heaven }) {
           description: [
             ...(note ? [`${note}\n`] : []),
             `**Đan sư phẩm ${level}/${levelExp.length}**, kinh nghiệm ${next ? `${number(exp)}/${number(next)}` : `${number(exp)} (cao nhất)`}. 💪 Tinh lực **${will.now}/${will.max}**`,
+            furnaceText(job),
             `Đan 9 phẩm ra lò: ${gradeText(level)}`,
-            `Tự luyện khi tu luyện: **${off ? 'đang tắt' : 'đang bật'}**, tự chừa nguyên liệu cho lần đột phá tới`,
+            `Tự luyện khi tu luyện: **${off ? 'đang tắt' : 'đang bật'}**, tự chừa nguyên liệu cho lần đột phá tới. ${SEALED}`,
             ...(!off && capacity - used < 2 ? ['⚠️ Túi gần đầy nên chưa tự luyện được, hãy dùng hoặc bán bớt ở `/tuido`'] : []),
             `Nguyên liệu: ${materials.map((item) => `${itemLabel(item)} **${number(stock[item])}**`).join(', ') || 'chưa có'}`,
             `\n__Đan phương đã biết: ${known.length}/${Object.keys(FORMULAS).length}__${pages > 1 ? ` (trang ${at + 1}/${pages})` : ''}`,
@@ -117,6 +124,7 @@ export function createAlchemy({ store, api, heaven }) {
           button(`luyendan:page:${at - 1}`, 'Trang trước', 'secondary', at === 0),
           button(`luyendan:page:${at + 1}`, 'Trang sau', 'secondary', at >= pages - 1),
           button(`luyendan:auto:${off ? 'on' : 'off'}:${at}`, off ? 'Bật tự luyện' : 'Tắt tự luyện', off ? 'success' : 'secondary'),
+          ...cancelButton(job),
         ),
       ],
     };
@@ -125,17 +133,18 @@ export function createAlchemy({ store, api, heaven }) {
   async function brew(interaction, recipe, count, page) {
     const { guild_id: guildId, member } = interaction;
     const userId = member.user.id;
-    const result = store.brew(guildId, userId, recipe, count, Date.now());
+    const result = store.brew(guildId, userId, recipe, count, Date.now(), interaction.channel_id);
     const notes = {
       none: () => 'Bạn chưa biết đan phương này.',
+      busy: () => 'Lò đang luyện món khác, hãy chờ xong hoặc dập lò.',
       level: () => `Luyện ${pillName(recipe)} cần **đan sư phẩm ${FORMULAS[recipe].level}**.`,
       items: () => `Không đủ nguyên liệu cho ${count} mẻ ${pillName(recipe)}: mỗi mẻ cần ${costText(recipe)}.`,
       will: () => `Không đủ tinh lực cho ${count} mẻ ${pillName(recipe)}: mỗi mẻ tốn ${rarityOf(recipe).will}.`,
       full: () => 'Túi không đủ chỗ, hãy dùng hoặc bán bớt ở `/tuido`.',
-      ok: () => resultLines(result).join('\n'),
+      ok: () => `🔥 Đã khai lò luyện **${count} mẻ ${label(recipe)}**, xong ${time(result.endsAt)}.`,
     };
     await api.update(interaction, view(guildId, userId, notes[result.status](), page, result.status === 'none' ? null : recipe));
-    if (result.status === 'ok') await heaven.note(guildId, userId, `⚗️ ${gist(result)}`);
+    if (result.status === 'ok') heaven.record(guildId, userId, `🔥 khai lò luyện **${count} mẻ ${label(recipe)}**`);
   }
 
   return {
@@ -157,19 +166,24 @@ export function createAlchemy({ store, api, heaven }) {
       return api.update(interaction, view(guildId, userId, '', pageOf(rest[0])));
     },
 
-    /** Gọi khi một người vừa nhắn tin hoặc treo voice, đủ đan phương và nguyên liệu thì thỉnh thoảng tự luyện một mẻ. */
+    /** Gọi khi một người vừa nhắn tin hoặc treo voice, đủ đan phương và nguyên liệu thì thỉnh thoảng tự khai lò một mẻ. */
     async wander(guildId, userId, source, now, channelId) {
-      const result = store.autoBrew(guildId, userId, source, now);
+      const result = store.autoBrew(guildId, userId, source, now, channelId);
       if (!result) return;
-      const { will, recipe } = result;
+      const { will, recipe, endsAt, sealed } = result;
       const description = [
-        `<@${userId}> vừa tu luyện vừa khai lò luyện **${label(recipe)}**.`,
-        ...resultLines(result),
-        '',
+        `<@${userId}> ${sealed ? 'ngồi xuống' : 'vừa tu luyện vừa'} khai lò luyện **${label(recipe)}**, xong ${time(endsAt)}.`,
+        ...(sealed ? ['Đang canh lò nên tạm ngừng tu luyện. Tắt tự luyện ở `/luyendan`.'] : []),
         `💪 Tinh lực: **${will.now}/${will.max}** (mẻ này tốn ${rarityOf(recipe).will})`,
       ].join('\n');
-      const title = result.failed ? '💥 Luyện đan thất bại' : '⚗️ Luyện đan thành công';
-      await heaven.tell(guildId, userId, `⚗️ tự ${gist(result)}`, { embeds: [{ color: COLOR, title, description }] }, channelId);
+      await heaven.tell(guildId, userId, `🔥 tự khai lò luyện **${label(recipe)}**`, { embeds: [{ color: COLOR, title: '🔥 Khai lò', description }] }, channelId);
+    },
+
+    /** Báo kết quả một lò vừa luyện xong. */
+    async finished({ guild_id: guildId, user_id: userId, channel_id: channelId }, result) {
+      const title = Object.keys(result.made).length ? '⚗️ Luyện đan thành công' : '💥 Luyện đan thất bại';
+      const description = [`<@${userId}> mở lò **${label(result.recipe)}**.`, ...resultLines(result)].join('\n');
+      await heaven.tell(guildId, userId, `⚗️ ${gist(result)}`, { content: `<@${userId}>`, embeds: [{ color: COLOR, title, description }] }, channelId);
     },
   };
 }

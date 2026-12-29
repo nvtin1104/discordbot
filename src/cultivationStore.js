@@ -5,7 +5,9 @@ import { createEvents } from './eventStore.js';
 import { createGear } from './gearStore.js';
 import { sizeOf } from './gear.js';
 import { createJourney, willOf } from './journeyStore.js';
+import { createForge } from './forgeStore.js';
 import { createAlchemy } from './alchemyStore.js';
+import { createFurnace } from './furnaceStore.js';
 import { createChronicle } from './chronicleStore.js';
 import { createMarket } from './marketStore.js';
 import { FOUND_GRADES, ITEMS, battlePill, battlePillId, itemLabel, pillKey, pillRealmRate } from './items.js';
@@ -127,8 +129,10 @@ const ADDED_COLUMNS = [
   'truc_co', 'kim_dan',
   // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill) và kinh nghiệm luyện đan. boost và guard cũng lưu phẩm đan.
   'buff_all_rank', 'buff_voice_rank', 'buff_chat_rank', 'war_pill', 'war_rank', 'war_until', 'alchemy_exp',
-  // 1 là người chơi đã tắt tự luyện đan.
-  'brew_off',
+  // Cấp ô vũ khí và kinh nghiệm luyện khí sư.
+  'slot_vu_khi', 'forge_exp',
+  // Người chơi đã tự tắt hoặc tự bật tự luyện đan. Cả hai là 0 thì theo thể chất.
+  'brew_off', 'brew_on',
 ];
 const DAY_MS = 86_400_000;
 /** Bù phần làm tròn của 12 tầng khi đổi thang linh khí, để không ai tụt tầng. */
@@ -259,6 +263,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return power;
   }
 
+  const furnace = createFurnace({ db, sql, transaction, read });
   const talents = createTalents({
     db, sql, transaction, ensure, takePoints, random, pick, read, update,
     stow: (...item) => gear.stow(...item),
@@ -266,7 +271,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     takeItem: (...item) => takeItem(...item),
   });
   const gear = createGear({
-    db, sql, transaction, ensure, addPoints, takePoints, read, update, addItem,
+    db, sql, transaction, ensure, addPoints, takePoints, random, read, update, addItem,
     countItem: (...item) => countItem(...item),
     takeItem: (...item) => takeItem(...item),
   });
@@ -351,6 +356,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     if (auto && use.book) return { item, used: true, learned: talents.readBook(row, grades) };
     if (auto && use.jade) return { item, used: true, skill: talents.readJade(row) };
     if (auto && use.recipe) return { item, used: true, ...talents.readRecipe(row) };
+    if (auto && use.blueprint) return { item, used: true, ...forge.readBlueprint(row) };
     if (auto && use.formula) return { item, used: true, ...alchemy.readFormula(row) };
     if (auto && use.cleanse && debuffed(row, now)) {
       update(row, { debuff_speed: 0, debuff_combat: 0 });
@@ -441,17 +447,18 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return { kind, enemy, win, lost: loseQi(row, ambushShare, now) };
   }
 
-  /** Cộng linh khí từ hoạt động, rồi xét cơ duyên và kiếp nạn. */
+  /** Cộng linh khí từ hoạt động, rồi xét cơ duyên và kiếp nạn. Đang canh lò thì không có linh khí, thuần thục và kiếp nạn. */
   function practice(row, amount, exp, chances, now) {
-    const gained = grant(row, Math.round(amount));
+    const sealed = furnace.sealed(row, now);
+    const gained = grant(row, sealed ? 0 : Math.round(amount));
     update(row, { active_at: now });
-    talents.train(row, exp);
+    if (!sealed) talents.train(row, exp);
     const luck = find(row, chances.find, now);
     if (luck) luck.offer = tryFortune(row, config.fortune.find, now, { pity: true });
     const result = {
       ...gained,
       find: luck,
-      woe: woe(row, chances.woe, now),
+      woe: sealed ? null : woe(row, chances.woe, now),
       reward: gained.reward + (luck?.grant?.reward ?? 0),
     };
     return { ...result, after: progressOf(row) };
@@ -529,15 +536,17 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
     grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight,
   });
-  const alchemy = createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear });
+  const alchemy = createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace });
+  const forge = createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, takeItem, gear, furnace });
   const market = createMarket({
     db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear,
     learn: alchemy.learn, rollFormula: alchemy.rollFormula,
+    learnBlueprint: forge.learn, rollBlueprint: forge.rollBlueprint,
   });
   const journey = createJourney({
     db, sql, transaction, ensure, addPoints, random, between, pick, read, update,
     grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills,
-    readFormula: alchemy.readFormula, market,
+    readFormula: alchemy.readFormula, readBlueprint: forge.readBlueprint, market, sealed: furnace.sealed,
   });
 
   return {
@@ -553,6 +562,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       ...gear.methods,
       ...journey.methods,
       ...alchemy.methods,
+      ...furnace.methods,
+      ...forge.methods,
       ...market.methods,
       ...createChronicle({ db, sql }),
 

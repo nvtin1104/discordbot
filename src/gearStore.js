@@ -1,7 +1,6 @@
 import { config } from './config.js';
 import {
   ALL_SLOTS,
-  GEAR_GRADES,
   LURES,
   SLOTS,
   STARTER,
@@ -10,12 +9,16 @@ import {
   gearName,
   lureCapacity,
   maxDurability,
+  realmNeed,
   repairCost,
+  sellPrice,
+  shopPiece,
   sizeOf,
   slotCost,
   slotLevel,
 } from './gear.js';
 import { isItem } from './items.js';
+import { WEAPONS, classOf, spiritPool } from './weapons.js';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS gear (
@@ -30,27 +33,34 @@ const SCHEMA = `
   );
   CREATE INDEX IF NOT EXISTS gear_owner ON gear (guild_id, user_id);
 `;
+// Thêm sau khi bảng đã chạy thật. model: khóa vũ khí. spirit: xem spiritOf trong weapons.js. skill: kỹ năng khí linh.
+const ADDED_COLUMNS = { model: 'TEXT', spirit: 'INTEGER NOT NULL DEFAULT 0', skill: 'TEXT' };
+/** Độ bền tối đa đã tăng bấy nhiêu lần khi có vũ khí, đồ có từ trước được nhân theo một lần. */
+export const OLD_DURABILITY_RATE = 2;
 
 /** Trang bị và sức chứa của túi. Nhận các hàm chung từ cultivationStore.js. */
-export function createGear({ db, sql, transaction, ensure, addPoints, takePoints, read, update, addItem, countItem, takeItem }) {
+export function createGear({ db, sql, transaction, ensure, addPoints, takePoints, random, read, update, addItem, countItem, takeItem }) {
   db.exec(SCHEMA);
+  const existing = new Set(sql("SELECT name FROM pragma_table_info('gear')").all().map(({ name }) => name));
+  transaction(() => {
+    for (const [name, type] of Object.entries(ADDED_COLUMNS)) {
+      if (!existing.has(name)) db.exec(`ALTER TABLE gear ADD COLUMN ${name} ${type}`);
+    }
+    if (!existing.has('model')) sql('UPDATE gear SET durability = durability * ?').run(OLD_DURABILITY_RATE);
+  });
   const owner = (row) => [row.guild_id, row.user_id];
   const all = (row) =>
     sql('SELECT * FROM gear WHERE guild_id = ? AND user_id = ? ORDER BY grade DESC, level DESC, id').all(...owner(row));
-  const insert = (row, slot, grade, worn = 0) =>
-    sql('INSERT INTO gear (guild_id, user_id, slot, grade, durability, worn) VALUES (?, ?, ?, ?, ?, ?)').run(
-      ...owner(row),
-      slot,
-      grade,
-      GEAR_GRADES[grade].durability,
-      worn,
+  const insert = (row, { slot, grade, model = null, spirit = 0, skill = null }, worn = 0) =>
+    sql('INSERT INTO gear (guild_id, user_id, slot, grade, durability, worn, model, spirit, skill) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      ...owner(row), slot, grade, maxDurability({ grade, model }), worn, model, spirit, skill,
     );
   const setWorn = (id, worn) => sql('UPDATE gear SET worn = ? WHERE id = ?').run(worn, id);
 
   /** Gắn đồ đang mặc vào `row`. Người chưa từng có đồ được phát bộ cơ bản. */
   function attach(row) {
     if (!row.outfitted) {
-      for (const slot of STARTER) insert(row, slot, 0, 1);
+      for (const slot of STARTER) insert(row, { slot, grade: 0 }, 1);
       update(row, { outfitted: 1 });
     }
     row.gear = all(row).filter(({ worn }) => worn);
@@ -75,11 +85,26 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
     return fits;
   }
 
-  /** Nhặt một món trang bị: { slot, grade, level, left }, `left` là túi đầy nên bỏ lại. */
-  function gain(row, slot, grade) {
-    const left = freeSpace(row) < SLOTS[slot].size;
-    if (!left) insert(row, slot, grade);
-    return { slot, grade, level: 0, left };
+  /** Một vũ khí mới, có thể sinh linh tính tùy hạng và phẩm chất: { slot, grade, model, spirit, skill }. */
+  function mint(model, grade) {
+    const awake = WEAPONS[model].unique || random() < classOf(model).spirit[grade];
+    const pool = spiritPool(model);
+    return { slot: 'vu_khi', grade, model, spirit: Number(awake), skill: awake ? pool[Math.floor(random() * pool.length)] : null };
+  }
+
+  /** Nhận một món trang bị: { slot, grade, model?, level, left }, `left` là túi đầy nên bỏ lại. `force` thì luôn vào túi. */
+  function gain(row, piece, force = false) {
+    const left = !force && freeSpace(row) < SLOTS[piece.slot].size;
+    if (!left) insert(row, piece);
+    return { ...piece, level: 0, left };
+  }
+
+  /** Khí linh của vũ khí đang dùng lớn lên sau một trận. */
+  function nurture(row, win) {
+    const weapon = row.gear.find(({ slot, spirit, durability }) => slot === 'vu_khi' && spirit && durability > 0);
+    if (!weapon) return;
+    weapon.spirit += win ? config.weapon.spiritWin : config.weapon.spiritLoss;
+    sql('UPDATE gear SET spirit = ? WHERE id = ?').run(weapon.spirit, weapon.id);
   }
 
   /** Bào mòn đồ đang mặc trong các ô `slots`, trả về tên những món vừa hỏng. */
@@ -132,7 +157,7 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
   const find = (row, id) => all(row).find((item) => item.id === Number(id));
 
   return {
-    attach, stow, gain, wear,
+    attach, stow, gain, wear, mint, nurture,
     freeSpace,
     methods: {
       /** { row, worn, loose, used, capacity, ore, lures: [{ item, count }] }. */
@@ -148,10 +173,11 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
           .filter(({ count }) => count),
       })),
 
-      /** Mặc một món, món cũ cùng ô về túi: { status: 'none' | 'full' | 'ok', item }. */
+      /** Mặc một món, món cũ cùng ô về túi: { status: 'none' | 'realm' (chưa đủ cảnh giới) | 'full' | 'ok', item }. */
       wearGear: withRow((row, id) => {
         const item = find(row, id);
         if (!item || item.worn) return { status: 'none' };
+        if (realmNeed(item) > row.realm) return { status: 'realm', item };
         const old = row.gear.find(({ slot }) => slot === item.slot);
         const set = (fresh) => {
           setWorn(item.id, Number(fresh));
@@ -225,7 +251,7 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
         const item = find(row, id);
         if (!item || item.worn) return { status: 'none' };
         sql('DELETE FROM gear WHERE id = ?').run(item.id);
-        const points = GEAR_GRADES[item.grade].sell;
+        const points = sellPrice(item);
         addPoints(...owner(row), points, `Bán ${gearName(item)}`);
         return { status: 'ok', item, points };
       }),
@@ -234,8 +260,8 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
       buyGear: withRow((row, slot) => {
         if (!Object.hasOwn(SLOTS, slot)) return { status: 'none' };
         if (freeSpace(row) < SLOTS[slot].size) return { status: 'full' };
-        if (!takePoints(...owner(row), config.gear.price, `Mua ${SLOTS[slot].names[0]}`)) return { status: 'poor' };
-        gain(row, slot, 0);
+        if (!takePoints(...owner(row), config.gear.price, `Mua ${gearName(shopPiece(slot))}`)) return { status: 'poor' };
+        gain(row, shopPiece(slot));
         return { status: 'ok' };
       }),
     },

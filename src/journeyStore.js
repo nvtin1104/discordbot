@@ -2,8 +2,9 @@ import { fight, fighter, monster } from './combat.js';
 import { config } from './config.js';
 import { LURES, SLOTS } from './gear.js';
 import { luckOf } from './physiques.js';
+import { WEAPON_ELEMENTS, WEAPON_TYPES, weaponKey } from './weapons.js';
 
-const ARMOR = ['ao', 'mu', 'giay'];
+const ARMOR = ['vu_khi', 'ao', 'mu', 'giay'];
 
 /** Tinh lực hiện có và lúc hồi đầy: { now, max, fullAt }. */
 export function willOf(row, now) {
@@ -29,7 +30,7 @@ export const fleeChance = (row, kind, now) => {
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
   const { transaction, ensure, addPoints, random, between, pick, read, update } = tools;
-  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, readFormula, market } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, readFormula, readBlueprint, market, sealed } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
 
   /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. */
@@ -39,8 +40,22 @@ export function createJourney(tools) {
   }
 
   const tire = (row, amount, now) => update(row, tired(row, amount, now));
-  const findGear = (row, grades) =>
-    gear.gain(row, pick(Object.keys(SLOTS).map((slot) => [slot, 1])), pick(grades.map((weight, grade) => [grade, weight])));
+  const any = (list) => list[Math.floor(random() * list.length)];
+  /** Một món ngẫu nhiên. Vũ khí thì vừa với cảnh giới hiện tại hoặc thấp hơn một bậc, không có món độc bản. */
+  function findGear(row, grades) {
+    const slot = any(Object.keys(SLOTS));
+    const grade = pick(grades.map((weight, index) => [index, weight]));
+    if (slot !== 'vu_khi') return gear.gain(row, { slot, grade });
+    const realm = between(Math.max(0, row.realm - 1), row.realm);
+    return gear.gain(row, gear.mint(weaponKey(any(Object.keys(WEAPON_TYPES)), any(WEAPON_ELEMENTS), realm), grade));
+  }
+  /** Bốc một nguyên liệu theo bảng { khóa: { weight, realm, min, max } }, cảnh giới càng cao càng dễ gặp loại hiếm. */
+  function gather(row, table) {
+    const item = pick(Object.entries(table).map(([key, { weight, realm }]) => [key, weight + realm * row.realm]));
+    const count = between(table[item].min, table[item].max);
+    gear.stow(row, item, count);
+    return { item, count };
+  }
 
   /** Đánh một trận. `surprised`: yêu thú ra đòn trước. `ambush`: bị tập kích, yêu thú còn mạnh hơn. */
   function battle(row, kind, name, now, { surprised = false, ambush = false } = {}) {
@@ -51,6 +66,7 @@ export function createJourney(tools) {
     if (ambush) enemy.attack = Math.round(enemy.attack * ambushAttack);
     const { win, left, rounds, used } = fight(me, enemy, random);
     spendPills(row, used[0]);
+    gear.nurture(row, win);
     const result = { kind, me, enemy, left, rounds, win, used: used[0] };
     if (!win) {
       tire(row, lostWill, now);
@@ -84,13 +100,11 @@ export function createJourney(tools) {
       const loot = receive(row, { khac: rollItem, bao: rollTreasure }[item]?.() ?? item, now);
       return { loot: [loot], grant: loot.grant };
     },
-    /** Hái được một loại dược liệu, cảnh giới càng cao càng dễ gặp loại hiếm. */
-    herb(row) {
-      const { herbs } = config.journey;
-      const item = pick(Object.entries(herbs).map(([key, { weight, realm }]) => [key, weight + realm * row.realm]));
-      const count = between(herbs[item].min, herbs[item].max);
-      gear.stow(row, item, count);
-      return { herb: { item, count } };
+    herb: (row) => ({ herb: gather(row, config.journey.herbs) }),
+    /** Mỏ khoáng: khoáng thạch để luyện khí, thỉnh thoảng có khí phổ tiền nhân để lại. */
+    ore(row) {
+      const ore = gather(row, config.journey.ores);
+      return { ore, ...(random() < config.journey.blueprintChance && { learned: readBlueprint(row) }) };
     },
     recipe: (row) => ({ learned: readFormula(row) }),
     merchant: (row, now) => ({ deal: market.meet(row, now) }),
@@ -131,9 +145,13 @@ export function createJourney(tools) {
       /** Đi ngay một chuyến, xem `travel`. */
       roam: (guildId, userId, now) => transaction(() => travel(start(guildId, userId), now)),
 
-      /** Có thể tự đi một chuyến khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không đi. */
+      /** Có thể tự đi một chuyến khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không đi, ví dụ khi đang canh lò. */
       wander: (guildId, userId, source, now) =>
-        transaction(() => (random() < config.journey.chance[source] ? travel(start(guildId, userId), now) : null)),
+        transaction(() => {
+          if (random() >= config.journey.chance[source]) return null;
+          const row = start(guildId, userId);
+          return sealed(row, now) ? null : travel(row, now);
+        }),
     },
   };
 }

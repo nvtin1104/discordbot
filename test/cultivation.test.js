@@ -8,6 +8,8 @@ import { config } from '../src/config.js';
 import { connect, openStore } from '../src/db.js';
 import { commandData, createApi, createFeatures, settingsSubcommands } from '../src/features/index.js';
 import { FORMULAS, brewChance } from '../src/alchemy.js';
+import { BLUEPRINTS, forgeGrades, planOf } from '../src/forge.js';
+import { WEAPONS, spiritSkill } from '../src/weapons.js';
 import { ITEMS } from '../src/items.js';
 import { LURES, SLOTS, capacityOf, gearCost, maxDurability } from '../src/gear.js';
 import { willOf } from '../src/journeyStore.js';
@@ -490,8 +492,20 @@ function alchemist({ store, db }, formulas, exp = 0) {
   for (const [key, used] of Object.entries(formulas)) db.prepare('INSERT INTO formulas VALUES (?, ?, ?, ?)').run(G, U, key, used);
 }
 
+/** Khai lò rồi mở lò ngay khi đủ giờ, trả về kết quả luyện. `dice` là xúc xắc lúc mở lò. */
+function brewed({ store, dice }, recipe, count, rolls) {
+  const { status, endsAt } = store.brew(G, U, recipe, count, NOW);
+  assert.equal(status, 'ok');
+  assert.deepEqual(store.finishCrafts(endsAt - 1), []);
+  dice.next = [...rolls];
+  const [{ result }] = store.finishCrafts(endsAt);
+  dice.next = [];
+  return result;
+}
+
 test('luyện đan: cần đan phương, phẩm đan sư, nguyên liệu và tinh lực, mỗi mẻ cố định', async () => {
-  const { store, db, dice, run, press } = make();
+  const bot = make();
+  const { store, db, run, press } = bot;
   assert.equal(store.brew(G, U, 'tu_khi', 1, NOW).status, 'items'); // ai cũng biết sẵn
   for (const key of ['constructor', 'tu_linh']) assert.equal(store.brew(G, U, key, 1, NOW).status, 'none');
   for (const count of [0, 6, 1.5, NaN]) assert.equal(store.brew(G, U, 'tu_khi', count, NOW).status, 'none');
@@ -499,25 +513,26 @@ test('luyện đan: cần đan phương, phẩm đan sư, nguyên liệu và tin
   store.buy(G, U, 'linh_thao', 30);
   const { points } = store.getMember(G, U);
   const will = () => willOf(store.getCultivator(G, U), NOW).now;
-  dice.next = [0, 0]; // thành công, phẩm thấp nhất
-  const good = store.brew(G, U, 'tu_khi', 1, NOW);
-  assert.deepEqual([good.status, good.made, good.bonus, good.exp], ['ok', { tu_khi: 1 }, 0, 1]);
+  const good = brewed(bot, 'tu_khi', 1, [0, 0]); // thành công, phẩm thấp nhất
+  assert.deepEqual([good.made, good.bonus, good.exp], [{ tu_khi: 1 }, 0, 1]);
   assert.deepEqual([store.getMember(G, U).points, will()], [points, 100 - 3]);
-  dice.next = [0.99, 0, 0.99]; // hỏng một mẻ, mẻ sau vượt một phẩm
-  const mixed = store.brew(G, U, 'tu_khi', 2, NOW);
+  const mixed = brewed(bot, 'tu_khi', 2, [0.99, 0, 0.99]); // hỏng một mẻ, mẻ sau vượt một phẩm
   assert.deepEqual([mixed.made, mixed.failed, mixed.exp, will()], [{ tu_khi_p2: 1 }, 1, 2, 100 - 9]);
   assert.deepEqual(Object.fromEntries(store.bag(G, U).map(({ item, count }) => [item, count])), { tu_khi: 1, tu_khi_p2: 1, linh_thao: 24 });
   assert.equal(store.formulas(G, U).known.find(({ key }) => key === 'tu_khi').exp, 3); // hỏng cũng quen tay
   assert.match(await run(U, 'luyendan'), /Đan sư phẩm 1\/9.*Tụ Khí Đan.*Sơ học 3\/5/);
-  assert.match(await press(U, 'luyendan:pick:0', ['hoi_linh']), /Ra lò \*\*3 .*luyendan:go:hoi_linh:5/);
+  assert.match(await press(U, 'luyendan:pick:0', ['hoi_linh']), /Đã khai lò luyện \*\*1 mẻ .*luyendan:go:hoi_linh:5.*lo:ask:/);
+  assert.match(await press(U, 'luyendan:pick:0', ['hoi_linh']), /Lò đang luyện món khác/);
   assert.match(await press(U, 'luyendan:go:hoi_linh:99:0'), /chưa biết đan phương/);
   for (const key of ['constructor', 'tu_linh']) assert.match(await press(U, 'luyendan:pick:0', [key]), /chưa biết đan phương/);
+  db.exec('DELETE FROM furnaces');
   db.prepare('UPDATE cultivators SET will_used = 99, will_at = ?').run(NOW);
   assert.equal(store.brew(G, U, 'tu_khi', 1, NOW).status, 'will');
 });
 
 test('phẩm đan sư và thông thạo: mở đan hiếm, dễ thành công và thêm viên', () => {
-  const { store, db, dice } = make();
+  const bot = make();
+  const { store, db } = bot;
   alchemist({ store, db }, { truc_co: 70 });
   store.adjust(G, U, 100_000);
   store.buy(G, U, 'linh_thao', 6);
@@ -525,18 +540,18 @@ test('phẩm đan sư và thông thạo: mở đan hiếm, dễ thành công và
   assert.equal(store.brew(G, U, 'truc_co', 1, NOW).status, 'level');
   db.prepare('UPDATE cultivators SET alchemy_exp = ?').run(config.alchemy.levelExp[2]); // phẩm 3, yêu cầu 2
   assert.ok(Math.abs(brewChance('truc_co', 3, 5) - (0.7 + 0.03 + 4 * 0.04)) < 1e-9);
-  dice.next = [0.88, 0.42]; // chỉ thành công nhờ tay nghề, và ra thêm 1 viên
-  const lucky = store.brew(G, U, 'truc_co', 1, NOW);
+  const lucky = brewed(bot, 'truc_co', 1, [0.88, 0.42]); // chỉ thành công nhờ tay nghề, và ra thêm 1 viên
   assert.deepEqual([lucky.made, lucky.bonus], [{ truc_co: 2 }, 1]);
-  dice.next = [0.88, 0.44];
-  assert.deepEqual(store.brew(G, U, 'truc_co', 1, NOW).made, { truc_co: 1 });
+  assert.deepEqual(brewed(bot, 'truc_co', 1, [0.88, 0.44]).made, { truc_co: 1 });
 });
 
 test('tự luyện đan khi tu luyện: đủ đồ mới luyện, đủ dùng thì thôi, chừa đồ đột phá, tắt được', async () => {
   const { store, db, dice, features, sent, press } = make();
   const auto = (value = 0) => {
-    dice.next = [value, 0, 0];
+    dice.next = [value];
     const result = store.autoBrew(G, U, 'chat', NOW);
+    dice.next = [0, 0];
+    if (result) store.finishCrafts(result.endsAt);
     dice.next = [];
     return result;
   };
@@ -544,6 +559,8 @@ test('tự luyện đan khi tu luyện: đủ đồ mới luyện, đủ dùng t
   alchemist({ store, db }, { pha_chuong: 0, ket_dan: 0, truc_co: 0 }, config.alchemy.levelExp[3]);
   store.adjust(G, U, 100_000);
   store.buy(G, U, 'linh_thao', 30);
+  assert.equal(auto(), null); // phàm thể phải tự bật
+  await press(U, 'luyendan:auto:on:0');
   assert.equal(auto(config.alchemy.autoChance.chat), null); // chưa tới lượt
   assert.equal(auto().recipe, 'hoi_linh'); // đan hồi linh lực và Tụ Khí Đan cùng độ hiếm
   assert.equal(auto().recipe, 'tu_khi');
@@ -567,7 +584,47 @@ test('tự luyện đan khi tu luyện: đủ đồ mới luyện, đủ dùng t
     return result;
   };
   await features.chatted(G, U, 'c', NOW);
-  assert.match(sent.map(({ body }) => body).join('\n'), /khai lò luyện/);
+  assert.match(sent.map(({ body }) => body).join('\n'), /ngồi xuống khai lò luyện/);
+});
+
+test('canh lò: không có linh khí và không đi lịch luyện, thể chất đặc biệt thì có, dập lò mất nguyên liệu', async () => {
+  const { store, db, press, features, sent, dice } = make();
+  store.adjust(G, U, 10_000);
+  store.buy(G, U, 'linh_thao', 10);
+  const { endsAt } = store.brew(G, U, 'tu_khi', 1, NOW, 'c');
+  assert.equal(endsAt, NOW + FORMULAS.tu_khi.minutes * MINUTE);
+  assert.equal(store.nextDeadline(), endsAt);
+  assert.equal(store.brew(G, U, 'hoi_linh', 1, NOW).status, 'busy');
+  const qi = () => store.getCultivator(G, U).qi;
+  const before = qi();
+  const exp = store.getCultivator(G, U).technique_exp;
+  store.chat(G, U, NOW + 1);
+  store.idle(G, U, 1, NOW + 1);
+  assert.deepEqual([qi(), store.getCultivator(G, U).technique_exp], [before, exp]);
+  dice.next = [0];
+  assert.equal(store.wander(G, U, 'chat', NOW + 1), null);
+  dice.next = [];
+  for (const [physique, free] of [['thien_cong', false], ['duoc_vuong', true], ['hon_don', true]]) {
+    db.prepare('UPDATE cultivators SET physique = ?').run(physique);
+    const now = qi();
+    store.idle(G, U, 1, NOW + 2);
+    assert.equal(qi() > now, free, physique);
+  }
+  db.exec("UPDATE cultivators SET physique = 'pham'");
+  store.idle(G, U, 1, endsAt); // hết giờ là tu luyện lại được ngay
+  assert.ok(qi() > before);
+  dice.next = [0, 0];
+  await features.tick(endsAt);
+  assert.match(sent.at(-1).body, /Ra lò/);
+  assert.equal(sent.at(-1).path, '/channels/c/messages');
+
+  assert.equal(store.brew(G, U, 'tu_khi', 1, Date.now()).status, 'ok');
+  const started = store.furnace(G, U).started_at;
+  assert.match(await press(U, 'lo:off:123'), /đã luyện xong hoặc đã dập/);
+  assert.match(await press(U, `lo:ask:${started}`), /mất hết nguyên liệu/);
+  assert.match(await press(U, `lo:off:${started}`), /Đã dập lò/);
+  assert.equal(store.furnace(G, U), null);
+  assert.equal(store.bag(G, U).find(({ item }) => item === 'linh_thao').count, 6);
 });
 
 test('đan phương: nhận là tự học, nhận trùng thì thêm thông thạo, người luyện đan từ trước không mất', () => {
@@ -626,7 +683,7 @@ test('thương nhân: chỉ người gặp mua được, mua một lần', async
   store.getCultivator(G, U);
   const real = store.wander;
   store.wander = (guild, user, source, at) => {
-    dice.next = [0, 0.15, 0.4, 0]; // đi, gặp thương nhân bán Băng Tâm Thảo, giá thấp nhất
+    dice.next = [0, 0.15, 0.57, 0]; // đi, gặp thương nhân bán Băng Tâm Thảo, giá thấp nhất
     return real(guild, user, source, at);
   };
   await features.chatted(G, U, 'c', Date.now());
@@ -647,7 +704,7 @@ test('đấu giá: giữ linh thạch, trả lại người bị vượt giá, h
   const start = Date.now();
   const real = store.wander;
   store.wander = (guild, user, source, at) => {
-    dice.next = [0, 0.185, 0.4]; // đi, gặp đấu giá Cửu Thiên Tiên Thảo
+    dice.next = [0, 0.185, 0.5]; // đi, gặp đấu giá Cửu Thiên Tiên Thảo
     return real(guild, user, source, at);
   };
   await features.chatted(G, U, 'c', start);
@@ -988,6 +1045,140 @@ test('nâng cấp trang bị và ô, hỏng thì mất tác dụng đến khi s�
   assert.match(await press(U, 'gear:fix'), /Đã sửa hết.*60/);
   assert.ok(guard() >= before);
   assert.equal(store.repairGear(G, U).status, 'none');
+});
+
+/** Cho đủ nguyên liệu luyện một món. */
+function stock(db, target) {
+  for (const [item, count] of Object.entries(planOf(target).items)) {
+    db.prepare('INSERT INTO inventory VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET count = excluded.count').run(G, U, item, count);
+  }
+}
+
+test('luyện khí: cần khí phổ, phẩm, nguyên liệu; ra đồ đúng món, hỏng thì mất nguyên liệu', async () => {
+  const { store, db, dice, run, press, features, sent } = make();
+  const go = (target, at = NOW) => store.forge(G, U, target, at, 'c').status;
+  for (const bad of ['constructor', 'ao@9', 'ao@x', 'ao@', 'ao@01', 'kiem', undefined]) assert.equal(go(bad), 'none');
+  assert.equal(go('dao_kim_0'), 'none'); // chưa có khí phổ
+  assert.equal(go('kiem_kim_0'), 'items');
+  assert.equal(go('kiem_kim_9'), 'level');
+  stock(db, 'kiem_kim_0');
+  const { endsAt } = store.forge(G, U, 'kiem_kim_0', NOW, 'c');
+  assert.equal(endsAt, NOW + planOf('kiem_kim_0').minutes * MINUTE);
+  assert.deepEqual([store.bag(G, U), willOf(store.getCultivator(G, U), NOW).now], [[], 95]);
+  assert.equal(store.brew(G, U, 'tu_khi', 1, NOW).status, 'busy'); // chung một lò
+  dice.next = [0, 0.7]; // thành công, Hoàng phẩm
+  await features.tick(endsAt);
+  assert.match(sent.at(-1).body, /Bạch Kim|Tinh Cương Kiếm.*Pháp khí Hoàng phẩm/);
+  const [sword] = store.gear(G, U).loose;
+  assert.deepEqual([sword.model, sword.grade, sword.spirit, store.getCultivator(G, U).forge_exp], ['kiem_kim_0', 1, 0, planOf('kiem_kim_0').exp]);
+  const before = fighter(store.getCultivator(G, U), NOW);
+  assert.equal(store.wearGear(G, U, sword.id).status, 'ok');
+  const after = fighter(store.getCultivator(G, U), NOW);
+  assert.ok(after.attack > before.attack && after.crit > before.crit);
+
+  stock(db, 'ao@0');
+  const next = store.forge(G, U, 'ao@0', endsAt).endsAt;
+  dice.next = [0.99]; // hỏng
+  assert.equal(store.finishCrafts(next)[0].result.piece, null);
+  assert.deepEqual([store.bag(G, U), store.gear(G, U).loose.length], [[], 0]);
+
+  assert.match(await run(U, 'luyenkhi'), /Luyện khí sư phẩm 1\/9.*Phàm Thiết Kiếm.*luyenkhi:go:kiem:0:vo/);
+  assert.match(await press(U, 'luyenkhi:he:kiem:5:vo', ['hoa']), /Phần Tâm Kiếm.*Pháp bảo.*Sinh linh tính/);
+  assert.match(await press(U, 'luyenkhi:loai:kiem:12:vo', ['ao']), /Vải Thô Y/); // cảnh giới không hợp thì về phẩm đầu
+  assert.match(await press(U, 'luyenkhi:loai:kiem:0:vo', ['dd_hien_vien']), /Hiên Viên Kiếm.*độc bản.*Thánh Đạo Kiếm Ý.*Chưa có khí phổ/);
+  assert.match(await press(U, 'luyenkhi:go:dao:0:vo'), /chưa có khí phổ/);
+  for (const bad of ['luyenkhi:go:x:99:y', 'luyenkhi:page:99', 'luyenkhi:page:-1', 'luyenkhi:go']) await press(U, bad);
+});
+
+test('trang luyện khí: mọi khí phổ nằm trong giới hạn của Discord', async () => {
+  const { store, press, sent } = make();
+  const person = store.getCultivator(G, U);
+  store.blueprints = () => ({ row: { ...person, forge_exp: 900 }, known: new Map(BLUEPRINTS.map((key) => [key, 34])) });
+  for (const key of BLUEPRINTS) {
+    await press(U, 'luyenkhi:loai:kiem:12:hoa', [key]);
+    const { data } = JSON.parse(sent.at(-1).body);
+    assert.ok(data.components.length <= 5 && data.embeds[0].description.length < 4096, key);
+    assert.doesNotMatch(data.embeds[0].description, /undefined|NaN/);
+    const ids = data.components.flatMap(({ components }) => components.map(({ custom_id: id }) => id));
+    assert.equal(new Set(ids).size, ids.length);
+    for (const { components: [menu] } of data.components) {
+      for (const { label, description } of menu.options ?? []) assert.ok(label.length <= 100 && description.length <= 100);
+      assert.ok((menu.options?.length ?? 0) <= 25);
+    }
+  }
+});
+
+test('vũ khí: chưa đủ cảnh giới thì không dùng được, linh tính lớn dần và có kỹ năng trong trận', async () => {
+  const { store, db, press, run, dice, hunt } = make();
+  store.getCultivator(G, U);
+  const add = (model, spirit, skill) =>
+    db.prepare("INSERT INTO gear (guild_id, user_id, slot, grade, durability, model, spirit, skill) VALUES (?, ?, 'vu_khi', 0, 99, ?, ?, ?) RETURNING id").get(G, U, model, spirit, skill).id;
+  const high = add('dd_hien_vien', 1, 'pha');
+  assert.equal(store.wearGear(G, U, high).status, 'realm');
+  assert.match(await press(U, 'gear:wear', [`gear:${high}`]), /cần cảnh giới \*\*Kim Tiên/);
+  const blade = add('kiem_vo_0', 1, 'bao');
+  assert.equal(store.wearGear(G, U, blade).status, 'ok');
+  const skill = () => fighter(store.getCultivator(G, U), NOW).skills.at(-1);
+  assert.equal(skill().name, 'Khí Linh Xuất Thế');
+  const { power } = skill();
+  dice.value = 0.2;
+  assert.equal(hunt().win, true);
+  const worn = () => store.gear(G, U).worn.find(({ slot }) => slot === 'vu_khi');
+  assert.deepEqual([worn().spirit, worn().durability], [1 + config.weapon.spiritWin, 98]);
+  db.exec('UPDATE gear SET spirit = 301 WHERE worn = 1 AND model IS NOT NULL');
+  assert.ok(skill().power > power);
+  assert.match(await run(U, 'trangbi'), /Linh tính \*\*Nhân Khí Hợp Nhất.*Khí Linh Xuất Thế/);
+  db.exec("UPDATE gear SET skill = 'hut' WHERE worn = 1 AND model IS NOT NULL");
+  assert.ok(fighter(store.getCultivator(G, U), NOW).powers.lifesteal > 0);
+  db.exec('UPDATE gear SET durability = 0 WHERE worn = 1 AND model IS NOT NULL'); // hỏng thì khí linh ngủ yên
+  assert.equal(fighter(store.getCultivator(G, U), NOW).powers.lifesteal, 0);
+  assert.ok(spiritSkill({ model: 'dd_hien_vien', spirit: 1, skill: 'pha' }).pierce > spiritSkill({ model: 'kiem_kim_10', spirit: 1, skill: 'pha' }).pierce);
+  const chance = (level) => {
+    const weights = forgeGrades(planOf('kiem_kim_0'), level, 1);
+    return weights[4][1] / weights.reduce((sum, [, weight]) => sum + weight, 0);
+  };
+  assert.ok(chance(9) > chance(1) * 5);
+});
+
+test('mỏ khoáng, khí phổ và bản nâng cấp trang bị cũ', () => {
+  const { store, dice, db } = make();
+  store.getCultivator(G, U);
+  dice.value = 0;
+  dice.next = [0.53, 0, 0, 0]; // mỏ khoáng, Huyền Thiết, có khí phổ
+  const found = store.roam(G, U, NOW);
+  assert.deepEqual([found.event, found.ore, found.learned.known], ['ore', { item: 'huyen_thiet', count: 2 }, false]);
+  assert.equal(store.blueprints(G, U).known.size, config.forge.start.length + 1);
+  dice.value = 0.5;
+  for (let i = 0; i < 300; i += 1) {
+    dice.next = [0.53, 0, 0, 0, 0, i / 300];
+    const { learned } = store.roam(G, U, NOW + (i + 1) * DAY);
+    assert.ok(!WEAPONS[learned.formula], learned.formula); // Luyện Khí còn quá xa bản vẽ độc bản
+  }
+  db.exec("UPDATE cultivators SET realm = 12, truc_co = 1, kim_dan = 1");
+  store.getCultivator(G, U); // bù thần thông của các cảnh giới đã qua, có tung xúc xắc
+  dice.next = [0.53, 0, 0, 0, 0];
+  assert.ok(WEAPONS[store.roam(G, U, NOW + 400 * DAY).learned.formula].unique);
+
+  const folder = mkdtempSync(join(tmpdir(), 'khi-'));
+  const file = join(folder, 'bot.db');
+  try {
+    openStore(file).close();
+    const old = new DatabaseSync(file);
+    old.exec(`DROP TABLE gear;
+      CREATE TABLE gear (id INTEGER PRIMARY KEY, guild_id TEXT NOT NULL, user_id TEXT NOT NULL, slot TEXT NOT NULL, grade INTEGER NOT NULL,
+        level INTEGER NOT NULL DEFAULT 0, durability INTEGER NOT NULL, worn INTEGER NOT NULL DEFAULT 0);
+      INSERT INTO gear VALUES (1, 'g', 'cu', 'ao', 4, 3, 100, 1);
+      INSERT INTO cultivators (guild_id, user_id, root, outfitted) VALUES ('g', 'cu', 3, 1)`);
+    old.close();
+    for (let i = 0; i < 2; i += 1) { // chỉ nhân độ bền một lần
+      const next = openStore(file);
+      const [robe] = next.gear(G, 'cu').worn; // đồ đang mặc được giữ dù chưa đủ cảnh giới
+      assert.deepEqual([robe.durability, robe.level, robe.model], [200, 3, null]);
+      next.close();
+    }
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 test('độ khó yêu thú: thường dễ, tinh anh ngang sức, boss khó', () => {

@@ -9,7 +9,7 @@
     "settings.startRate": "Giá khởi điểm so với giá trị",
     "settings.steps": "Các mức trả giá, là phần cộng thêm vào giá hiện tại. Mức đầu là mức tối thiểu",
     "settings.rare": "Độ hiếm của đan phương đem đấu giá",
-    "merchant": "Hàng của thương nhân. count: số lượng, price: giá trị cả lô, weight: trọng số. dan_quyen là một đan phương, giá theo độ hiếm",
+    "merchant": "Hàng của thương nhân. count: số lượng, price: giá trị cả lô, weight: trọng số. dan_quyen là một đan phương, giá theo độ hiếm. khi_pho là một khí phổ, giá ở luyen-khi.json, đem đấu giá thì là bản vẽ độc bản",
     "auction": "Hàng đấu giá, ghi như merchant"
   },
   "settings": {
@@ -24,6 +24,10 @@
   },
   "merchant": {
     "dan_quyen": { "count": 1, "weight": 20 },
+    "khi_pho": { "count": 1, "weight": 10 },
+    "han_thiet": { "count": 5, "price": 700, "weight": 8 },
+    "tinh_kim": { "count": 3, "price": 850, "weight": 5 },
+    "tien_kim": { "count": 2, "price": 1200, "weight": 3 },
     "huyet_sam": { "count": 6, "price": 700, "weight": 18 },
     "bang_tam": { "count": 6, "price": 700, "weight": 18 },
     "tu_chi": { "count": 3, "price": 700, "weight": 14 },
@@ -36,6 +40,8 @@
   },
   "auction": {
     "dan_quyen": { "count": 1, "weight": 35 },
+    "khi_pho": { "count": 1, "weight": 10 },
+    "hon_don_thach": { "count": 3, "price": 4000, "weight": 6 },
     "tien_thao": { "count": 2, "price": 5000, "weight": 15 },
     "ngung_nguyen": { "count": 2, "price": 3000, "weight": 8 },
     "boi_nguyen_p5": { "count": 1, "price": 3000, "weight": 8 },

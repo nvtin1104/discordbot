@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { gearName } from '../gear.js';
+import { gearName, gradeName } from '../gear.js';
 import { itemLabel } from '../items.js';
 import { healthBar, pillsText, power } from './combat.js';
 import { goodsLabel } from '../market.js';
@@ -17,7 +17,7 @@ const CALM = [
 ];
 
 /** Một món trang bị nhặt được. */
-const gearText = (item) => `**${gearName(item)}**${item.left ? ' (túi đầy nên phải bỏ lại)' : ', mặc ở `/trangbi`'}`;
+const gearText = (item) => `**${gearName(item)}** (${gradeName(item)})${item.left ? ' (túi đầy nên phải bỏ lại)' : ', mặc ở `/trangbi`'}`;
 
 /** Lịch luyện tự diễn ra khi nhắn tin hoặc treo voice, bot chỉ báo kết quả. `report` báo khi linh khí giúp lên tầng. */
 export function createJourney({ store, heaven, market, report }) {
@@ -47,7 +47,7 @@ export function createJourney({ store, heaven, market, report }) {
 
   /** Tiêu đề và các dòng kể lại một chuyến đi. */
   function story(result) {
-    const { event, lured, points, grant, loot, gear, enemy, fled, caught, win, herb, learned, deal } = result;
+    const { event, lured, points, grant, loot, gear, enemy, fled, caught, win, herb, ore, learned, deal } = result;
     if (deal) return ['🛒 Thương nhân lang thang', market.dealView(deal).lines];
     if (event === 'beast' || event === 'ambush') {
       const intro =
@@ -62,6 +62,7 @@ export function createJourney({ store, heaven, market, report }) {
       stones: () => `Bạn tìm được **${number(points)} linh thạch** trong một hang động.`,
       item: () => `Bạn nhặt được **${lootText(loot[0])}**.`,
       herb: () => `Bạn hái được **${herb.count} ${itemLabel(herb.item)}** bên sườn núi.`,
+      ore: () => `Bạn tìm thấy một mỏ khoáng, đào được **${ore.count} ${itemLabel(ore.item)}**.${learned ? ` Bên trong còn có ${learnedText(learned)}. Xem ở \`/luyenkhi\`.` : ''}`,
       recipe: () => `Trong một động phủ bỏ hoang, bạn tìm được đan phương vô chủ: ${learnedText(learned)}. Xem ở \`/luyendan\`.`,
       auction: () => 'Bạn lạc vào một phường thị bí mật, một phiên đấu giá sắp bắt đầu!',
       gear: () => `Bạn tìm thấy ${gearText(gear)}.`,
@@ -71,7 +72,7 @@ export function createJourney({ store, heaven, market, report }) {
   }
 
   /** Một dòng kể lại chuyến đi cho nhật ký. */
-  function gist({ event, points, grant, loot = [], gear, enemy, fled, win, herb, learned, deal, auction }) {
+  function gist({ event, points, grant, loot = [], gear, enemy, fled, win, herb, ore, learned, deal, auction }) {
     if (enemy) {
       if (fled) return `gặp **${enemy.name}**, chạy thoát`;
       if (!win) return `thua **${enemy.name}**${event === 'ambush' ? ' khi bị tập kích' : ''}`;
@@ -80,6 +81,7 @@ export function createJourney({ store, heaven, market, report }) {
     }
     if (deal) return `gặp thương nhân bán **${goodsLabel(deal)}** giá ${number(deal.price)} linh thạch`;
     if (herb) return `hái được **${herb.count} ${itemLabel(herb.item)}**`;
+    if (ore) return `đào được **${ore.count} ${itemLabel(ore.item)}**${learned ? ` và ${learnedText(learned)}` : ''}`;
     if (learned) return `tìm được đan phương vô chủ ${learnedText(learned)}`;
     if (auction) return `lạc vào phường thị đang đấu giá **${goodsLabel(auction)}**`;
     if (gear) return `tìm thấy ${gearText(gear)}`;

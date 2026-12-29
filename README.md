@@ -29,7 +29,8 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/kynang` | Xem, lắp và mua kỹ năng |
 | `/linhcan` | Xem linh căn, dùng phương thuốc để thay đổi |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
-| `/luyendan` | Xem đan phương và độ thông thạo, luyện tay, bật tắt tự luyện |
+| `/luyendan` | Xem đan phương và độ thông thạo, khai lò, bật tắt tự luyện |
+| `/luyenkhi` | Xem 1.000 vũ khí và khí phổ, luyện vũ khí và trang bị |
 | `/thiendao` | Nhật ký Thiên Đạo của cả máy chủ hoặc của riêng bạn |
 | `/tuido` | Xem sức chứa, dùng đan dược, bán vật phẩm nhặt được |
 | `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
@@ -177,9 +178,16 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 - **Đan phương:** ai cũng biết sẵn Hồi Linh Đan, Hồi Huyết Đan, Tụ Khí Đan. Loại khác nhận ngẫu nhiên khi lịch luyện hoặc gặp cơ duyên, mua của thương nhân, đấu giá. Nhận là tự học; nhận trùng thì thêm 10 thông thạo. Người đã luyện đan từ bản trước giữ được 13 đan phương cũ.
 - **Thông thạo:** mỗi đan phương tính riêng, luyện 5, 15, 35, 70 lần thì lên bậc. Mỗi bậc +4% thành công và +10% cơ hội ra thêm 1 viên.
 - **Đan sư:** 9 phẩm, lên bằng kinh nghiệm luyện đan. Mỗi phẩm cao hơn yêu cầu +3% thành công và +3% cơ hội ra thêm 1 viên; đan chia 9 phẩm thì ra phẩm gần với phẩm đan sư. Tỉ lệ thành công tối đa 95%.
-- **Tự luyện:** khi đủ đan phương, nguyên liệu và tinh lực, mỗi tin nhắn được tính linh khí có 15%, mỗi phút treo voice có 5% khả năng tự luyện một mẻ. Bot xét loại hiếm trước, dừng khi đã có đủ dùng (thường là 3 viên), chừa nguyên liệu cho lần đột phá tới và chỉ luyện đan đột phá đang cần. Túi đầy thì không luyện. Tắt được ở `/luyendan`.
+- **Tự luyện:** khi đủ đan phương, nguyên liệu và tinh lực, mỗi tin nhắn được tính linh khí có 15%, mỗi phút treo voice có 5% khả năng tự khai lò một mẻ. Bot luyện loại hiếm trước, đã có đủ dùng thì thôi, và luôn chừa nguyên liệu cho lần đột phá tới. Chỉ bật sẵn cho thể chất vừa luyện đan vừa tu luyện được, người khác tự bật ở `/luyendan`.
 - **Thất bại** mất nguyên liệu và tinh lực, vẫn được 1 kinh nghiệm và thông thạo.
 - **Dược liệu:** Linh Thảo, Huyết Sâm, Băng Tâm Thảo, Tử Linh Chi, Long Huyết Thảo, Cửu Thiên Tiên Thảo hái khi lịch luyện, không chiếm chỗ trong túi. Cảnh giới cao dễ gặp loại hiếm hơn. Cửa hàng chỉ bán Linh Thảo.
+
+**Lò luyện:** luyện đan và luyện khí dùng chung một lò, mỗi lúc một món. Nguyên liệu và tinh lực trừ lúc khai lò, bot báo khi luyện xong.
+
+- **Thời gian** của mỗi món một khác: đan từ 5 phút (Hồi Linh Đan) đến 12 giờ (Cửu Chuyển Tiên Đan) mỗi mẻ, khí từ 16 phút đến 35 giờ. Tay nghề cao thì nhanh hơn tối đa 30%.
+- **Đang canh lò** thì nhắn tin và treo voice không có linh khí, không tăng thuần thục và không đi lịch luyện. Hoạt động đột phá vẫn được tính. Điểm danh, dùng đan và sự kiện nhóm vẫn cho linh khí.
+- **Vừa luyện vừa tu luyện** chỉ có ở thể chất đặc biệt: Dược Vương Thể (luyện đan), Thiên Công Thể (luyện khí), Hỗn Độn Thể (cả hai).
+- **Dập lò** được bất cứ lúc nào nhưng mất hết nguyên liệu và tinh lực.
 
 **Công pháp đặc biệt:** 6 công pháp chỉ luyện được bằng đan riêng. Viên đầu học công pháp, mỗi viên sau thêm 300 thuần thục.
 
@@ -203,12 +211,13 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 | Chuyện gặp | Tỉ lệ |
 |---|---|
 | Yêu thú chặn đường, đủ sức thì tự đánh, không thì tự bỏ trốn, trốn hụt thì bị đánh trước | 29% |
-| Dược liệu | 15% |
+| Dược liệu | 10% |
 | Linh thạch | 13% |
 | Bị tập kích: không chạy được, yêu thú ra đòn trước | 11% |
 | Vật phẩm: Linh Thảo, Huyền Thiết, thiên tài địa bảo hoặc vật phẩm cơ duyên | 9% |
 | Yên bình, được ít linh khí | 9% |
 | Đan phương vô chủ, tự học | 5% |
+| Mỏ khoáng: khoáng thạch luyện khí, 25% có thêm khí phổ | 5% |
 | Thương nhân lang thang | 4% |
 | Trang bị | 4% |
 | Phiên đấu giá | 1% |
@@ -228,21 +237,43 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 
 Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua thì mất thêm 15 tinh lực và trang bị mòn đi, không mất vật phẩm hay trang bị.
 
-**Trang bị:** có 5 ô mặc đồ và 1 ô đan. Ai cũng có sẵn Vải Thô Y và Nhẫn Trữ Vật.
+Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang bị và thần thông. Từ Trúc Cơ, người có vũ khí và trang bị đúng tầm thắng tinh anh khoảng 65%, Yêu Vương khoảng 25%; không mặc trang bị nào thì gần như thua tinh anh. Yêu thú thường luôn dễ.
+
+**Trang bị:** có 6 ô mặc đồ và 1 ô đan. Ai cũng có sẵn Vải Thô Y và Nhẫn Trữ Vật.
 
 | Ô | Tác dụng phàm phẩm |
 |---|---|
-| Y phục | +3% thủ, +3% HP |
-| Mũ | +3% công, +2% HP |
-| Giày | +1,5% tốc đánh |
+| Vũ khí | Tùy loại, xem bên dưới |
+| Y phục | +4% thủ, +4% HP, +0,7% giảm thương |
+| Mũ | +3,5% công, +3% HP |
+| Giày | +1,8% tốc đánh, +0,7% né đòn |
 | Nhẫn trữ vật | +30 sức chứa |
 | Túi trữ vật | +20 sức chứa |
 | Đan dụ yêu | Mang 5 viên, thêm 1 mỗi cấp ô |
 
-- **Phẩm cấp:** Phàm, Hoàng, Huyền, Địa, Thiên, chỉ số nhân ×1, ×2, ×3, ×4, ×6, sức chứa nhân ×1, ×1,5, ×2, ×3, ×4. Phàm phẩm mua 150 linh thạch ở `/cuahang`, phẩm cao rơi khi lịch luyện.
+- **Phẩm cấp:** Phàm, Hoàng, Huyền, Địa, Thiên, chỉ số nhân ×1, ×2, ×3, ×4, ×6, sức chứa nhân ×1, ×1,5, ×2, ×3, ×4. Phàm phẩm mua 150 linh thạch ở `/cuahang`, phẩm cao rơi khi lịch luyện hoặc tự luyện. Mặc mới Huyền, Địa, Thiên phẩm cần Trúc Cơ, Nguyên Anh, Luyện Hư; đồ đang mặc thì giữ được.
 - **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô không mất khi chết.
-- **Độ bền:** đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
-- **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, mũ và giày 3, túi 2, còn lại 1). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
+- **Độ bền:** từ 120 (Phàm) đến 340 (Thiên), vũ khí hạng cao bền hơn tới ×3. Đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
+- **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, vũ khí 4, mũ và giày 3, túi 2, còn lại 1; khoáng thạch 0). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
+
+**Vũ khí:** có đúng 1.000 món: 12 loại (Kiếm, Đao, Thương, Côn, Phủ, Cung, Phiến, Chung, Ấn, Cầm, Kính, Tháp) × 13 cảnh giới × 6 hệ, cộng 64 món độc bản. Xem hết ở `/luyenkhi`. Chưa đủ cảnh giới của món đó thì không dùng được.
+
+| Hạng | Cảnh giới | Linh tính khi ra lò | Thời gian luyện |
+|---|---|---|---|
+| Pháp khí | Luyện Khí, Trúc Cơ | không | 23–50 phút |
+| Linh khí | Kim Đan – Hóa Thần | không | 1,4–3,3 giờ |
+| Pháp bảo | Luyện Hư – Đại Thừa | 10–80% | 3,6–7,5 giờ |
+| Tiên khí | Độ Kiếp – Kim Tiên | 20–90% | 7–16 giờ |
+| Thần khí | Đại La, Đạo Tổ | 30–100% | 16–30 giờ |
+
+- **Chỉ số** theo loại, mỗi cảnh giới +5%, nhân tiếp phẩm cấp, cấp nâng và cấp ô như trang bị khác. Cùng hệ với công pháp chủ tu thì ×1,15. Món độc bản ×1,25.
+- **Linh tính:** vũ khí có khí linh được thêm một kỹ năng: chiêu tự tung (30 linh lực, hồi 5 lượt) hoặc bị động như hút máu, phản đòn, khiên, xuyên thủ, trảm sát, hồi sinh. Món độc bản luôn có và mang tên kỹ năng riêng. Khí linh lớn lên qua các trận với yêu thú, 5 bậc: Sơ Khai, Thông Linh, Hữu Thức, Hóa Hình, Nhân Khí Hợp Nhất, mỗi bậc +8%.
+
+**Luyện khí** ở `/luyenkhi`: chọn khí phổ, cảnh giới (hoặc phẩm cấp) và hệ rồi khai lò.
+
+- **Khí phổ:** 17 quyển thường (mỗi loại vũ khí và mỗi ô trang bị một quyển) và 64 bản vẽ độc bản. Ai cũng biết sẵn Kiếm và Y phục. Loại khác có ở mỏ khoáng, cơ duyên, thương nhân; bản vẽ độc bản chỉ gặp khi cảnh giới đủ gần, hoặc mua ở đấu giá.
+- **Luyện khí sư:** 9 phẩm. Phẩm và độ thông thạo từng khí phổ tăng tỉ lệ thành công, dễ ra vũ khí phẩm cấp cao và luyện nhanh hơn. Áo, mũ, giày, nhẫn, túi luôn ra đúng phẩm cấp đã chọn.
+- **Nguyên liệu:** Huyền Thiết, khoáng thạch theo hạng (Tinh Thiết, Vạn Niên Hàn Thiết, Thái Ất Tinh Kim, Cửu Thiên Tiên Kim, Hỗn Độn Thạch), tinh thạch theo hệ, từ Linh khí cần thêm Yêu Đan và thiên tài địa bảo. Hỏng thì mất nguyên liệu.
 
 **Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Linh thạch được chia theo khí vận cho tối đa 5 người hoạt động trong 5 phút gần nhất. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
@@ -269,6 +300,8 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | File | Nội dung |
 |---|---|
 | `luyen-dan.json` | Phẩm đan sư, thông thạo, tự luyện, độ hiếm và đan phương |
+| `luyen-khi.json` | Phẩm luyện khí sư, thông thạo, nguyên liệu và thời gian luyện khí |
+| `vu-khi.json` | 1.000 vũ khí, hạng, linh tính và kỹ năng khí linh |
 | `giao-dich.json` | Hàng và giá của thương nhân, đấu giá |
 | `vat-pham.json` | Đan dược, bùa, dị vật, nguyên liệu và giá |
 | `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, kiếp nạn, cơ duyên nhận thể chất và linh căn |
@@ -285,6 +318,8 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | `cong-thuc.json` | Các công thức tính, chỉ để tra cứu |
 
 Bot đọc thẳng các file này khi khởi động, sửa xong thì chạy lại hoặc deploy. Mục `chuThich` trong mỗi file giải thích từng con số. Đừng đổi tên khóa (ví dụ `truc_co`, `kim_1`) vì khóa đã lưu trong dữ liệu người chơi. Trong `cong-thuc.json`, đổi công thức không làm đổi cách bot tính; `npm test` so phần lớn công thức với mã, trừ các công thức chia thưởng và kỳ ngộ. Một vài mô tả vật phẩm (`note`) ghi sẵn con số, đổi số thì sửa cả mô tả.
+
+**Nâng cấp lên bản có vũ khí:** độ bền tối đa gấp đôi, độ bền đang có được nhân theo. Tự luyện đan chỉ còn bật sẵn cho thể chất vừa luyện đan vừa tu luyện được, người khác bật lại ở `/luyendan`.
 
 **Nâng cấp từ bản level cũ:** điểm cũ thành linh thạch, chuỗi điểm danh giữ nguyên, mọi người tu luyện lại từ Luyện Khí tầng 1. Role mốc theo level không còn tác dụng, hãy đặt lại bằng `/caidat role-moc`.
 

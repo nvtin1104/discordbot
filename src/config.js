@@ -5,6 +5,7 @@ import techniques from './catalog/cong-phap.json' with { type: 'json' };
 import skills from './catalog/ky-nang.json' with { type: 'json' };
 import fortunes from './catalog/ky-ngo.json' with { type: 'json' };
 import alchemy from './catalog/luyen-dan.json' with { type: 'json' };
+import forge from './catalog/luyen-khi.json' with { type: 'json' };
 import trade from './catalog/giao-dich.json' with { type: 'json' };
 import journey from './catalog/lich-luyen.json' with { type: 'json' };
 import roots from './catalog/linh-can.json' with { type: 'json' };
@@ -12,6 +13,7 @@ import physiques from './catalog/the-chat.json' with { type: 'json' };
 import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
 import gear from './catalog/trang-bi.json' with { type: 'json' };
 import world from './catalog/the-gioi.json' with { type: 'json' };
+import weapons from './catalog/vu-khi.json' with { type: 'json' };
 import items from './catalog/vat-pham.json' with { type: 'json' };
 
 // Mọi con số có thể chỉnh của bot. Phần tu tiên nằm trong các file JSON ở src/catalog, mỗi file có mục `chuThich` giải thích.
@@ -36,6 +38,8 @@ export const config = {
   pillsPerDay: items.settings.pillsPerDay,
   maxBuffMs: items.settings.maxBuffMs,
   alchemy: alchemy.settings,
+  forge: forge.settings,
+  weapon: weapons.settings,
   trade: trade.settings,
   combat: battle.settings,
   technique: techniques.settings,

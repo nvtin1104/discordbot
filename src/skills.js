@@ -58,7 +58,10 @@ export function skillText(key, level = 1) {
   if (isPassive(key)) {
     return Object.entries(SKILLS[key].bonus).map(([name, value]) => `+${value}% ${BONUS[name]}`).join(', ');
   }
-  const { power, pierce, heal, shield, slow, burn, cooldown, cost } = skillAt(key, level);
+  return moveText(skillAt(key, level));
+}
+/** Tác dụng của một chiêu tung trong trận. */
+export function moveText({ power, pierce, heal, shield, slow, burn, cooldown, cost }) {
   return [
     `sát thương ×${power.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}`,
     pierce && `bỏ qua ${percent(pierce)} thủ`,

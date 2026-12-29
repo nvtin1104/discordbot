@@ -38,6 +38,8 @@ const data = {
 	gear: all("gear", "SELECT * FROM gear"),
 	powers: all("powers", "SELECT * FROM powers"),
 	formulas: all("formulas", "SELECT * FROM formulas"),
+	blueprints: all("blueprints", "SELECT * FROM blueprints"),
+	furnaces: all("furnaces", "SELECT * FROM furnaces"),
 	offers: all("offers", "SELECT * FROM offers"),
 };
 const response = await fetch(new URL("/import", url), {

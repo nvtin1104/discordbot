@@ -37,6 +37,8 @@ export const rankWeights = (score) => POWER_RANKS.map(({ low, high }, rank) => [
 
 const short = (value) => value.toLocaleString('vi-VN', { maximumFractionDigits: 1 });
 export const powerLabel = ({ key, rank }) => `${POWER_RANKS[rank].emoji} ${POWERS[key].name} (${POWER_RANKS[rank].name})`;
+/** Tác dụng bị động trong trận: { lifesteal: 0.03, ... } dạng chữ. */
+export const effectText = (effects) => Object.entries(effects).map(([name, value]) => EFFECTS[name](`${short(value * 100)}%`)).join(', ');
 export function powerText({ key, rank }) {
   const { type, bonus = {}, effect = {} } = POWERS[key];
   const { rate } = POWER_RANKS[rank];
