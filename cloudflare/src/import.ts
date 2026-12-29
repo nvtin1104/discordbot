@@ -18,7 +18,6 @@ export type ImportData = {
 	offers?: Array<Row>;
 	recipes?: Array<Row>;
 	gear?: Array<Row>;
-	encounters?: Array<Row>;
 	powers?: Array<Row>;
 };
 
@@ -100,7 +99,6 @@ const COLUMNS = {
 	loadouts: ["guild_id", "user_id", "element", "slot", "skill"],
 	recipes: ["guild_id", "user_id", "recipe"],
 	gear: ["id", "guild_id", "user_id", "slot", "grade", "level", "durability", "worn"],
-	encounters: ["guild_id", "user_id", "kind", "name"],
 	offers: ["id", "guild_id", "user_id", "kind", "value", "expires_at"],
 } as const;
 const TABLES = [
@@ -118,7 +116,6 @@ const TABLES = [
 	"offers",
 	"recipes",
 	"gear",
-	"encounters",
 	"powers",
 ] as const;
 

@@ -33,7 +33,6 @@ const data = {
 	loadouts: all("loadouts", "SELECT * FROM loadouts"),
 	recipes: all("recipes", "SELECT * FROM recipes"),
 	gear: all("gear", "SELECT * FROM gear"),
-	encounters: all("encounters", "SELECT * FROM encounters"),
 	powers: all("powers", "SELECT * FROM powers"),
 	offers: all("offers", "SELECT * FROM offers"),
 };

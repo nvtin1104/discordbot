@@ -4,7 +4,6 @@ import { createCombat } from './combat.js';
 import { createCultivation } from './cultivation.js';
 import { createGear } from './gear.js';
 import { createGames } from './games.js';
-import { createJourney } from './journey.js';
 import { createMembers } from './members.js';
 import { createPredictions } from './predictions.js';
 import { createRoots } from './roots.js';
@@ -38,7 +37,6 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const cultivation = createCultivation({ store, api, syncRoles, channels });
   const world = createWorld({ store, api, broadcast: channels.broadcast });
   const combat = createCombat({ store, api, sleep });
-  const journey = createJourney({ store, api, report: cultivation.report });
   const gear = createGear({ store, api });
   const techniques = createTechniques({ store, api });
   const roots = createRoots({ store, api });
@@ -62,7 +60,6 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     top: cultivation.top,
     thegioi: world.open,
     dotpha: cultivation.breakthroughInfo,
-    lichluyen: journey.open,
     trangbi: gear.open,
     pk: combat.challenge,
     congphap: techniques.open,
@@ -85,7 +82,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     duel: games.press,
     table: games.press,
     dotpha: (interaction, [, , path]) => cultivation.breakthrough(interaction, path),
-    lich: (interaction, [, action, owner]) => journey.act(interaction, action, owner),
+    // Nút trên các tin lịch luyện cũ.
+    lich: (interaction) => api.whisper(interaction, 'Lịch luyện giờ tự diễn ra khi bạn nhắn tin hoặc treo voice, không cần bấm nữa.'),
     gear: (interaction, [, action, slot]) => gear.act(interaction, action, slot),
     pk: (interaction, [, action, ...rest]) => combat.answer(interaction, action, ...rest),
     hoso: (interaction, [, page]) => profilePages[page](interaction),

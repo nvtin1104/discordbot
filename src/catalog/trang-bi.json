@@ -3,7 +3,7 @@
   "chuThich": {
     "slots": "bonus: % cộng thêm của phàm phẩm chưa nâng cấp. capacity: sức chứa của nó. names: tên theo phẩm cấp. size: kích thước khi cất trong túi. Khóa được lưu trong cơ sở dữ liệu, không được đổi",
     "grades": "rate nhân chỉ số, capacity nhân sức chứa, durability: độ bền tối đa, sell: giá thu mua",
-    "starter": "Đồ có sẵn khi bắt đầu và sau khi được thiên đạo cứu",
+    "starter": "Đồ có sẵn khi bắt đầu",
     "lures": "Đan dụ yêu theo số lưu trong cơ sở dữ liệu, 0 là chưa lắp. Không đổi thứ tự",
     "settings.baseCapacity": "Sức chứa khi không có nhẫn và túi",
     "settings.price": "Giá một món phàm phẩm",

@@ -486,7 +486,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   });
   const journey = createJourney({
     db, sql, transaction, ensure, addPoints, random, between, pick, read, update,
-    grant, gainRate, receive, rollItem, rollTreasure, rollExotic, shielded, gear, battler, spendPills,
+    grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills,
   });
 
   return {

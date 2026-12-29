@@ -3,6 +3,7 @@
   "chuThich": {
     "settings.will": "Nghị lực tối đa",
     "settings.cost": "Nghị lực mỗi chuyến",
+    "settings.chance": "Tỉ lệ tự đi một chuyến khi còn đủ nghị lực. chat: mỗi tin được tính linh khí, voice: mỗi phút treo voice",
     "settings.regenMs": "Thời gian hồi 1 nghị lực, mili giây (10 phút)",
     "settings.pillsPerDay": "Số Hồi Lực Đan mỗi ngày",
     "settings.outcomes": "Trọng số chuyện gặp trên đường",
@@ -14,15 +15,16 @@
     "settings.ambushers": "Trọng số loại yêu thú tập kích",
     "settings.ambushAttack": "Hệ số công của yêu thú tập kích",
     "settings.luckFlee": "Tỉ lệ bỏ trốn thêm cho mỗi điểm khí vận",
-    "settings.lostWill": "Nghị lực mất thêm khi thua mà không chết",
+    "settings.lostWill": "Nghị lực mất thêm khi thua",
     "settings.gearWear": "Độ bền mất mỗi trận",
     "settings.gearWearLost": "Độ bền mất khi thua",
     "settings.bossBook": "Tỉ lệ Yêu Vương rơi Ngọc Giản",
-    "settings.kinds": "lure: đan dụ loại này. power: sức mạnh, rất nhạy, 1.02 là ngang sức người chưa cộng gì, 1.1 thì gần như luôn thắng người chơi. kills: điểm săn yêu. cores: số Yêu Đan rơi với tỉ lệ chance. flee: tỉ lệ bỏ trốn. death: tỉ lệ chết khi thua. gear: tỉ lệ rơi trang bị với trọng số phẩm cấp grades"
+    "settings.kinds": "lure: đan dụ loại này. power: sức mạnh, rất nhạy, 1.02 là ngang sức người chưa cộng gì, 1.1 thì gần như luôn thắng người chơi. kills: điểm săn yêu. cores: số Yêu Đan rơi với tỉ lệ chance. flee: tỉ lệ bỏ trốn. gear: tỉ lệ rơi trang bị với trọng số phẩm cấp grades"
   },
   "settings": {
     "will": 100,
     "cost": 10,
+    "chance": { "chat": 0.08, "voice": 0.03 },
     "regenMs": 600000,
     "pillsPerDay": 3,
     "outcomes": { "calm": 15, "stones": 20, "item": 17, "gear": 5, "beast": 32, "ambush": 11 },
@@ -53,7 +55,6 @@
         "cores": 1,
         "chance": 0.3,
         "flee": 0.8,
-        "death": 0.15,
         "gear": 0.05,
         "grades": [70, 25, 5, 0, 0]
       },
@@ -67,7 +68,6 @@
         "cores": 1,
         "chance": 0.6,
         "flee": 0.65,
-        "death": 0.25,
         "gear": 0.12,
         "grades": [40, 40, 17, 3, 0]
       },
@@ -81,7 +81,6 @@
         "cores": 2,
         "chance": 1,
         "flee": 0.5,
-        "death": 0.35,
         "gear": 0.5,
         "grades": [0, 35, 45, 17, 3]
       }

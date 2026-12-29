@@ -36,7 +36,6 @@ export const commandData = [
   },
   { name: 'thegioi', description: 'Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc' },
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
-  { name: 'lichluyen', description: 'Chu du thiên hạ bằng nghị lực: nhặt đồ, gặp yêu thú, có thể bị tập kích' },
   { name: 'trangbi', description: 'Xem, thay, nâng cấp, sửa trang bị và ô trang bị' },
   { name: 'pk', description: 'Mời một thành viên tỉ thí, không mất linh thạch', options: [user('doithu', 'Đối thủ')] },
   { name: 'congphap', description: 'Xem, đổi và mua công pháp tu luyện' },

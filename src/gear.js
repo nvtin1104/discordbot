@@ -13,7 +13,7 @@ export const ALL_SLOTS = { ...SLOTS, dan: LURE_SLOT };
 
 /** Phẩm cấp. `rate` nhân chỉ số, `capacity` nhân sức chứa, `sell` là giá thu mua. */
 export const GEAR_GRADES = catalog.grades;
-/** Đồ có sẵn khi bắt đầu và sau khi được thiên đạo cứu. */
+/** Đồ có sẵn khi bắt đầu. */
 export const STARTER = catalog.starter;
 
 /** Các loại đan dụ yêu theo số lưu ở cột `lure`, 0 là chưa lắp. */

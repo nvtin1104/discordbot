@@ -23,7 +23,6 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/diemdanh` | Điểm danh mỗi ngày, đổi ngày lúc 0h giờ Việt Nam |
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
 | `/dotpha` | Xem yêu cầu và đột phá, chọn 3 loại Trúc Cơ và 9 phẩm Kim Đan |
-| `/lichluyen` | Chu du bằng nghị lực: nhặt đồ, gặp yêu thú rồi chiến đấu hoặc bỏ trốn, có thể bị tập kích |
 | `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
 | `/pk doithu` | Mời một người tỉ thí, trận đấu hiện dần từng lượt, không mất linh thạch |
 | `/congphap` | Xem, đổi và mua công pháp |
@@ -148,26 +147,26 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 
 **Né đòn và giảm thương:** né đòn (gốc 3%, tối đa 30%) tránh hẳn một đòn cùng hiệu ứng làm chậm, thiêu đốt; tăng theo Khí vận, công pháp, giày và thần thông. Giảm thương (tối đa 35%) bớt sát thương phải chịu; tăng theo Căn cốt, công pháp, y phục và thần thông. Công pháp hệ Thủy né giỏi, hệ Thổ giảm thương nhiều, vô hệ nhiều linh lực nhất.
 
-**Lịch luyện:** mỗi chuyến `/lichluyen` tốn 10 nghị lực. Nghị lực tối đa 100, hồi 1 điểm mỗi 10 phút; hết thì phải nghỉ hoặc dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Trên đường có thể gặp:
+**Lịch luyện:** không có lệnh, tự diễn ra khi đang hoạt động: mỗi tin nhắn được tính linh khí có 8%, mỗi phút treo voice có 3% khả năng đi một chuyến. Bot báo kết quả ở kênh đang chat, treo voice thì ở kênh bot. Mỗi chuyến tốn 10 nghị lực, không đủ thì không đi. Xem nghị lực ở `/hoso`. Nghị lực tối đa 100, hồi 1 điểm mỗi 10 phút; muốn hồi nhanh thì dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Trên đường có thể gặp:
 
 | Chuyện gặp | Tỉ lệ |
 |---|---|
-| Yêu thú chặn đường, chọn **Chiến đấu** hoặc **Bỏ trốn** | 32% |
+| Yêu thú chặn đường, đủ sức thì tự đánh, không thì tự bỏ trốn, trốn hụt thì bị đánh trước | 32% |
 | Linh thạch | 20% |
 | Vật phẩm: Linh Thảo, Huyền Thiết hoặc vật phẩm cơ duyên | 17% |
 | Yên bình, được ít linh khí | 15% |
 | Bị tập kích: không chạy được, yêu thú ra đòn trước | 11% |
 | Trang bị | 5% |
 
-Đan dụ yêu chắc chắn gọi ra yêu thú loại tương ứng, nhưng phải lắp vào ô đan ở `/trangbi` mới dùng được:
+Đan dụ yêu chắc chắn gọi ra yêu thú loại tương ứng, nhưng phải lắp vào ô đan ở `/trangbi`. Mỗi chuyến tự đốt 1 viên và luôn đánh, không muốn thì tháo ra:
 
-| Yêu thú | Đan dụ | Giá | Bỏ trốn | Chết khi thua |
-|---|---|---|---|---|
-| Thường | Dụ Yêu Đan | 40 | 80% | 15% |
-| Tinh anh | Tinh Anh Dụ Đan | 120 | 65% | 25% |
-| Yêu Vương | Yêu Vương Dụ Đan | 300 | 50% | 35% |
+| Yêu thú | Đan dụ | Giá | Bỏ trốn |
+|---|---|---|---|
+| Thường | Dụ Yêu Đan | 40 | 80% |
+| Tinh anh | Tinh Anh Dụ Đan | 120 | 65% |
+| Yêu Vương | Yêu Vương Dụ Đan | 300 | 50% |
 
-Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua mà không chết thì mất thêm 15 nghị lực và trang bị mòn đi. **Chết** thì mất hết vật phẩm, trang bị và đan đang lắp, nhưng được thiên đạo cứu nên giữ cảnh giới, linh khí, linh thạch, công pháp, kỹ năng và cấp ô, rồi nhận lại bộ đồ cơ bản. Hộ Thân Phù trong túi cứu mạng một lần.
+Tốc đánh và khí vận giúp bỏ trốn dễ hơn. Thua thì mất thêm 15 nghị lực và trang bị mòn đi, không mất vật phẩm hay trang bị.
 
 **Trang bị:** có 5 ô mặc đồ và 1 ô đan. Ai cũng có sẵn Vải Thô Y và Nhẫn Trữ Vật.
 

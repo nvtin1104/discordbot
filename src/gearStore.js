@@ -93,19 +93,6 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
     return broken;
   }
 
-  /** Mất toàn bộ vật phẩm và trang bị, rồi nhận lại bộ cơ bản. Cấp ô thuộc về người nên được giữ. */
-  function loseAll(row) {
-    const gear = all(row).length;
-    const items =
-      row.lure_count +
-      sql('SELECT COALESCE(SUM(count), 0) AS total FROM inventory WHERE guild_id = ? AND user_id = ?').get(...owner(row)).total;
-    sql('DELETE FROM inventory WHERE guild_id = ? AND user_id = ?').run(...owner(row));
-    sql('DELETE FROM gear WHERE guild_id = ? AND user_id = ?').run(...owner(row));
-    update(row, { lure: 0, lure_count: 0, outfitted: 0 });
-    attach(row);
-    return { items, gear };
-  }
-
   /** Trả đan dụ yêu đang lắp về túi. False nếu túi không đủ chỗ. */
   function returnLures(row) {
     if (!row.lure_count) return true;
@@ -145,7 +132,7 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
   const find = (row, id) => all(row).find((item) => item.id === Number(id));
 
   return {
-    attach, stow, gain, wear, loseAll,
+    attach, stow, gain, wear,
     freeSpace,
     methods: {
       /** { row, worn, loose, used, capacity, ore, lures: [{ item, count }] }. */

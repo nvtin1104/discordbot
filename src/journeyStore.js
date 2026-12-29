@@ -3,25 +3,15 @@ import { config } from './config.js';
 import { LURES, SLOTS } from './gear.js';
 import { luckOf } from './physiques.js';
 
-// Yêu thú đang chặn đường, chờ người chơi chọn đánh hay chạy.
-const SCHEMA = `
-  CREATE TABLE IF NOT EXISTS encounters (
-    guild_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    name TEXT NOT NULL,
-    PRIMARY KEY (guild_id, user_id)
-  );
-`;
 const ARMOR = ['ao', 'mu', 'giay'];
 
-/** Nghị lực hiện có và thời điểm hồi thêm: { now, max, fullAt, readyAt } (`readyAt` là lúc đủ một lần đi). */
+/** Nghị lực hiện có và lúc hồi đầy: { now, max, fullAt }. */
 export function willOf(row, now) {
-  const { will: max, cost, regenMs } = config.journey;
+  const { will: max, regenMs } = config.journey;
   const back = Math.max(0, Math.floor((now - row.will_at) / regenMs));
   const used = Math.max(0, row.will_used - back);
   const at = used ? row.will_at + back * regenMs : now;
-  return { now: max - used, used, at, max, fullAt: at + used * regenMs, readyAt: at + Math.max(0, used + cost - max) * regenMs };
+  return { now: max - used, used, at, max, fullAt: at + used * regenMs };
 }
 
 /** Tỉ lệ chạy thoát: tốc đánh (giày, công pháp) và khí vận giúp chạy dễ hơn. */
@@ -30,14 +20,17 @@ export const fleeChance = (row, kind, now) => {
   return Math.min(kinds[kind].flee + (fighter(row, now).haste - 100) / 100 + luckOf(row) * luckFlee, maxFlee);
 };
 
-/** Lịch luyện: chu du tốn nghị lực, gặp yêu thú thì đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
+/** Lịch luyện: tự diễn ra khi hoạt động, tốn nghị lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
-  const { db, sql, transaction, ensure, addPoints, random, between, pick, read, update } = tools;
-  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, shielded, gear, battler, spendPills } = tools;
-  db.exec(SCHEMA);
+  const { transaction, ensure, addPoints, random, between, pick, read, update } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
-  const encounterOf = (row) => sql('SELECT kind, name FROM encounters WHERE guild_id = ? AND user_id = ?').get(...owner(row)) ?? null;
-  const clear = (row) => sql('DELETE FROM encounters WHERE guild_id = ? AND user_id = ?').run(...owner(row));
+
+  /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. */
+  function promising(row, kind, now) {
+    const average = () => 0.5;
+    return fight(battler(row, now), monster(row, kind, average), average).win;
+  }
 
   /** Trừ nghị lực, không xuống dưới 0. */
   function tire(row, amount, now) {
@@ -58,10 +51,6 @@ export function createJourney(tools) {
     spendPills(row, used[0]);
     const result = { kind, me, enemy, left, rounds, win, used: used[0] };
     if (!win) {
-      if (random() < prize.death) {
-        if (!shielded(row)) return { ...result, dead: gear.loseAll(row) };
-        result.saved = true;
-      }
       tire(row, lostWill, now);
       result.broken = [...gear.wear(row, ARMOR, gearWearLost), ...gear.wear(row, ['nhan', 'tui'], 1)];
       return result;
@@ -94,60 +83,40 @@ export function createJourney(tools) {
       return { loot: [loot], grant: loot.grant };
     },
     gear: (row) => ({ gear: findGear(row, config.journey.grades) }),
-    beast: (row, now, kind = pick(Object.entries(config.journey.beasts))) => {
-      const { name } = monster(row, kind, random);
-      sql('INSERT INTO encounters (guild_id, user_id, kind, name) VALUES (?, ?, ?, ?)').run(...owner(row), kind, name);
-      return { encounter: { kind, name } };
+    /** Đủ sức hoặc tự dụ tới thì đánh, không thì chạy, chạy hụt thì bị đánh trước. */
+    beast(row, now, lured) {
+      const kind = lured ?? pick(Object.entries(config.journey.beasts));
+      if (lured || promising(row, kind, now)) return battle(row, kind, undefined, now);
+      if (random() < fleeChance(row, kind, now)) return { fled: true, kind, enemy: monster(row, kind, random) };
+      return { caught: true, ...battle(row, kind, undefined, now, { surprised: true }) };
     },
     ambush: (row, now) => battle(row, pick(Object.entries(config.journey.ambushers)), undefined, now, { ambush: true }),
   };
 
+  /** Đi một chuyến: { event, lured?, will, ... }, hoặc null nếu không đủ nghị lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
+  function travel(row, now) {
+    if (willOf(row, now).now < config.journey.cost) return null;
+    tire(row, config.journey.cost, now);
+    const lured = row.lure_count ? LURES[row.lure] : undefined;
+    const event = lured ? 'beast' : pick(Object.entries(config.journey.outcomes));
+    if (lured) update(row, { lure_count: row.lure_count - 1, lure: row.lure_count > 1 ? row.lure : 0 });
+    const kind = lured && Object.keys(config.journey.kinds).find((key) => config.journey.kinds[key].lure === lured);
+    const result = events[event](row, now, kind);
+    return { event, lured, ...result, will: willOf(row, now) };
+  }
+  const start = (guildId, userId) => {
+    ensure(guildId, userId);
+    return read(guildId, userId);
+  };
+
   return {
     methods: {
-      /** { row, will, encounter }. `encounter` là yêu thú đang chặn đường hoặc null. */
-      journey: (guildId, userId, now) =>
-        transaction(() => {
-          const row = read(guildId, userId);
-          return { row, will: willOf(row, now), encounter: encounterOf(row) };
-        }),
+      /** Đi ngay một chuyến, xem `travel`. */
+      roam: (guildId, userId, now) => transaction(() => travel(start(guildId, userId), now)),
 
-      /**
-       * Đi một chuyến. `lure`: đốt 1 đan dụ yêu đang lắp để chắc chắn gặp yêu thú loại đó.
-       * { status: 'blocked' (còn yêu thú chặn đường) | 'tired' | 'lure' (ô đan trống) | 'ok', event, ... }.
-       */
-      roam(guildId, userId, now, lure = false) {
-        return transaction(() => {
-          ensure(guildId, userId);
-          const row = read(guildId, userId);
-          if (encounterOf(row)) return { status: 'blocked' };
-          if (lure && !row.lure_count) return { status: 'lure' };
-          if (willOf(row, now).now < config.journey.cost) return { status: 'tired' };
-          tire(row, config.journey.cost, now);
-          if (lure) {
-            const item = LURES[row.lure];
-            const left = row.lure_count - 1;
-            update(row, { lure_count: left, lure: left ? row.lure : 0 });
-            const kind = Object.keys(config.journey.kinds).find((key) => config.journey.kinds[key].lure === item);
-            return { status: 'ok', event: 'beast', lured: item, ...events.beast(row, now, kind) };
-          }
-          const event = pick(Object.entries(config.journey.outcomes));
-          return { status: 'ok', event, ...events[event](row, now) };
-        });
-      },
-
-      /** Đánh hoặc chạy khỏi yêu thú đang chặn đường: { status: 'none' | 'fled' | 'ok', caught?, ... }. */
-      face(guildId, userId, action, now) {
-        return transaction(() => {
-          ensure(guildId, userId);
-          const row = read(guildId, userId);
-          const encounter = encounterOf(row);
-          if (!encounter) return { status: 'none' };
-          clear(row);
-          const fleeing = action === 'flee';
-          if (fleeing && random() < fleeChance(row, encounter.kind, now)) return { status: 'fled', ...encounter };
-          return { status: 'ok', caught: fleeing, ...battle(row, encounter.kind, encounter.name, now, { surprised: fleeing }) };
-        });
-      },
+      /** Có thể tự đi một chuyến khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không đi. */
+      wander: (guildId, userId, source, now) =>
+        transaction(() => (random() < config.journey.chance[source] ? travel(start(guildId, userId), now) : null)),
     },
   };
 }

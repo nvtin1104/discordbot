@@ -97,7 +97,7 @@
       "price": 500,
       "sell": 100,
       "find": 5,
-      "note": "Để trong túi, tự chặn một kiếp nạn hoặc cứu mạng một lần khi lịch luyện"
+      "note": "Để trong túi, tự chặn một kiếp nạn"
     },
     "phu_thuong": { "name": "Dụ Yêu Đan", "emoji": "🍡", "price": 40, "note": "Lắp ở /trangbi, dụ yêu thú thường khi lịch luyện" },
     "phu_tinhanh": { "name": "Tinh Anh Dụ Đan", "emoji": "🍢", "price": 120, "note": "Lắp ở /trangbi, dụ yêu thú tinh anh khi lịch luyện" },

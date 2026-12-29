@@ -201,4 +201,4 @@ Nếu không có ý kiến, mình làm theo cột đề xuất.
 
 ## Lịch luyện và trang bị
 
-Thay cho săn yêu bằng bùa (`/sanyeu`). Luật và các con số nằm ở mục **Lịch luyện** và **Trang bị** trong `README.md`.
+Thay cho săn yêu bằng bùa (`/sanyeu`). Lịch luyện tự diễn ra ngẫu nhiên khi hoạt động, lệnh `/lichluyen` đã bỏ. Luật và các con số nằm ở mục **Lịch luyện** và **Trang bị** trong `README.md`.

@@ -5,6 +5,7 @@ import { COLOR, durationText, number } from '../format.js';
 import { gearName } from '../gear.js';
 import { ITEMS, itemLabel } from '../items.js';
 import { willOf } from '../journeyStore.js';
+import { createJourney } from './journey.js';
 import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
 import {
   PATHS,
@@ -158,6 +159,8 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       await sendNear(guildId, chatChannel, { content: woeText(userId, result.woe), allowed_mentions: { users: [userId] } });
     }
   }
+
+  const journey = createJourney({ store, sendNear, report });
 
   /** Mở sự kiện nhóm nếu đã đến giờ: ở kênh thông báo, chưa đặt thì kênh đang chat hoặc kênh bot. */
   async function drop(guildId, now, chatChannel) {
@@ -349,7 +352,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       '\n__Yêu cầu bắt buộc__',
       `${mark(progress.full)} Viên mãn tầng ${TIERS}`,
       line('days', 'Số ngày đã ở máy chủ'),
-      line('kills', 'Điểm săn yêu (`/lichluyen`)'),
+      line('kills', 'Điểm săn yêu (tự lịch luyện)'),
       ...(need.pk ? [line('pk', 'Điểm tỉ thí (`/pk`, mỗi đối thủ tính 1 trận/ngày)')] : []),
       line('cores', itemLabel('yeu_dan')),
       `${mark(has.pill > 0)} 1 ${itemLabel(needs.pill)} (mua ở \`/cuahang\`)`,
@@ -396,6 +399,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       const result = store.chat(guildId, userId, now);
       if (!result) return;
       await report(guildId, userId, result, channelId);
+      await journey.wander(guildId, userId, 'chat', now, channelId);
       await drop(guildId, now, channelId);
     },
 
@@ -404,6 +408,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       for (const { id, rate, talk, live } of people) {
         try {
           await report(guildId, id, store.idle(guildId, id, rate, now, { talk, live }));
+          await journey.wander(guildId, id, 'voice', now);
         } catch (error) {
           console.error('Lỗi khi cộng linh khí treo voice:', error);
         }
