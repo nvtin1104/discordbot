@@ -2,7 +2,7 @@ import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { gearName } from '../gear.js';
 import { itemLabel } from '../items.js';
-import { healthBar, power } from './combat.js';
+import { healthBar, pillsText, power } from './combat.js';
 import { lootText } from './cultivation.js';
 
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
@@ -38,7 +38,7 @@ export function createJourney({ store, sendNear, report }) {
     } else {
       lines.push(`😵 Bạn thua và bị thương, mất thêm ${config.journey.lostWill} tinh lực, trang bị mòn đi.`);
     }
-    if (used) lines.push(`${itemLabel('hoi_linh')} đã tự dùng **${used}** viên khi cạn linh lực.`);
+    if (used.length) lines.push(`💊 Đã tự dùng ${pillsText(used)}.`);
     if (broken.length) lines.push(`🔧 Đã hỏng: ${broken.join(', ')}. Sửa ở \`/trangbi\`.`);
     return lines;
   }

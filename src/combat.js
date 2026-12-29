@@ -1,7 +1,7 @@
 import catalog from './catalog/chien-dau.json' with { type: 'json' };
 import { config } from './config.js';
 import { gearBonus } from './gear.js';
-import { ITEMS } from './items.js';
+import { battlePill } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { powerBonus, powerEffects } from './powers.js';
 import { REALMS, STAGES, progressOf } from './realms.js';
@@ -29,7 +29,8 @@ export function fighter(row, now = Date.now()) {
   const technique = techniqueBonus(row);
   const physique = physiqueBonus(row);
   const passive = (key) => row.passives.reduce((sum, name) => sum + (SKILLS[name].bonus[key] ?? 0), 0);
-  const extra = (key) => ((row[`dao_${key}`] ?? 0) + (technique[key] ?? 0) + (physique[key] ?? 0) + passive(key) + powerBonus(row, key) + gearBonus(row, key)) / 100;
+  const pill = battlePill(row, now);
+  const extra = (key) => ((pill?.stat === key ? pill.amount : 0) + (row[`dao_${key}`] ?? 0) + (technique[key] ?? 0) + (physique[key] ?? 0) + passive(key) + powerBonus(row, key) + gearBonus(row, key)) / 100;
   const weak = row.debuff_combat > now ? config.woe.combat : 1;
   return {
     hp: Math.round(stats.hp * (1 + row.the_phach * stat + extra('hp'))),
@@ -66,15 +67,16 @@ export function monster(row, kind, random, name) {
 /**
  * Đánh đến khi một bên hết HP. Ai có tốc đánh cao hơn thì tới lượt sớm hơn. Hết số lượt thì ai còn tỉ lệ HP cao hơn sẽ thắng.
  * Kỹ năng tự tung khi hồi xong và đủ linh lực, kỹ năng đứng trước được ưu tiên. Cạn linh lực thì tự dùng Hồi Linh Đan
- * (`pills` là số viên mang theo), hết đan thì đánh thường. Không có `energy` thì không giới hạn linh lực.
- * Trả về `used` là số đan mỗi bên đã dùng. Trong `log`: `dodged` là đòn bị né, `pill` là vừa dùng đan,
+ * (`pills`: [{ item, energy }]), hết đan thì đánh thường. HP xuống thấp thì tự dùng Hồi Huyết Đan (`heals`: [{ item, heal }]).
+ * Không có `energy` thì không giới hạn linh lực. Trả về `used` là khóa các viên đan mỗi bên đã dùng.
+ * Trong `log`: `dodged` là đòn bị né, `pill` và `cure` là viên đan vừa dùng, `cured` là HP hồi nhờ đan,
  * `tired` là có kỹ năng sẵn sàng nhưng thiếu linh lực, `energy` là linh lực hai bên còn lại.
  * `log` ghi từng lượt: { side, damage, crit, skill, burned, healed, shield, slow, burn, left }, side là 0 (người thứ nhất) hoặc 1,
  * kèm `reflected` (HP người ra đòn mất vì bị phản) , `revived` và `reborn` (HP đối thủ, hoặc chính mình sau khi cháy, hồi lại khi gục) nhờ thần thông.
  * `burned` là HP người ra đòn mất vì bị thiêu đốt. Chết cháy trước khi kịp đánh thì `damage` là 0.
  */
 export function fight(first, second, random) {
-  const { maxRounds, critDamage, spread, counter, burnTurns, slowTurns, regen } = config.combat;
+  const { maxRounds, critDamage, spread, counter, burnTurns, slowTurns, regen, healBelow } = config.combat;
   const sides = [first, second].map((person) => {
     const haste = person.haste ?? 100;
     return {
@@ -87,8 +89,9 @@ export function fight(first, second, random) {
       powers: person.powers ?? {},
       energy: person.energy ?? Infinity,
       maxEnergy: person.energy ?? Infinity,
-      pills: person.pills ?? 0,
-      used: 0,
+      pills: [...(person.pills ?? [])],
+      heals: [...(person.heals ?? [])],
+      used: [],
       shield: Math.round(person.hp * (person.powers?.ward ?? 0)),
       burns: [], // mỗi lần đốt cháy riêng, cộng dồn: { damage, turns }
       slow: { rate: 0, turns: 0 },
@@ -109,10 +112,20 @@ export function fight(first, second, random) {
     const ready = person.skills.map((_, index) => index).filter((index) => person.waits[index] <= 0);
     const affordable = () => ready.find((index) => (person.skills[index].cost ?? 0) <= person.energy) ?? -1;
     if (!ready.length || affordable() >= 0) return { index: affordable() };
-    if (person.used >= person.pills) return { index: -1, tired: true };
-    person.used += 1;
-    person.energy = Math.min(person.maxEnergy, person.energy + ITEMS.hoi_linh.energy);
-    return { index: affordable(), pill: true };
+    const pill = person.pills.shift();
+    if (!pill) return { index: -1, tired: true };
+    person.used.push(pill.item);
+    person.energy = Math.min(person.maxEnergy, person.energy + pill.energy);
+    return { index: affordable(), pill: pill.item };
+  };
+  /** Dùng Hồi Huyết Đan khi HP xuống thấp: { cure, cured }. */
+  const treat = (person) => {
+    if (person.left >= person.hp * healBelow || !person.heals.length) return { cure: null, cured: 0 };
+    const { item, heal } = person.heals.shift();
+    const cured = Math.min(person.hp - person.left, Math.round(person.hp * heal));
+    person.used.push(item);
+    person.left += cured;
+    return { cure: item, cured };
   };
   while (sides[0].left > 0 && sides[1].left > 0 && log.length < maxRounds * 2) {
     const side = sides[0].next <= sides[1].next ? 0 : 1;
@@ -130,8 +143,9 @@ export function fight(first, second, random) {
       break;
     }
 
+    const { cure, cured } = treat(from);
     from.waits = from.waits.map((wait) => wait - 1);
-    const { index, pill = false, tired = false } = choose(from);
+    const { index, pill = null, tired = false } = choose(from);
     const skill = from.skills[index] ?? null;
     if (skill) {
       from.waits[index] = skill.cooldown;
@@ -168,6 +182,8 @@ export function fight(first, second, random) {
       crit: crit && !dodged,
       dodged,
       pill,
+      cure,
+      cured,
       tired,
       skill: skill?.name ?? null,
       burned,

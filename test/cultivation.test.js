@@ -401,12 +401,12 @@ test('linh lực: cạn thì tự dùng đan, hết đan thì chỉ đánh thư�
   assert.ok(turns[1].skill === null && turns[1].tired);
   assert.ok(turns.some(({ skill }) => skill === 'Nhỏ')); // hồi dần, kỹ năng rẻ tung lại trước
   assert.ok(turns.every(({ energy }) => energy[0] >= 0 && energy[0] <= 50));
-  assert.deepEqual(bare.used, [0, 0]);
-  const fed = fight({ ...caster, pills: 2 }, body, () => 0.5);
-  assert.deepEqual(fed.used, [2, 0]);
-  assert.deepEqual(mine(fed.log).slice(1, 3).map(({ pill, skill }) => [pill, skill]), [[true, 'Lớn'], [true, 'Lớn']]);
+  assert.deepEqual(bare.used, [[], []]);
+  const fed = fight({ ...caster, pills: [{ item: 'hoi_linh_p2', energy: 60 }, { item: 'hoi_linh', energy: 60 }] }, body, () => 0.5);
+  assert.deepEqual(fed.used, [['hoi_linh_p2', 'hoi_linh'], []]);
+  assert.deepEqual(mine(fed.log).slice(1, 3).map(({ pill, skill }) => [pill, skill]), [['hoi_linh_p2', 'Lớn'], ['hoi_linh', 'Lớn']]);
   assert.ok(mine(fed.log)[3].tired);
-  assert.equal(fight({ ...body, energy: 10, pills: 3 }, body, () => 0.5).used[0], 0); // không có kỹ năng thì không phí đan
+  assert.equal(fight({ ...body, energy: 10, pills: [{ item: 'hoi_linh', energy: 60 }] }, body, () => 0.5).used[0].length, 0); // không có kỹ năng thì không phí đan
 });
 
 test('né đòn tránh sát thương và hiệu ứng, giảm thương bớt sát thương', () => {
@@ -432,10 +432,97 @@ test('tỉ thí trừ đúng số Hồi Linh Đan đã dùng, tối đa mỗi tr
   for (let i = 0; i < 20; i += 1) {
     const before = count();
     const { used, first } = store.spar(G, 'a', 'b', NOW + i * DAY);
-    assert.equal(first.pills, Math.min(before, config.combat.maxPills));
-    assert.ok(used[0] <= first.pills);
-    assert.equal(count(), before - used[0]);
+    assert.equal(first.pills.length, Math.min(before, config.combat.maxPills));
+    assert.ok(used[0].length <= first.pills.length);
+    assert.equal(count(), before - used[0].length);
   }
+});
+
+test('đan 9 phẩm: linh khí theo phẩm và cảnh giới, đan tăng tốc phẩm cao thay phẩm thấp', () => {
+  const { store } = make();
+  const db = (item, count = 1, user = U) => give(store, user, item, count);
+  db('tu_khi_p9');
+  assert.equal(store.useItem(G, U, 'tu_khi_p9', NOW).grant.amount, 60_000);
+  assert.equal(store.useItem(G, U, 'tu_khi', NOW).status, 'none'); // mỗi phẩm một loại riêng
+  for (const item of ['an_than', 'an_than_p5', 'an_than_p5']) db(item);
+  const voice = () => store.idle(G, U, 1, NOW).amount;
+  const plain = voice();
+  store.useItem(G, U, 'an_than', NOW);
+  assert.equal(voice(), plain * 2);
+  assert.equal(store.useItem(G, U, 'an_than_p5', NOW).until, NOW + 2 * 60 * MINUTE); // tính lại từ đầu
+  assert.equal(voice(), plain * 2.5);
+  assert.equal(store.useItem(G, U, 'an_than_p5', NOW).until, NOW + 4 * 60 * MINUTE); // cùng phẩm thì nối tiếp
+  db('an_than');
+  assert.equal(store.useItem(G, U, 'an_than', NOW).status, 'active');
+  db('pha_chuong_p9');
+  store.useItem(G, U, 'pha_chuong_p9', NOW);
+  const row = store.getCultivator(G, U);
+  assert.ok(Math.abs(breakthroughChance({ ...row, fails: 0, khi_van: 0, boost: 9 }, 'nhan') - breakthroughChance({ ...row, fails: 0, khi_van: 0, boost: 0 }, 'nhan')) > 0.09);
+  assert.equal(row.boost, 9);
+});
+
+test('đan chiến đấu: tăng chỉ số có hạn, mỗi lúc một loại; Hồi Huyết Đan tự dùng khi sắp gục', () => {
+  const { store } = make();
+  const give1 = (item) => give(store, U, item, 1);
+  const me = (at = NOW) => fighter(store.getCultivator(G, U), at);
+  const before = me();
+  for (const item of ['kim_than_p9', 'kim_than', 'huyen_bo']) give1(item);
+  assert.equal(store.useItem(G, U, 'kim_than_p9', NOW).status, 'ok');
+  assert.ok(Math.abs(me().guard - before.guard - 0.09) < 1e-9);
+  assert.equal(store.useItem(G, U, 'kim_than', NOW).status, 'active');
+  assert.equal(store.useItem(G, U, 'huyen_bo', NOW).status, 'active');
+  assert.deepEqual(me(NOW + 60 * MINUTE), before);
+  assert.equal(store.useItem(G, U, 'huyen_bo', NOW + 60 * MINUTE).status, 'ok');
+  assert.ok(me(NOW + 60 * MINUTE).dodge > before.dodge);
+
+  const body = { hp: 1000, attack: 100, defense: 50, crit: 0 };
+  const { log, used } = fight({ ...body, heals: [{ item: 'hoi_huyet_p5', heal: 0.16 }] }, body, () => 0.5);
+  const cures = log.filter(({ cure }) => cure);
+  assert.deepEqual([cures.length, cures[0].side, cures[0].cured, used], [1, 0, 160, [['hoi_huyet_p5'], []]]);
+});
+
+test('luyện đan: tốn nguyên liệu và linh thạch, lên cấp thì ra đan phẩm cao', async () => {
+  const { store, dice, run, press } = make();
+  assert.equal(store.brew(G, U, 'tu_khi', 1).status, 'items');
+  assert.equal(store.brew(G, U, 'constructor', 1).status, 'none');
+  for (const count of [0, 6, 1.5, NaN]) assert.equal(store.brew(G, U, 'tu_khi', count).status, 'none');
+  store.adjust(G, U, 100_000);
+  store.buy(G, U, 'linh_thao', 30);
+  const { points } = store.getMember(G, U);
+  dice.next = [0, 0]; // thành công, phẩm thấp nhất
+  const good = store.brew(G, U, 'tu_khi', 1);
+  assert.deepEqual([good.status, good.made, good.exp], ['ok', { tu_khi: 1 }, 2]);
+  assert.equal(store.getMember(G, U).points, points - 50);
+  dice.next = [0.99, 0, 0.99]; // hỏng một mẻ, mẻ sau vượt cấp một phẩm
+  const mixed = store.brew(G, U, 'tu_khi', 2);
+  assert.deepEqual([mixed.made, mixed.failed, mixed.exp], [{ tu_khi_p2: 1 }, 1, 3]);
+  const bag = Object.fromEntries(store.bag(G, U).map(({ item, count }) => [item, count]));
+  assert.deepEqual(bag, { tu_khi: 1, tu_khi_p2: 1, linh_thao: 24 });
+  store.brew(G, U, 'tu_khi', 3);
+  assert.equal(store.brew(G, U, 'tu_khi', 1).before, 2);
+  store.adjust(G, U, -1_000_000);
+  assert.equal(store.brew(G, U, 'tu_khi', 1).status, 'poor');
+  assert.match(await run(U, 'luyendan'), /Đan sư cấp \*\*2\/9.*Tụ Khí Đan/);
+  store.adjust(G, U, 1000);
+  assert.match(await press(U, 'luyendan:pick', ['hoi_linh']), /Ra lò \*\*3 .*luyendan:go:hoi_linh:5/);
+  assert.match(await press(U, 'luyendan:go:hoi_linh:99'), /Không có đan phương/);
+  assert.match(await press(U, 'luyendan:pick', ['constructor']), /Không có đan phương/);
+});
+
+test('túi đồ đầy mọi loại đan vẫn trong giới hạn của Discord', async () => {
+  const { store, run, sent } = make();
+  store.bag = () => Object.keys(ITEMS).map((item) => ({ item, count: 99 }));
+  await run(U, 'tuido');
+  const { data } = JSON.parse(sent.at(-1).body);
+  assert.ok(data.embeds[0].description.length <= 4096 && data.components.length <= 5);
+  const menus = data.components.map(({ components: [menu] }) => menu);
+  assert.equal(new Set(menus.map(({ custom_id: id }) => id)).size, menus.length);
+  for (const { options } of menus) {
+    assert.ok(options.length <= 25);
+    for (const { label, description } of options) assert.ok(label.length <= 100 && description.length <= 100);
+  }
+  await run(U, 'luyendan');
+  assert.ok(JSON.parse(sent.at(-1).body).data.embeds[0].description.length <= 4096);
 });
 
 test('cửa hàng: mọi món đều có trong menu, mỗi menu không quá 25', async () => {
@@ -967,7 +1054,7 @@ test('lệnh: cửa hàng, túi đồ, đột phá, báo tin và gán role', asy
   const { store, fill, quest, supply, run, press, roles } = make();
   assert.match(await run(U, 'cuahang'), /Trúc Cơ Đan/);
   assert.match(await press(U, 'shop:buy', ['truc_co']), /Không đủ linh thạch/);
-  assert.match(await press(U, 'shop:buy', ['linh_thao']), /không bán/);
+  assert.match(await press(U, 'shop:buy', ['yeu_dan']), /không bán/);
   assert.match(await press(U, 'shop:buy', ['constructor']), /không bán/);
   store.adjust(G, U, 5000);
   assert.match(await press(U, 'shop:more:tu_khi:5'), /Đã mua \*\*5 /);

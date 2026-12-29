@@ -42,6 +42,7 @@ export const commandData = [
   { name: 'kynang', description: 'Xem, lắp và mua kỹ năng theo hệ của công pháp' },
   { name: 'linhcan', description: 'Xem linh căn, dùng phương thuốc để nâng cấp, bổ sung, đổi hoặc loại bỏ hệ' },
   { name: 'cuahang', description: 'Mở cửa hàng đan dược và bùa chú' },
+  { name: 'luyendan', description: 'Luyện đan từ nguyên liệu, cấp đan sư càng cao thì đan phẩm càng cao' },
   { name: 'tuido', description: 'Xem túi đồ, dùng đan dược và bán vật phẩm nhặt được' },
   {
     name: 'top',

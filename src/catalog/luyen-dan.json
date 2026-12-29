@@ -1,0 +1,37 @@
+{
+  "moTa": "Luyện đan: cấp đan sư, tỉ lệ thành công, phẩm đan ra lò và các đan phương.",
+  "chuThich": {
+    "settings.levelExp": "Kinh nghiệm cần có để đạt từng cấp đan sư, từ cấp 1 đến cấp 9",
+    "settings.levelChance": "Tỉ lệ thành công thêm cho mỗi cấp trên cấp 1",
+    "settings.maxChance": "Tỉ lệ thành công tối đa",
+    "settings.decay": "Phẩm đan thường ra bằng cấp đan sư, mỗi phẩm thấp hơn có trọng số nhân với số này",
+    "settings.overreach": "Trọng số ra đan cao hơn cấp đan sư một phẩm",
+    "settings.failExp": "Kinh nghiệm khi luyện hỏng",
+    "settings.maxBatch": "Số mẻ luyện tối đa mỗi lần bấm",
+    "recipes": "Khóa là đan ở vat-pham.json. items: nguyên liệu, points: linh thạch, chance: tỉ lệ thành công ở cấp 1, exp: kinh nghiệm, count: số viên mỗi mẻ"
+  },
+  "settings": {
+    "levelExp": [0, 10, 30, 70, 140, 250, 400, 600, 900],
+    "levelChance": 0.03,
+    "maxChance": 0.95,
+    "decay": 0.6,
+    "overreach": 0.1,
+    "failExp": 1,
+    "maxBatch": 5
+  },
+  "recipes": {
+    "hoi_linh": { "items": { "linh_thao": 1 }, "points": 20, "chance": 0.85, "exp": 1, "count": 3 },
+    "hoi_huyet": { "items": { "linh_thao": 1 }, "points": 40, "chance": 0.85, "exp": 1, "count": 2 },
+    "hoi_luc": { "items": { "linh_thao": 1 }, "points": 80, "chance": 0.8, "exp": 1, "count": 1 },
+    "tu_khi": { "items": { "linh_thao": 2 }, "points": 50, "chance": 0.8, "exp": 2, "count": 1 },
+    "an_than": { "items": { "linh_thao": 2 }, "points": 100, "chance": 0.75, "exp": 2, "count": 1 },
+    "ngo_dao": { "items": { "linh_thao": 2 }, "points": 100, "chance": 0.75, "exp": 2, "count": 1 },
+    "cuong_huyet": { "items": { "linh_thao": 2 }, "points": 80, "chance": 0.75, "exp": 2, "count": 1 },
+    "kim_than": { "items": { "linh_thao": 1, "huyen_thiet": 1 }, "points": 80, "chance": 0.75, "exp": 2, "count": 1 },
+    "huyen_bo": { "items": { "linh_thao": 2 }, "points": 80, "chance": 0.75, "exp": 2, "count": 1 },
+    "tu_linh": { "items": { "linh_thao": 3 }, "points": 150, "chance": 0.7, "exp": 3, "count": 1 },
+    "ho_mach": { "items": { "linh_thao": 3, "dia_mach": 1 }, "points": 150, "chance": 0.65, "exp": 4, "count": 1 },
+    "pha_chuong": { "items": { "linh_thao": 3, "yeu_dan": 1 }, "points": 150, "chance": 0.65, "exp": 4, "count": 1 },
+    "boi_nguyen": { "items": { "linh_thao": 4, "yeu_dan": 1 }, "points": 150, "chance": 0.6, "exp": 5, "count": 1 }
+  }
+}

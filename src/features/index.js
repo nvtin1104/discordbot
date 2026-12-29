@@ -1,3 +1,4 @@
+import { createAlchemy } from './alchemy.js';
 import { createAssistant } from './ai.js';
 import { createChannels } from './channels.js';
 import { createCombat } from './combat.js';
@@ -37,6 +38,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const cultivation = createCultivation({ store, api, syncRoles, channels });
   const world = createWorld({ store, api, broadcast: channels.broadcast });
   const combat = createCombat({ store, api, sleep });
+  const alchemy = createAlchemy({ store, api });
   const gear = createGear({ store, api });
   const techniques = createTechniques({ store, api });
   const roots = createRoots({ store, api });
@@ -67,6 +69,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     linhcan: roots.open,
     cuahang: shop.open,
     tuido: shop.bag,
+    luyendan: alchemy.open,
     banxidach: games.openTable,
     oantuti: games.duel,
     taixiu: games.taixiu,
@@ -94,6 +97,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     kynang: (interaction, [, action, slot]) => skills.act(interaction, action, slot),
     congphap: (interaction, [, action]) => techniques.act(interaction, action),
     shop: (interaction, [, , item, count]) => shop.buy(interaction, item, Number(count)),
+    luyendan: (interaction, [, action, ...rest]) => alchemy.act(interaction, action, ...rest),
     bag: (interaction, [, action]) => shop.bagAction(interaction, action),
   };
 

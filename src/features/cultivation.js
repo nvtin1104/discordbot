@@ -3,7 +3,7 @@ import { fighter } from '../combat.js';
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { gearName } from '../gear.js';
-import { ITEMS, itemLabel } from '../items.js';
+import { ITEMS, battlePill, itemLabel, pillKey } from '../items.js';
 import { willOf } from '../journeyStore.js';
 import { createJourney } from './journey.js';
 import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
@@ -259,7 +259,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
     const will = willOf(person, now);
     const boost = store.getBoost(guildId, now);
     const { level } = store.getWorld(guildId);
-    const buffs = activeBuffs(person, now).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
+    const buffs = [...activeBuffs(person, now), battlePill(person, now)].filter(Boolean).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
     const { yesterday } = attendanceDays(now);
     const streak = member.last_day >= yesterday ? member.streak : 0; // chuỗi đã đứt thì hiện 0
     const stats = Object.entries(STATS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[key]}**`);
@@ -379,8 +379,8 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       `💥 Thất bại: mất **${number(needs.loss)}** linh khí và đan dược, giữ thiên tài địa bảo, không tụt cảnh giới`,
     );
     if (needs.waiting) lines.push(`⏳ Đang dưỡng thương, thử lại được ${time(person.retry_at)}`);
-    if (person.boost) lines.push(`${itemLabel('pha_chuong')} đang có tác dụng`);
-    if (person.guard) lines.push(`${itemLabel('ho_mach')} đang có tác dụng`);
+    if (person.boost) lines.push(`${itemLabel(pillKey('pha_chuong', person.boost))} đang có tác dụng`);
+    if (person.guard) lines.push(`${itemLabel(pillKey('ho_mach', person.guard))} đang có tác dụng`);
     return {
       embeds: [
         { color: COLOR, title: `⚡ Đột phá ${REALMS[person.realm + 1].name}`, description: lines.join('\n') },

@@ -6,7 +6,8 @@ import { BEASTS, fight, fighter, monster, powerOf } from '../src/combat.js';
 import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
 import { GEAR_GRADES, LURES, SLOTS, STARTER, capacityOf, gearCost, pieceBonus, pieceCapacity, repairCost, slotCost } from '../src/gear.js';
-import { ITEMS, isItem } from '../src/items.js';
+import { FORMULAS, brewChance, brewGrades } from '../src/alchemy.js';
+import { BUFFS, FOUND_GRADES, ITEMS, PILL_GRADES, isItem, pillKey, pillRealmRate } from '../src/items.js';
 import { fleeChance, willOf } from '../src/journeyStore.js';
 import { PHYSIQUES, luckOf, physiqueBonus } from '../src/physiques.js';
 import { PATHS, REALMS, ROOTS, ROOT_GRADES, STAGES, breakthroughChance, breakthroughLoss, costRate, pathGain, quest, realmCost, speed, tierCost } from '../src/realms.js';
@@ -97,6 +98,35 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
   }
   assert.ok(ITEMS.hoi_linh.energy >= Math.max(...Object.values(SKILL_TYPES).map(({ cost }) => cost ?? 0))); // một viên luôn đủ tung kỹ năng
   assert.equal(ROOTS.length, Object.keys(ELEMENTS).length);
+  for (const [key, { items, chance, count }] of Object.entries(FORMULAS)) {
+    assert.equal(ITEMS[key]?.grade, 1, key);
+    for (const item of Object.keys(items)) assert.ok(isItem(item) && !ITEMS[item].grade, `${key}: ${item}`);
+    assert.ok(chance > 0 && chance <= 1 && count >= 1, key);
+  }
+  assert.deepEqual([config.alchemy.levelExp.length, FOUND_GRADES.length], [PILL_GRADES, PILL_GRADES]);
+  assert.ok(Object.keys(FORMULAS).length <= 25); // giới hạn menu của Discord
+});
+
+test('đan 9 phẩm: phẩm cao mạnh hơn, chỉ phẩm 1 bán và nhặt theo trọng số', () => {
+  const bases = Object.keys(ITEMS).filter((key) => ITEMS[key].grade === 1);
+  assert.equal(bases.length, 13);
+  assert.deepEqual(Object.keys(FORMULAS).sort(), bases.toSorted());
+  assert.deepEqual(BUFFS, { all: 'tu_linh', voice: 'an_than', chat: 'ngo_dao' });
+  const strength = ({ use, chance, energy, heal, keep }) => use?.qi ?? use?.will ?? use?.rate ?? use?.amount ?? chance ?? energy ?? heal ?? 1 / keep;
+  for (const base of bases) {
+    for (let grade = 1; grade <= PILL_GRADES; grade += 1) {
+      const item = ITEMS[pillKey(base, grade)];
+      assert.deepEqual([item.base, item.grade, Boolean(item.price)], [base, grade, grade === 1]);
+      assert.ok(item.note.length <= 100 && !/[{}]|NaN|undefined/.test(item.note), item.note);
+      if (grade > 1) {
+        assert.ok(strength(item) > strength(ITEMS[pillKey(base, grade - 1)]), item.name);
+        assert.ok(!item.find);
+      }
+    }
+  }
+  assert.match(ITEMS.tu_khi_p9.note, /60\.000/);
+  assert.match(ITEMS.tu_linh.note, /^\+50% /);
+  assert.match(ITEMS.ho_mach_p9.note, /75%/);
 });
 
 test('catalog: mọi file có mô tả, chú thích trỏ đúng mục', () => {
@@ -122,6 +152,12 @@ test('công thức: khớp với mã', () => {
   });
   const technique = bonusOf('hoa_1', row.elements, row.technique_exp);
   const physique = physiqueBonus(row);
+
+  // Đan dược
+  same('danDuoc.phamDan', { goc: 20000, grow: ITEMS.tu_khi.grow, pham: 7 }, ITEMS.tu_khi_p7.use.qi);
+  same('danDuoc.linhKhi', { qi: 30000, canhGioi: 3 }, 30000 * pillRealmRate(3));
+  same('danDuoc.thanhCong', { chance: FORMULAS.tu_linh.chance, cap: 4 }, brewChance('tu_linh', 4));
+  same('danDuoc.phamRaLo', { cap: 6, pham: 4 }, brewGrades(6)[3][1]);
 
   // Tu luyện
   same('tuLuyen.linhKhiTang', { canhGioi: 3, tang: 5, canCo: 1.4 }, tierCost(3, 5, 1.4));

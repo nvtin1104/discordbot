@@ -29,6 +29,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/kynang` | Xem, lắp và mua kỹ năng |
 | `/linhcan` | Xem linh căn, dùng phương thuốc để thay đổi |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
+| `/luyendan` | Luyện đan từ nguyên liệu, lên cấp đan sư để ra đan phẩm cao |
 | `/tuido` | Xem sức chứa, dùng đan dược, bán vật phẩm nhặt được |
 | `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
@@ -139,7 +140,26 @@ Thiên đạo Trúc Cơ và Kim Đan phẩm 7–9 cần thêm 1 loại hoạt đ
 
 Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài địa bảo, không tụt cảnh giới, chờ 3 giờ rồi thử lại với tỉ lệ cao hơn.
 
-**Đan tăng tốc** có tác dụng 2 giờ, dùng nối tiếp được tối đa 12 giờ: Tụ Linh Đan (+50% mọi linh khí), An Thần Đan (+100% khi treo voice), Ngộ Đạo Đan (+100% khi nhắn tin).
+**Đan 9 phẩm:** 13 loại đan dưới đây chia phẩm 1 (thấp nhất) đến phẩm 9. Cửa hàng chỉ bán phẩm 1; phẩm cao phải luyện hoặc nhặt được. Đan có từ trước được tính là phẩm 1. Đan cần để đột phá, đan dụ yêu và các đan đặc biệt không chia phẩm.
+
+| Đan | Tác dụng | Phẩm 1 | Phẩm 9 |
+|---|---|---|---|
+| Tụ Khí Đan | Linh khí | 20.000 | 60.000 |
+| Bồi Nguyên Đan | Linh khí | 100.000 | 300.000 |
+| Tụ Linh Đan | Mọi linh khí, 2 giờ | +50% | +100% |
+| An Thần Đan, Ngộ Đạo Đan | Linh khí treo voice, nhắn tin, 2 giờ | +100% | +200% |
+| Phá Chướng Đan | Tỉ lệ đột phá lần tới | +15% | +30% |
+| Hộ Mạch Đan | Giảm linh khí mất khi đột phá thất bại | 50% | 75% |
+| Hồi Lực Đan | Tinh lực | 50 | 100 |
+| Hồi Linh Đan | Linh lực trong trận, tự dùng khi cạn | 60 | 120 |
+| Hồi Huyết Đan | HP trong trận, tự dùng khi còn dưới 35%, mỗi trận 1 viên | 4% | 12% |
+| Cuồng Huyết Đan, Kim Thân Đan, Huyễn Bộ Đan | Công, giảm thương, né đòn trong 1 giờ | +3% | +9% |
+
+- **Theo cảnh giới:** Tụ Khí Đan và Bồi Nguyên Đan mạnh ×1,5 sau mỗi cảnh giới, Hồi Linh Đan tăng theo linh lực tối đa. Các đan khác tính theo % nên tự mạnh theo người dùng.
+- **Đan tăng tốc** cùng phẩm dùng nối tiếp được tối đa 12 giờ. Phẩm cao hơn thì thay viên đang dùng và tính lại thời gian.
+- **Đan chiến đấu** dùng ở `/tuido`, mỗi lúc một loại. Đan tự dùng trong trận thì để sẵn trong túi, phẩm cao được dùng trước.
+
+**Luyện đan:** `/luyendan` dùng Linh Thảo (mua 100 hoặc nhặt được), Yêu Đan, Huyền Thiết, Địa Mạch Linh Nhũ và linh thạch. Có 9 cấp đan sư, lên cấp bằng kinh nghiệm luyện đan. Đan ra lò thường gần cấp đan sư, đôi khi cao hơn một phẩm; mỗi cấp thêm 3% tỉ lệ thành công. Hỏng thì mất nguyên liệu nhưng vẫn được kinh nghiệm. Đan phương chỉnh ở `src/catalog/luyen-dan.json`.
 
 **Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, kỳ, chỉ số, căn cơ và thần thông. Trận đấu tự diễn ra theo lượt, sát thương mỗi đòn dao động nhiều nên kẻ yếu hơn vẫn có cơ hội. Hệ công pháp khắc hệ đối thủ (Kim → Mộc → Thổ → Thủy → Hỏa → Kim) thì gây thêm 5% sát thương. Ai có tốc đánh cao hơn thì ra đòn nhiều hơn.
 
@@ -208,6 +228,7 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 
 | File | Nội dung |
 |---|---|
+| `luyen-dan.json` | Cấp đan sư, tỉ lệ thành công, phẩm đan ra lò và đan phương |
 | `vat-pham.json` | Đan dược, bùa, dị vật, nguyên liệu và giá |
 | `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, kiếp nạn, cơ duyên nhận thể chất và linh căn |
 | `cong-phap.json` | Công pháp, phẩm cấp, tác dụng gốc theo hệ |

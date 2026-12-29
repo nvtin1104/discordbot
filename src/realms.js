@@ -2,7 +2,7 @@ import roots from './catalog/linh-can.json' with { type: 'json' };
 import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
 import catalog from './catalog/canh-gioi.json' with { type: 'json' };
 import { config } from './config.js';
-import { BUFFS, ITEMS } from './items.js';
+import { BUFFS, ITEMS, pillKey } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { powerBonus } from './powers.js';
 import { ELEMENTS, elementsOf, techniqueBonus } from './techniques.js';
@@ -108,7 +108,10 @@ const SOURCES = { chat: 'ngo_tinh', voice: 'can_cot' };
 /** Đan tăng tốc còn tác dụng: [{ kind, item, rate, until }]. */
 export const activeBuffs = (row, now) =>
   Object.entries(BUFFS)
-    .map(([kind, buff]) => ({ kind, ...buff, until: row[`buff_${kind}`] }))
+    .map(([kind, base]) => {
+      const item = pillKey(base, row[`buff_${kind}_rank`]);
+      return { kind, item, rate: ITEMS[item].use.rate, until: row[`buff_${kind}`] };
+    })
     .filter(({ until }) => until > now);
 
 /** Tốc độ tu luyện theo cảnh giới, linh căn, thể chất, công pháp, thần thông, cấp đột phá, đan và trạng thái xấu. `source` là 'chat', 'voice' hoặc bỏ trống. */
@@ -143,7 +146,7 @@ export function breakthroughChance(row, path) {
   const { chance, chanceStep, minChance, failBonus } = config.breakthrough;
   const base = Math.max(chance - row.realm * chanceStep, minChance) + pathsFrom(row.realm)[path].chance;
   const bonus =
-    row.fails * failBonus + row.khi_van * config.stats.luckChance + (row.boost ? ITEMS.pha_chuong.chance : 0);
+    row.fails * failBonus + row.khi_van * config.stats.luckChance + (row.boost ? ITEMS[pillKey('pha_chuong', row.boost)].chance : 0);
   return Math.min(Math.max(base + bonus, 0.05), 1);
 }
 
@@ -151,5 +154,5 @@ export function breakthroughChance(row, path) {
 export function breakthroughLoss(row) {
   const { guard, maxGuard } = config.stats;
   const kept = 1 - Math.min(row.the_phach * guard, maxGuard);
-  return Math.round(realmCost(row.realm, costRate(row)) * config.breakthrough.loss * kept * (row.guard ? ITEMS.ho_mach.keep : 1));
+  return Math.round(realmCost(row.realm, costRate(row)) * config.breakthrough.loss * kept * (row.guard ? ITEMS[pillKey('ho_mach', row.guard)].keep : 1));
 }

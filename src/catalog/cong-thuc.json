@@ -142,6 +142,54 @@
       }
     }
   },
+  "danDuoc": {
+    "phamDan": {
+      "ten": "Tác dụng của đan theo phẩm",
+      "congThuc": "goc * (1 + grow * (pham - 1))",
+      "so": {},
+      "bien": {
+        "goc": "Số của phẩm 1 ở vat-pham.json",
+        "grow": "grow của loại đan",
+        "pham": "Phẩm đan, từ 1 đến 9"
+      },
+      "ghiChu": "Riêng Hộ Mạch Đan thì chia keep cho hệ số này"
+    },
+    "linhKhi": {
+      "ten": "Linh khí khi dùng đan",
+      "congThuc": "lamTron(qi * realmPower ** canhGioi)",
+      "so": {
+        "realmPower": "vat-pham.settings.realmPower"
+      },
+      "bien": {
+        "qi": "Linh khí theo phẩm đan",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
+      }
+    },
+    "thanhCong": {
+      "ten": "Tỉ lệ luyện đan thành công",
+      "congThuc": "min(chance + (cap - 1) * levelChance, maxChance)",
+      "so": {
+        "levelChance": "luyen-dan.settings.levelChance",
+        "maxChance": "luyen-dan.settings.maxChance"
+      },
+      "bien": {
+        "chance": "chance của đan phương",
+        "cap": "Cấp đan sư"
+      }
+    },
+    "phamRaLo": {
+      "ten": "Trọng số ra đan một phẩm",
+      "congThuc": "decay ** (cap - pham)",
+      "so": {
+        "decay": "luyen-dan.settings.decay"
+      },
+      "bien": {
+        "cap": "Cấp đan sư",
+        "pham": "Phẩm đan, không quá cấp đan sư"
+      },
+      "ghiChu": "Phẩm cao hơn cấp đan sư một bậc có trọng số overreach"
+    }
+  },
   "thanThong": {
     "thuongDotPha": {
       "ten": "Thưởng vĩnh viễn (%) của một lần đột phá thường",

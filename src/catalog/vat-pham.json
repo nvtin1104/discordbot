@@ -3,13 +3,18 @@
   "chuThich": {
     "settings.pillsPerDay": "Số đan tăng linh khí dùng được mỗi ngày",
     "settings.maxBuffMs": "Đan tăng tốc nối tiếp được tối đa bao lâu, mili giây (12 giờ)",
-    "items": "price: giá bán trong cửa hàng. sell: giá thu mua. find: trọng số khi nhặt được. size: kích thước trong túi, mặc định 1. use: tác dụng khi dùng; đan không có use thì tự dùng khi đột phá. auto: tự dùng ngay khi nhận (Thanh Tâm Đan chỉ tự dùng khi có trạng thái xấu)",
+    "settings.grades": "Trọng số phẩm của đan nhặt được, từ phẩm 1 đến phẩm 9",
+    "settings.realmPower": "Đan tăng linh khí mạnh hơn bao nhiêu lần sau mỗi cảnh giới",
+    "settings.battlePills": "Đan chiến đấu theo số lưu trong cơ sở dữ liệu. Không đổi thứ tự",
+    "items": "grow: đan chia 9 phẩm, mỗi phẩm mạnh thêm bao nhiêu so với phẩm 1; số ghi trong mục là của phẩm 1, {x} trong note tự thay bằng số của từng phẩm. price: giá bán trong cửa hàng. sell: giá thu mua. find: trọng số khi nhặt được. size: kích thước trong túi, mặc định 1. use: tác dụng khi dùng; đan không có use thì tự dùng khi đột phá. auto: tự dùng ngay khi nhận (Thanh Tâm Đan chỉ tự dùng khi có trạng thái xấu)",
     "items.hoi_linh": "energy: linh lực hồi lại trong trận",
+    "items.hoi_huyet": "heal: phần HP tối đa hồi lại trong trận",
+    "items.cuong_huyet": "Đan chiến đấu: battle là chỉ số tăng, amount là %, ms là thời gian, mỗi lúc chỉ dùng được một loại",
     "items.pha_chuong": "chance: cộng vào tỉ lệ đột phá lần tới",
     "items.ho_mach": "keep: phần linh khí vẫn mất khi đột phá thất bại",
     "items.phu_thuong": "Ba loại đan dụ yêu giữ khóa phu_ từ khi còn là bùa săn yêu"
   },
-  "settings": { "pillsPerDay": 5, "maxBuffMs": 43200000 },
+  "settings": { "pillsPerDay": 5, "maxBuffMs": 43200000, "grades": [40, 25, 15, 9, 5, 3, 1.5, 1, 0.5], "realmPower": 1.5, "battlePills": ["cuong_huyet", "kim_than", "huyen_bo"] },
   "items": {
     "truc_co": { "name": "Trúc Cơ Đan", "emoji": "🟢", "price": 500, "note": "Cần để lên Trúc Cơ" },
     "ket_dan": { "name": "Kết Kim Đan", "emoji": "🟡", "price": 1000, "note": "Cần để lên Kim Đan" },
@@ -27,35 +32,39 @@
       "emoji": "🌀",
       "price": 600,
       "find": 5,
+      "grow": 0.125,
       "use": { "buff": "all", "rate": 0.5, "ms": 7200000 },
-      "note": "+50% mọi linh khí trong 2 giờ"
+      "note": "+{x} mọi linh khí trong 2 giờ"
     },
     "an_than": {
       "name": "An Thần Đan",
       "emoji": "🎧",
       "price": 400,
       "find": 8,
+      "grow": 0.125,
       "use": { "buff": "voice", "rate": 1, "ms": 7200000 },
-      "note": "+100% linh khí treo voice trong 2 giờ"
+      "note": "+{x} linh khí treo voice trong 2 giờ"
     },
     "ngo_dao": {
       "name": "Ngộ Đạo Đan",
       "emoji": "💬",
       "price": 400,
       "find": 8,
+      "grow": 0.125,
       "use": { "buff": "chat", "rate": 1, "ms": 7200000 },
-      "note": "+100% linh khí nhắn tin trong 2 giờ"
+      "note": "+{x} linh khí nhắn tin trong 2 giờ"
     },
-    "tu_khi": { "name": "Tụ Khí Đan", "emoji": "💊", "price": 300, "find": 25, "use": { "qi": 20000 }, "note": "+20.000 linh khí" },
-    "boi_nguyen": { "name": "Bồi Nguyên Đan", "emoji": "🔴", "price": 1200, "find": 5, "use": { "qi": 100000 }, "note": "+100.000 linh khí" },
+    "tu_khi": { "name": "Tụ Khí Đan", "emoji": "💊", "price": 300, "find": 25, "grow": 0.25, "use": { "qi": 20000 }, "note": "+{x} linh khí, cảnh giới càng cao càng nhiều" },
+    "boi_nguyen": { "name": "Bồi Nguyên Đan", "emoji": "🔴", "price": 1200, "find": 5, "grow": 0.25, "use": { "qi": 100000 }, "note": "+{x} linh khí, cảnh giới càng cao càng nhiều" },
     "pha_chuong": {
       "name": "Phá Chướng Đan",
       "emoji": "🔶",
       "price": 1000,
       "find": 8,
       "use": { "flag": "boost" },
+      "grow": 0.125,
       "chance": 0.15,
-      "note": "+15% tỉ lệ cho lần đột phá tới"
+      "note": "+{x} tỉ lệ cho lần đột phá tới"
     },
     "ho_mach": {
       "name": "Hộ Mạch Đan",
@@ -63,8 +72,9 @@
       "price": 800,
       "find": 8,
       "use": { "flag": "guard" },
+      "grow": 0.125,
       "keep": 0.5,
-      "note": "Giảm nửa linh khí mất ở lần đột phá thất bại tới"
+      "note": "Giảm {x} linh khí mất ở lần đột phá thất bại tới"
     },
     "tay_tuy": {
       "name": "Tẩy Tủy Đan",
@@ -102,8 +112,12 @@
     "phu_thuong": { "name": "Dụ Yêu Đan", "emoji": "🍡", "price": 40, "note": "Lắp ở /trangbi, dụ yêu thú thường khi lịch luyện" },
     "phu_tinhanh": { "name": "Tinh Anh Dụ Đan", "emoji": "🍢", "price": 120, "note": "Lắp ở /trangbi, dụ yêu thú tinh anh khi lịch luyện" },
     "phu_boss": { "name": "Yêu Vương Dụ Đan", "emoji": "👹", "price": 300, "note": "Lắp ở /trangbi, dụ Yêu Vương khi lịch luyện" },
-    "hoi_luc": { "name": "Hồi Lực Đan", "emoji": "🧋", "price": 250, "use": { "will": 50 }, "note": "+50 tinh lực để lịch luyện" },
-    "hoi_linh": { "name": "Hồi Linh Đan", "emoji": "🔹", "price": 60, "energy": 60, "note": "Để trong túi, tự dùng trong trận khi cạn linh lực, +60 linh lực" },
+    "hoi_luc": { "name": "Hồi Lực Đan", "emoji": "🧋", "price": 250, "grow": 0.125, "use": { "will": 50 }, "note": "+{x} tinh lực để lịch luyện" },
+    "hoi_linh": { "name": "Hồi Linh Đan", "emoji": "🔹", "price": 60, "grow": 0.125, "energy": 60, "note": "Để trong túi, tự dùng trong trận khi cạn linh lực, +{x} linh lực" },
+    "hoi_huyet": { "name": "Hồi Huyết Đan", "emoji": "❤️‍🩹", "price": 100, "grow": 0.25, "heal": 0.04, "note": "Để trong túi, tự dùng trong trận khi sắp gục, hồi {x} HP" },
+    "cuong_huyet": { "name": "Cuồng Huyết Đan", "emoji": "🐲", "price": 300, "grow": 0.25, "use": { "battle": "attack", "amount": 3, "ms": 3600000 }, "note": "+{x} công trong 1 giờ" },
+    "kim_than": { "name": "Kim Thân Đan", "emoji": "🧱", "price": 300, "grow": 0.25, "use": { "battle": "guard", "amount": 3, "ms": 3600000 }, "note": "+{x} giảm thương trong 1 giờ" },
+    "huyen_bo": { "name": "Huyễn Bộ Đan", "emoji": "🍃", "price": 300, "grow": 0.25, "use": { "battle": "dodge", "amount": 3, "ms": 3600000 }, "note": "+{x} né đòn trong 1 giờ" },
     "huyen_thiet": { "name": "Huyền Thiết", "emoji": "🪨", "sell": 60, "note": "Nhặt khi lịch luyện, dùng nâng cấp trang bị và ô" },
     "linh_chau": { "name": "Linh Khí Châu", "emoji": "🫧", "find": 12, "auto": true, "use": { "qi": 30000 }, "note": "Tự hấp thu ngay, +30.000 linh khí" },
     "bi_tich": { "name": "Bí Tịch", "emoji": "📖", "find": 4, "auto": true, "use": { "book": true }, "note": "Tự lĩnh ngộ một công pháp ngẫu nhiên" },
@@ -120,7 +134,7 @@
     "hoa_linh_hoa": { "name": "Hóa Linh Hoa", "emoji": "🥀", "size": 2, "sell": 150, "find": 4, "note": "Dị vật, dùng để loại bỏ một hệ linh căn" },
     "hon_nguyen_dich": { "name": "Hỗn Nguyên Linh Dịch", "emoji": "🧪", "size": 2, "sell": 200, "find": 3, "note": "Dị vật, dùng để đổi một hệ linh căn" },
     "ngu_sac_thach": { "name": "Ngũ Sắc Thạch", "emoji": "🪩", "size": 2, "sell": 250, "find": 2, "note": "Dị vật, dùng để bổ sung một hệ linh căn" },
-    "linh_thao": { "name": "Linh Thảo", "emoji": "🌿", "sell": 80, "find": 40, "note": "Nhặt được, bán lấy linh thạch" },
+    "linh_thao": { "name": "Linh Thảo", "emoji": "🌿", "price": 100, "sell": 80, "find": 40, "note": "Nguyên liệu luyện đan ở /luyendan, bán lấy linh thạch" },
     "yeu_dan": { "name": "Yêu Đan", "emoji": "🔮", "sell": 300, "find": 13, "note": "Rơi khi hạ yêu thú, cần để đột phá, bán được linh thạch" },
     "dia_mach": { "name": "Địa Mạch Linh Nhũ", "emoji": "🏺", "sell": 100, "find": 12, "note": "Thiên tài địa bảo, cần cho phẩm cao của Trúc Cơ và Kim Đan" },
     "thien_tinh": { "name": "Thiên Tinh Thạch", "emoji": "💠", "sell": 250, "find": 6, "note": "Thiên tài địa bảo, cần cho Thiên đạo Trúc Cơ và Kim Đan từ phẩm 5" },

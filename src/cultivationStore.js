@@ -5,7 +5,8 @@ import { createEvents } from './eventStore.js';
 import { createGear } from './gearStore.js';
 import { sizeOf } from './gear.js';
 import { createJourney, willOf } from './journeyStore.js';
-import { ITEMS, itemLabel } from './items.js';
+import { createAlchemy } from './alchemyStore.js';
+import { FOUND_GRADES, ITEMS, battlePill, battlePillId, itemLabel, pillKey, pillRealmRate } from './items.js';
 import { DEFAULT_PHYSIQUE, luckOf } from './physiques.js';
 import {
   PATHS,
@@ -122,6 +123,8 @@ const ADDED_COLUMNS = [
   'active_at', 'debuff_speed', 'debuff_combat', 'woes_today', 'lost_today',
   // Loại Trúc Cơ (1-3) và phẩm Kim Đan (1-9), 0 là chưa có. dao_nhan, dao_dia, dao_thien chỉ còn dùng để suy ra hai cột này.
   'truc_co', 'kim_dan',
+  // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill) và kinh nghiệm luyện đan. boost và guard cũng lưu phẩm đan.
+  'buff_all_rank', 'buff_voice_rank', 'buff_chat_rank', 'war_pill', 'war_rank', 'war_until', 'alchemy_exp',
 ];
 const DAY_MS = 86_400_000;
 /** Bù phần làm tròn của 12 tầng khi đổi thang linh khí, để không ai tụt tầng. */
@@ -172,12 +175,15 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     const fitting = all.filter((value) => value !== except && bitsIn(value) === size);
     return fitting[Math.floor(random() * fitting.length)];
   }
-  const rollItem = () =>
-    pick(
+  /** Một vật phẩm cơ duyên, đan thì kèm phẩm ngẫu nhiên. */
+  function rollItem() {
+    const item = pick(
       Object.entries(ITEMS)
-        .filter(([, item]) => item.find)
-        .map(([key, item]) => [key, item.find]),
+        .filter(([, { find }]) => find)
+        .map(([key, { find }]) => [key, find]),
     );
+    return ITEMS[item].grade ? pillKey(item, Number(pick(FOUND_GRADES))) : item;
+  }
 
   /** Một loại thiên tài địa bảo. */
   const rollTreasure = () => pick(Object.entries(config.journey.treasures));
@@ -319,6 +325,15 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return { realm: row.realm, amount, before, after: progressOf(row), reward: rewardTiers(row) };
   }
 
+  /**
+   * Thời điểm hết tác dụng sau khi dùng thêm đan cùng loại, 0 nếu không nên dùng. Cùng phẩm thì nối tiếp,
+   * phẩm cao hơn thì thay thế và tính lại từ đầu, phẩm thấp hơn thì không dùng được.
+   */
+  function extend(now, ms, until, rank, grade) {
+    if (until <= now || grade > rank) return now + ms;
+    return grade < rank || until + ms > now + config.maxBuffMs ? 0 : until + ms;
+  }
+
   const debuffed = (row, now) => row.debuff_speed > now || row.debuff_combat > now;
 
   /**
@@ -358,12 +373,37 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return lost;
   }
 
-  /** Người ra trận kèm số Hồi Linh Đan mang theo, và trừ số đã dùng sau trận. */
-  const battler = (row, now) => ({
-    ...fighter(row, now),
-    pills: Math.min(countItem(row.guild_id, row.user_id, 'hoi_linh'), config.combat.maxPills),
-  });
-  const spendPills = (row, used) => used && takeItem(row.guild_id, row.user_id, 'hoi_linh', used);
+  /** Vật phẩm trong túi theo thứ tự danh mục: [{ item, count }]. */
+  const bagOf = (guildId, userId) => {
+    const counts = new Map(
+      sql('SELECT item, count FROM inventory WHERE guild_id = ? AND user_id = ? AND count > 0')
+        .all(guildId, userId)
+        .map(({ item, count }) => [item, count]),
+    );
+    return Object.keys(ITEMS)
+      .filter((item) => counts.has(item))
+      .map((item) => ({ item, count: counts.get(item) }));
+  };
+
+  /** Người ra trận kèm đan hồi linh lực và hồi HP mang theo, phẩm cao dùng trước. */
+  function battler(row, now) {
+    const { maxPills, maxHeals, energy, energyRealm } = config.combat;
+    const bag = bagOf(row.guild_id, row.user_id);
+    const carry = (base, max) =>
+      bag
+        .filter(({ item }) => ITEMS[item].base === base)
+        .toReversed()
+        .flatMap(({ item, count }) => Array(Math.min(count, max)).fill(item))
+        .slice(0, max);
+    const rate = 1 + (row.realm * energyRealm) / energy; // linh lực tối đa tăng theo cảnh giới thì đan cũng vậy
+    return {
+      ...fighter(row, now),
+      pills: carry('hoi_linh', maxPills).map((item) => ({ item, energy: ITEMS[item].energy * rate })),
+      heals: carry('hoi_huyet', maxHeals).map((item) => ({ item, heal: ITEMS[item].heal })),
+    };
+  }
+  /** Trừ các viên đan đã dùng trong trận. */
+  const spendPills = (row, used) => used.forEach((item) => takeItem(row.guild_id, row.user_id, item));
 
   const shielded = (row) => takeItem(row.guild_id, row.user_id, 'ho_than');
 
@@ -488,6 +528,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     db, sql, transaction, ensure, addPoints, random, between, pick, read, update,
     grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills,
   });
+  const alchemy = createAlchemy({ transaction, ensure, takePoints, random, pick, read, update, countItem, addItem, takeItem, gear });
 
   return {
     /** Dùng trong transaction khác của store, ví dụ khi điểm danh. */
@@ -501,6 +542,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       ...talents.methods,
       ...gear.methods,
       ...journey.methods,
+      ...alchemy.methods,
 
       getCultivator: (guildId, userId) => transaction(() => read(guildId, userId)),
 
@@ -653,10 +695,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         ).all(guildId, config.topSize),
 
       /** Túi đồ theo thứ tự danh mục: [{ item, count }]. */
-      bag: (guildId, userId) =>
-        Object.keys(ITEMS)
-          .map((item) => ({ item, count: countItem(guildId, userId, item) }))
-          .filter(({ count }) => count > 0),
+      bag: bagOf,
 
       /** Mua hàng: 'ok', 'poor' (thiếu linh thạch) hoặc 'full' (túi không đủ chỗ). */
       buy(guildId, userId, item, count) {
@@ -686,7 +725,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       /** Dùng một vật phẩm: { status: 'none' | 'limit' | 'active' | 'useless' (dùng cũng không có tác dụng) | 'ok', ... }. */
       useItem(guildId, userId, item, now) {
         return transaction(() => {
-          const { use } = ITEMS[item];
+          const { use, grade = 1, base = item } = ITEMS[item];
           if (!use || !countItem(guildId, userId, item)) return { status: 'none' };
           ensure(guildId, userId);
           const row = read(guildId, userId);
@@ -702,21 +741,30 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           if (use.root && rootSize(row.root) === ROOTS.length) return { status: 'useless' };
           if (use.buff) {
             const column = `buff_${use.buff}`;
-            const until = Math.max(row[column], now) + use.ms;
-            if (until > now + config.maxBuffMs) return { status: 'active' };
+            const until = extend(now, use.ms, row[column], Math.max(row[`${column}_rank`], 1), grade);
+            if (!until) return { status: 'active' };
             takeItem(guildId, userId, item);
-            update(row, { [column]: until });
+            update(row, { [column]: until, [`${column}_rank`]: grade });
+            return { status: 'ok', until };
+          }
+          if (use.battle) {
+            const active = battlePill(row, now);
+            if (active && ITEMS[active.item].base !== base) return { status: 'active' };
+            const until = extend(now, use.ms, row.war_until, row.war_rank, grade);
+            if (!until) return { status: 'active' };
+            takeItem(guildId, userId, item);
+            update(row, { war_pill: battlePillId(base), war_rank: grade, war_until: until });
             return { status: 'ok', until };
           }
           takeItem(guildId, userId, item);
           if (use.qi) {
             update(row, { pills_today: row.pills_today + 1 });
-            return { status: 'ok', grant: grant(row, use.qi) };
+            return { status: 'ok', grant: grant(row, Math.round(use.qi * pillRealmRate(row.realm))) };
           }
           if (use.will) {
             const { used, at } = willOf(row, now);
-            update(row, { will_used: Math.max(0, used - use.will), will_at: at, will_pills: row.will_pills + 1 });
-          } else if (use.flag) update(row, { [use.flag]: 1 });
+            update(row, { will_used: Math.max(0, used - Math.round(use.will)), will_at: at, will_pills: row.will_pills + 1 });
+          } else if (use.flag) update(row, { [use.flag]: grade });
           else if (use.cleanse) update(row, { debuff_speed: 0, debuff_combat: 0 });
           else if (use.physique) update(row, { physique });
           else {

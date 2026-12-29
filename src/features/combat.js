@@ -11,6 +11,8 @@ export function healthBar(left, total, size = 10) {
   return `${'🟥'.repeat(filled)}${'⬛'.repeat(size - filled)} ${number(left)}/${number(total)} HP`;
 }
 const percent = (value) => `${Math.round(value * 100)}%`;
+/** Các viên đan đã dùng trong trận, gộp theo loại. */
+export const pillsText = (used) => [...new Set(used)].map((item) => `${used.filter((other) => other === item).length} ${itemLabel(item)}`).join(', ');
 export const power = ({ attack, defense, haste, dodge, guard }) =>
   `⚔️ ${number(attack)} công, 🛡️ ${number(defense)} thủ${haste ? `, 💨 ${number(Math.round(haste))} tốc đánh` : ''}${dodge ? `, 🍃 ${percent(dodge)} né` : ''}${guard ? `, 🧱 ${percent(guard)} giảm thương` : ''}`;
 
@@ -102,9 +104,9 @@ export function createCombat({ store, api, sleep = pause }) {
         people.map(([id, person], index) =>
           `${mention(id)}: ${healthBar(hp[index], person.hp)}\n🔹 Linh lực ${number(energy[index])}/${number(person.energy)}\n${power(person)}`,
         );
-      const turnLine = ({ number: turn, side, damage, crit, dodged, pill, tired, skill, burned, healed, reflected, revived, reborn, shield, slow, burn }) => {
+      const turnLine = ({ number: turn, side, damage, crit, dodged, pill, cure, cured, tired, skill, burned, healed, reflected, revived, reborn, shield, slow, burn }) => {
         const who = `**${turn}.** ${mention(side ? to : from)}`;
-        const pillText = pill && `dùng ${itemLabel('hoi_linh')}`;
+        const pillText = [cure && `dùng ${itemLabel(cure)} hồi ${number(cured)} HP`, pill && `dùng ${itemLabel(pill)}`].filter(Boolean).join(', ');
         const move = skill ? `thi triển ✨ **${skill}**` : `${tired ? 'cạn linh lực, ' : ''}ra đòn`;
         if (!damage && !dodged) return `${who} bị thiêu đốt **${number(burned)}** HP và gục ngã`;
         return [
@@ -123,9 +125,7 @@ export function createCombat({ store, api, sleep = pause }) {
         [
           ...status(left, log.at(-1).energy),
           `Sau ${rounds} hiệp, 🏆 **${mention(win ? from : to)} chiến thắng**!`,
-          ...(used.some(Boolean)
-            ? [`${itemLabel('hoi_linh')} đã dùng: ${people.map(([id], index) => `${mention(id)} ${used[index]}`).join(', ')}`]
-            : []),
+          ...people.flatMap(([id], index) => (used[index].length ? [`💊 ${mention(id)} đã dùng ${pillsText(used[index])}`] : [])),
           counted
             ? `Người thắng nhận **${number(reward)} linh thạch** và ${winScore} điểm tỉ thí, người thua được ${loseScore} điểm.`
             : 'Hai bạn đã đấu hôm nay rồi nên trận này không tính điểm tỉ thí.',

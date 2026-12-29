@@ -4,6 +4,7 @@ import powers from './catalog/than-thong.json' with { type: 'json' };
 import techniques from './catalog/cong-phap.json' with { type: 'json' };
 import skills from './catalog/ky-nang.json' with { type: 'json' };
 import fortunes from './catalog/ky-ngo.json' with { type: 'json' };
+import alchemy from './catalog/luyen-dan.json' with { type: 'json' };
 import journey from './catalog/lich-luyen.json' with { type: 'json' };
 import roots from './catalog/linh-can.json' with { type: 'json' };
 import physiques from './catalog/the-chat.json' with { type: 'json' };
@@ -33,6 +34,7 @@ export const config = {
   stats: attributes.settings,
   pillsPerDay: items.settings.pillsPerDay,
   maxBuffMs: items.settings.maxBuffMs,
+  alchemy: alchemy.settings,
   combat: battle.settings,
   technique: techniques.settings,
   skill: skills.settings,
