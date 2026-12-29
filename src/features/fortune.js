@@ -1,13 +1,23 @@
+import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
+import { PHYSIQUES, physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
 import { rootLabel, rootSpeed } from '../realms.js';
-import { TECHNIQUES, fitOf } from '../techniques.js';
+import { GRADES, TECHNIQUES, fitOf, techniqueLabel } from '../techniques.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
+/** Discord cho tối đa 5 hàng nút, một hàng dành cho phương thuốc. */
+const MAX_OFFERS = 4;
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
 const mention = (id) => `<@${id}>`;
-const NAMES = { physique: 'thể chất', root: 'linh căn' };
+const NAMES = { physique: 'thể chất', root: 'linh căn', legacy: 'truyền thừa', body: 'thể chất' };
+/** Cơ duyên có nhiều lựa chọn, `value` là danh sách khóa. */
+const isMany = ({ kind }) => kind === 'legacy' || kind === 'body';
+/** Kết quả nhận một truyền thừa. */
+export const legacyText = ({ technique, known }) =>
+  known
+    ? `nhận thêm ${config.technique.bookExp} thuần thục **${techniqueLabel(technique)}**`
+    : `lĩnh ngộ công pháp **${techniqueLabel(technique)}** (đổi chủ tu ở \`/congphap\`)`;
 
 const physiqueLine = (person) =>
   [`**${physiqueLabel(person)}**: ${physiqueText(person)}`, resonanceText(person)].filter(Boolean).join('. ');
@@ -25,18 +35,37 @@ const rootLine = (person) => {
 export function createFortune({ store, api, sendNear }) {
   function describe(guildId, userId, { kind, value, expires_at: expiresAt }) {
     const person = store.getCultivator(guildId, userId);
+    if (kind === 'legacy') {
+      const known = new Set(store.techniques(guildId, userId).known.map(({ key }) => key));
+      const lines = value.map((key, index) => {
+        const fit = Math.round(fitOf(key, person.elements) * 100);
+        return `**${index + 1}.** ${techniqueLabel(key)} (${GRADES[TECHNIQUES[key].grade].name}), phát huy ${fit}%${known.has(key) ? `, đã biết: +${config.technique.bookExp} thuần thục` : ''}`;
+      });
+      return `${lines.join('\n')}\nKhông chọn thì tự động nhận số 1 ${time(expiresAt)}.`;
+    }
+    if (kind === 'body') {
+      const lines = value.map((physique, index) => `**${index + 1}.** ${physiqueLine({ ...person, physique })}`);
+      return `Hiện tại: ${physiqueLine(person)}\n${lines.join('\n')}\nKhông chọn thì giữ thể chất cũ, hết hạn ${time(expiresAt)}.`;
+    }
     const next = kind === 'root' ? { ...person, ...value } : { ...person, physique: value };
     const line = kind === 'root' ? rootLine : physiqueLine;
     return `Hiện tại: ${line(person)}\nDung hợp: ${line(next)}\nHết hạn ${time(expiresAt)}.`;
   }
 
-  const buttons = ({ id }) =>
-    row(button(`offer:yes:${id}`, 'Dung hợp', 'success'), button(`offer:no:${id}`, 'Từ bỏ', 'secondary'));
+  /** Các nút chọn. `order` là số thứ tự khi có nhiều cơ duyên trên một trang. */
+  const buttons = (offer, order = '') => {
+    const { id, kind, value } = offer;
+    const refuse = button(`offer:no:${id}`, `Từ bỏ ${order}`.trim(), 'secondary');
+    if (!isMany(offer)) return row(button(`offer:yes:${id}`, `Dung hợp ${order}`.trim(), 'success'), refuse);
+    const name = (key) => (kind === 'legacy' ? TECHNIQUES[key] : PHYSIQUES[key]).name;
+    const picks = value.map((key, index) => button(`offer:yes:${id}:${index}`, `${index + 1}. ${name(key)}`, 'success'));
+    return row(...picks, ...(kind === 'body' ? [refuse] : []));
+  };
 
   /** Trang riêng: thể chất, linh căn và các cơ duyên đang chờ. */
   function page(guildId, userId, note = '') {
     const person = store.getCultivator(guildId, userId);
-    const offers = store.offers(guildId, userId, Date.now());
+    const offers = store.offers(guildId, userId, Date.now()).slice(0, MAX_OFFERS);
     return {
       embeds: [
         {
@@ -56,12 +85,7 @@ export function createFortune({ store, api, sendNear }) {
           description: describe(guildId, userId, offer),
         })),
       ],
-      components: [...offers.map((offer, index) =>
-        row(
-          button(`offer:yes:${offer.id}`, `Dung hợp ${index + 1}`, 'success'),
-          button(`offer:no:${offer.id}`, `Từ bỏ ${index + 1}`, 'secondary'),
-        ),
-      ), row(button('hoso:linhcan', 'Phương thuốc linh căn'))],
+      components: [...offers.map((offer, index) => buttons(offer, index + 1)), row(button('hoso:linhcan', 'Phương thuốc linh căn'))],
     };
   }
 
@@ -75,7 +99,7 @@ export function createFortune({ store, api, sendNear }) {
           {
             color: COLOR,
             title: '🌌 Thiên địa dị tượng, cơ duyên trời ban!',
-            description: `${mention(userId)} gặp cơ duyên đổi **${NAMES[offer.kind]}**.\n\n${describe(guildId, userId, offer)}\nXem lại ở \`/hoso\`, mục Thể chất & linh căn.`,
+            description: `${mention(userId)} ${isMany(offer) ? 'vượt qua khảo nghiệm, được chọn' : 'gặp cơ duyên đổi'} **${NAMES[offer.kind]}**.\n\n${describe(guildId, userId, offer)}\nXem lại ở \`/hoso\`, mục Thể chất & linh căn.`,
           },
         ],
         components: [buttons(offer)],
@@ -87,10 +111,10 @@ export function createFortune({ store, api, sendNear }) {
       await api.reply(interaction, { ...page(interaction.guild_id, interaction.member.user.id), flags: EPHEMERAL });
     },
 
-    async answer(interaction, action, id) {
+    async answer(interaction, action, id, index = 0) {
       const { guild_id: guildId, member } = interaction;
       const userId = member.user.id;
-      const { status, offer, row: person } = store.answerOffer(id, guildId, userId, action === 'yes', Date.now());
+      const { status, offer, row: person, learned } = store.answerOffer(id, guildId, userId, action === 'yes', Date.now(), Number(index));
       if (status !== 'ok') {
         await api.whisper(
           interaction,
@@ -99,8 +123,9 @@ export function createFortune({ store, api, sendNear }) {
         return;
       }
       const label = offer.kind === 'root' ? rootLabel : physiqueLabel;
-      const note =
-        action === 'yes'
+      const note = learned
+        ? `🎉 ${mention(userId)} ${legacyText(learned)}!`
+        : action === 'yes'
           ? `🎉 ${mention(userId)} dung hợp thành công, ${NAMES[offer.kind]} mới: **${label(person)}**!`
           : `🍃 ${mention(userId)} đã từ bỏ cơ duyên đổi ${NAMES[offer.kind]}.`;
       // Bấm từ trang riêng thì ở lại trang đó, vì có thể còn cơ duyên khác.

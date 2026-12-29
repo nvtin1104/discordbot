@@ -27,6 +27,8 @@ export class Guild {
 	ownerId: string | undefined;
 	readonly roles = new Map<string, Role>();
 	readonly channels = new Map<string, Channel>();
+	/** ID các lệnh đã đăng ký, theo tên. Rỗng cho đến khi đăng ký xong. */
+	commandIds: Record<string, string> = {};
 	private readonly voice = new Map<string, Voice>();
 	private botRoles: Array<string> = [];
 
@@ -87,8 +89,23 @@ export class Guild {
 
 	/** Quyền của bot, tính cả quyền riêng của kênh nếu có. */
 	botPermissions(channel?: Channel): bigint {
+		return this.permissions(this.botId, this.botRoles, channel);
+	}
+
+	/** Thành viên có xem, nhắn tin và dùng lệnh được ở kênh này không. Không rõ kênh (chủ đề) thì coi như được. */
+	canCommand(userId: string, roles: Array<string>, channelId: string): boolean {
+		const needed = PERMISSION.ViewChannel | PERMISSION.SendMessages | PERMISSION.UseCommands;
+		const channel = this.channels.get(channelId);
+		return (
+			!channel ||
+			userId === this.ownerId ||
+			(this.permissions(userId, roles, channel) & needed) === needed
+		);
+	}
+
+	private permissions(userId: string, roles: Array<string>, channel?: Channel): bigint {
 		let permissions = 0n;
-		for (const id of [this.id, ...this.botRoles]) {
+		for (const id of [this.id, ...roles]) {
 			permissions |= BigInt(this.roles.get(id)?.permissions ?? 0);
 		}
 		if (permissions & PERMISSION.Administrator) {
@@ -101,8 +118,8 @@ export class Guild {
 			permissions = (permissions & ~deny) | allow;
 		};
 		apply(overwrites.filter((item) => item.id === this.id));
-		apply(overwrites.filter((item) => this.botRoles.includes(item.id)));
-		apply(overwrites.filter((item) => item.id === this.botId));
+		apply(overwrites.filter((item) => roles.includes(item.id)));
+		apply(overwrites.filter((item) => item.id === userId));
 		return permissions;
 	}
 

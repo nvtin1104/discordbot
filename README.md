@@ -63,20 +63,30 @@ Muốn dùng role mốc, hãy kéo role của bot lên trên các role đó. Bot
 
 Bot cũng báo ở đây khi có người đổi cài đặt hoặc khi dự đoán cần chốt. Chỉ người có quyền Manage Server bấm được các nút này.
 
-**Kênh thông báo:** nơi báo tin chung: sự kiện nhóm, nhân linh khí, đột phá, mốc tầng, chuỗi máy chủ và tin thế giới reset. Chưa chọn thì các tin này về kênh bot. Muốn thành viên chỉ đọc và bấm nút, hãy tắt quyền Send Messages của @everyone ở kênh đó và bật riêng cho bot. Người có quyền Administrator vẫn nhắn được vì Discord không chặn được quyền này, nên khi kênh đã khóa chat, bot tự xóa tin của mọi người trong đó và không tính linh khí. Việc này cần cấp cho bot quyền **Manage Messages** ở kênh đó.
+**Cách chia kênh nên dùng:** kênh Thiên Đạo (`/caidat thiendao kenh:`) để bot báo sự kiện và mọi chuyện tu luyện; kênh bot, ví dụ `động-phủ` (`/caidat kenh`), chỉ để dùng lệnh, chơi game và bình chọn dự đoán. Khi đã có kênh Thiên Đạo, bot không tự đăng gì khác vào kênh bot, trừ khi không gửi được vào Thiên Đạo.
+
+**Kênh thông báo:** chỉ dùng khi chưa có kênh Thiên Đạo. Là nơi báo tin chung: sự kiện nhóm, nhân linh khí, đột phá, mốc tầng, chuỗi máy chủ và tin thế giới reset. Chưa chọn thì các tin này về kênh bot. Muốn thành viên chỉ đọc và bấm nút, hãy tắt quyền Send Messages của @everyone ở kênh đó và bật riêng cho bot. Người có quyền Administrator vẫn nhắn được vì Discord không chặn được quyền này, nên khi kênh đã khóa chat, bot tự xóa tin của mọi người trong đó và không tính linh khí. Việc này cần cấp cho bot quyền **Manage Messages** ở kênh đó.
 
 **Chào thành viên mới:** cần chọn kênh chào mừng. Bot dùng Server Members Intent nếu đã bật, bật xong hãy khởi động lại bot. Nếu chưa bật, bot dựa vào tin nhắn hệ thống báo có người vào, nên máy chủ phải bật tin nhắn này ở **Server Settings → Engagement** và bot phải xem được kênh đó. Người bot chưa từng gặp được tặng 100 linh thạch, vào lại không nhận thêm.
 
-**Dự đoán:** quản trị nhập câu hỏi, 2-10 phương án, linh thạch thưởng và thời gian đóng. Bot đăng vào kênh dự đoán, thành viên bấm chọn miễn phí và đổi được cho đến khi đóng. Khi quản trị chốt kết quả, người đoán đúng được cộng linh thạch. Không hoàn tác được sau khi chốt. Tối đa 5 dự đoán chờ kết quả cùng lúc.
+**Dự đoán:** quản trị nhập câu hỏi, 2-10 phương án, linh thạch thưởng và thời gian đóng. Bot đăng vào kênh dự đoán, chưa chọn thì vào kênh bot; thành viên bấm chọn miễn phí và đổi được cho đến khi đóng. Khi quản trị chốt kết quả, người đoán đúng được cộng linh thạch. Không hoàn tác được sau khi chốt. Tối đa 5 dự đoán chờ kết quả cùng lúc.
 
 ## Trợ lý AI (chỉ có trên bản Cloudflare)
 
-Tag bot kèm câu hỏi ở bất kỳ kênh nào bot gửi tin được, hoặc trả lời tin nhắn của bot. AI biết luật chơi, hồ sơ của người hỏi, bảng xếp hạng, dự đoán và sự kiện đang chạy, và nhớ 3 câu gần nhất trong 15 phút.
+Tag bot kèm câu hỏi ở bất kỳ kênh nào bot gửi tin được, hoặc trả lời tin nhắn của bot. AI biết luật chơi, hồ sơ của người hỏi, bảng xếp hạng, dự đoán và sự kiện đang chạy, và nhớ 5 câu gần nhất trong 15 phút. AI cũng biết người hỏi đã điểm danh chưa, lò có đang luyện không, được dùng lệnh ở kênh nào và có quyền dùng lệnh không.
+
+Ai cũng nhờ AI tra cứu được, AI chỉ đọc chứ không đổi gì:
+
+- Đồ của chính mình: túi đồ, trang bị, đan phương, khí phổ, công pháp, kỹ năng, đủ nguyên liệu luyện gì, chuyện và linh thạch gần đây. Câu trả lời hiện công khai ở kênh đang chat.
+- Bất kỳ vật phẩm, đan phương, vũ khí, trang bị, công pháp, kỹ năng, thể chất nào, gõ không dấu cũng được. AI so luôn với đồ người hỏi đang có.
+- Hồ sơ của người khác khi tag họ, giống `/hoso`. Túi đồ của người khác thì không xem được.
+
+Tên lệnh trong câu trả lời bấm được. Lệnh chỉ chạy khi chọn từ bảng lệnh của Discord: ai tag bot kèm một lệnh gõ bằng chữ thì bot chỉ cách dùng ngay, không tốn lượt hỏi. Thành viên cần quyền **Use Application Commands** ở kênh dùng lệnh.
 
 Người có quyền Manage Server còn nhờ được AI:
 
 - tạo dự đoán: `@bot tạo dự đoán T1 hay GenG thắng, thưởng 200, đóng sau 2 tiếng`;
-- tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc mở ngay cơ duyên, bí cảnh, yêu thú tập kích;
+- tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc mở ngay cơ duyên, bí cảnh, yêu thú tập kích, động phủ, truyền thừa, tẩy thể, thí luyện;
 - đổi kênh bot, kênh thông báo, kênh chào mừng, kênh dự đoán, lời chào, mục tiêu chuỗi và role mốc.
 
 AI chỉ soạn bản nháp. Không có gì thay đổi cho đến khi quản trị bấm **Xác nhận** trong 10 phút. AI không cộng trừ linh thạch của thành viên và không chốt kết quả dự đoán.
@@ -96,7 +106,7 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 - Tốc độ tăng theo cảnh giới, linh căn, thể chất, công pháp và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
 
-**Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp, từ Phàm Trần đến Đại Đạo Viên Mãn. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
+**Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp, từ Phàm Trần đến Đại Đạo Viên Mãn. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh Thiên Đạo hoặc kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
 
 **Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/linhcan`:
 
@@ -225,7 +235,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 - **Thương nhân** bán một món với 60–85% giá trị, chỉ người gặp mua được trong 30 phút. Bot không tự trừ linh thạch, phải bấm nút mua.
 - **Đấu giá** mở cho cả máy chủ trong 10 phút, khởi điểm bằng nửa giá trị, mỗi lần trả thêm ít nhất 10%. Trả giá thì linh thạch bị giữ ngay, bị vượt giá được trả lại. Trả giá trong phút cuối thì phiên kéo dài thêm 1 phút. Mỗi máy chủ một phiên một lúc.
 
-**Thiên Đạo:** mọi chuyện tu luyện (lịch luyện, luyện đan, đan phương, mua bán, đấu giá, cơ duyên, kiếp nạn, đột phá, tỉ thí, sự kiện nhóm) được ghi lại, xem ở `/thiendao`, giữ khoảng 500 dòng gần nhất. Quản trị dùng `/caidat thiendao` để tạo kênh Thiên Đạo, từ đó các tin này tự đăng vào kênh đó thay vì kênh đang chat.
+**Thiên Đạo:** mọi chuyện tu luyện (lịch luyện, luyện đan, đan phương, mua bán, đấu giá, cơ duyên, kiếp nạn, đột phá, tỉ thí, sự kiện nhóm) được ghi lại, xem ở `/thiendao`, giữ khoảng 500 dòng gần nhất. Quản trị dùng `/caidat thiendao` để tạo kênh Thiên Đạo, từ đó các tin này cùng sự kiện nhóm và tin chung tự đăng vào kênh đó thay vì kênh thông báo hoặc kênh đang chat.
 
 Đan dụ yêu chắc chắn gọi ra yêu thú loại tương ứng, nhưng phải lắp vào ô đan ở `/trangbi`. Mỗi chuyến tự đốt 1 viên và luôn đánh, không muốn thì tháo ra:
 
@@ -277,13 +287,22 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 
 **Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Linh thạch được chia theo khí vận cho tối đa 5 người hoạt động trong 5 phút gần nhất. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
-**Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. Bấm nút để tham gia, hết giờ thì chia theo chỉ số từng người:
+**Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. **Ai nhắn tin hoặc treo voice từ 10 phút trước khi mở đến lúc kết thúc đều tự động tham gia**, người khác vẫn bấm nút được. Bot không đọc trạng thái online của Discord, nên chỉ mở Discord mà không hoạt động thì không được tính. Hết giờ thì chia theo chỉ số từng người:
 
 - **Cơ duyên** (3 phút): linh thạch chia theo khí vận và cảnh giới, vật phẩm thì bốc thăm một người.
-- **Bí cảnh** (5 phút): càng đông càng dễ vượt ải, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
-- **Yêu thú tập kích** (5 phút): thắng thì chia thưởng và Yêu Đan. Thua thì người tham gia mất 1% linh khí của cảnh giới; không ai đánh thì những người hoạt động trong 10 phút gần nhất mất 2%.
+- **Bí cảnh** (5 phút): độ khó theo tổng chiến lực những người tự động tham gia, thêm người thì dễ hơn, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
+- **Yêu thú tập kích** (5 phút): thắng thì chia thưởng và Yêu Đan. Thua thì người tham gia mất 1% linh khí của cảnh giới.
 
-Sự kiện hiện ở kênh thông báo. Nếu chưa chọn kênh này, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
+Bốn sự kiện sau (3 phút) thì mỗi người tự thử riêng và **có thể thất bại**. Mỗi điểm chỉ số tương ứng thêm 1% thành công:
+
+| Sự kiện | Thành công | Chỉ số | Được | Thất bại |
+| --- | --- | --- | --- | --- |
+| Động phủ | 55%, tối đa 85% | Khí vận | Thiên tài địa bảo, linh thạch, 25% thêm một vật phẩm | Mất 0,5% linh khí |
+| Truyền thừa | 30%, tối đa 70% | Ngộ tính | Chọn 1 trong 3 công pháp, sau 6 giờ chưa chọn thì tự nhận cái đầu | Không mất gì |
+| Tẩy thể | 20%, tối đa 60% | Căn cốt | Chọn 1 trong 3 thể chất trong 24 giờ, hoặc giữ thể chất cũ | Không mất gì |
+| Thí luyện | 50%, tối đa 85% | Thể phách | Linh khí, linh thạch, 1 điểm săn yêu | Mất 0,5% linh khí |
+
+Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo. Nếu chưa chọn cả hai, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
 
 **Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ) hoặc yêu thú đánh lén (thua mất 2%). Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5%. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
 
@@ -304,7 +323,7 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | `vu-khi.json` | 1.000 vũ khí, hạng, linh tính và kỹ năng khí linh |
 | `giao-dich.json` | Hàng và giá của thương nhân, đấu giá |
 | `vat-pham.json` | Đan dược, bùa, dị vật, nguyên liệu và giá |
-| `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, kiếp nạn, cơ duyên nhận thể chất và linh căn |
+| `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, động phủ, truyền thừa, tẩy thể, thí luyện, kiếp nạn, cơ duyên nhận thể chất và linh căn |
 | `cong-phap.json` | Công pháp, phẩm cấp, tác dụng gốc theo hệ |
 | `ky-nang.json` | Kỹ năng |
 | `linh-can.json` | Linh căn, phẩm cấp, phương thuốc |
@@ -346,7 +365,7 @@ Ván nhóm và dự đoán được lưu lại, bot khởi động lại vẫn c
 
 ## Dữ liệu và test
 
-Bản Cloudflare: tăng `DATA_VERSION` trong `cloudflare/src/reset.ts` rồi deploy sẽ **xóa sạch** dữ liệu người chơi và role mốc, đúng một lần. Cài đặt kênh, lời chào và mục tiêu chuỗi được giữ lại, và bot báo tin thế giới hủy diệt ở kênh thông báo.
+Bản Cloudflare: tăng `DATA_VERSION` trong `cloudflare/src/reset.ts` rồi deploy sẽ **xóa sạch** dữ liệu người chơi và role mốc, đúng một lần. Cài đặt kênh, lời chào và mục tiêu chuỗi được giữ lại, và bot báo tin thế giới hủy diệt ở kênh Thiên Đạo, chưa có thì ở kênh thông báo.
 
 Dữ liệu nằm trong thư mục `data/`. Tắt bot rồi chép cả thư mục này để sao lưu.
 

@@ -12,7 +12,7 @@ import {
   skillLevel,
   slotsOf,
 } from './skills.js';
-import { DEFAULT_TECHNIQUE, ELEMENTS, TECHNIQUES, elementsOf, isTechnique, levelOf } from './techniques.js';
+import { DEFAULT_TECHNIQUE, ELEMENTS, TECHNIQUES, elementsOf, fitOf, isTechnique, levelOf } from './techniques.js';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS techniques (
@@ -136,7 +136,11 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   /** Bí Tịch: một công pháp ngẫu nhiên. Đã biết thì thành thuần thục. */
   function readBook(row, grades) {
     const grade = pick(Object.entries(grades));
-    const technique = choose(Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === grade && !TECHNIQUES[key].special));
+    return learn(row, choose(Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === grade && !TECHNIQUES[key].special)));
+  }
+
+  /** Học một công pháp, đã biết thì thành thuần thục: { technique, known }. */
+  function learn(row, technique) {
     const known = techniqueRows(row).has(technique);
     if (known) addTechniqueExp(row, technique, config.technique.bookExp);
     else gainTechnique(row, technique);
@@ -197,7 +201,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
 
   /** Tạo một cơ duyên thể chất hoặc linh căn, chờ chủ nhân chọn: { id, kind, value, expires_at }. */
   function createOffer(row, now) {
-    const { physiqueShare, grades, openMs, maxOffers } = config.fortune;
+    const { physiqueShare, grades, openMs } = config.fortune;
     const kind = random() < physiqueShare ? 'physique' : 'root';
     let value;
     if (kind === 'physique') {
@@ -208,17 +212,54 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     } else {
       value = JSON.stringify(applyChange(row, pick(fortuneChanges(row))));
     }
-    sql('DELETE FROM offers WHERE expires_at <= ?').run(now);
+    return saveOffer(row, kind, value, now, openMs);
+  }
+
+  /** Lưu một đề nghị. Truyền thừa không tính vào giới hạn và không bị xóa khi hết hạn, vì settleLegacies sẽ tự nhận. */
+  function saveOffer(row, kind, value, now, openMs) {
+    sql("DELETE FROM offers WHERE expires_at <= ? AND kind <> 'legacy'").run(now);
     const offer = { id: crypto.randomUUID(), kind, value, expires_at: now + openMs };
     sql('INSERT INTO offers (id, guild_id, user_id, kind, value, expires_at) VALUES (?, ?, ?, ?, ?, ?)').run(
       offer.id, ...owner(row), kind, value, offer.expires_at,
     );
     sql(
-      'DELETE FROM offers WHERE guild_id = ? AND user_id = ? AND id NOT IN (SELECT id FROM offers WHERE guild_id = ? AND user_id = ? ORDER BY expires_at DESC, rowid DESC LIMIT ?)',
-    ).run(...owner(row), ...owner(row), maxOffers);
+      "DELETE FROM offers WHERE guild_id = ? AND user_id = ? AND kind <> 'legacy' AND id NOT IN (SELECT id FROM offers WHERE guild_id = ? AND user_id = ? AND kind <> 'legacy' ORDER BY expires_at DESC, rowid DESC LIMIT ?)",
+    ).run(...owner(row), ...owner(row), config.fortune.maxOffers);
     return parse(offer);
   }
-  const parse = (offer) => ({ ...offer, value: offer.kind === 'root' ? JSON.parse(offer.value) : offer.value });
+  const parse = (offer) => ({ ...offer, value: offer.kind === 'physique' ? offer.value : JSON.parse(offer.value) });
+
+  /** Vài khóa khác nhau trong `keys`, phẩm bốc theo trọng số. Hết khóa ở phẩm đó thì bốc phẩm khác. */
+  function draw(keys, gradeOf, grades, count) {
+    const left = [...keys];
+    const drawn = [];
+    while (drawn.length < count) {
+      const weights = Object.entries(grades).filter(([grade]) => left.some((key) => gradeOf(key) === grade));
+      if (!weights.length) break;
+      const grade = pick(weights);
+      const key = choose(left.filter((one) => gradeOf(one) === grade));
+      left.splice(left.indexOf(key), 1);
+      drawn.push(key);
+    }
+    return drawn;
+  }
+
+  /** Truyền thừa: vài công pháp để chọn một. Chưa biết và hợp linh căn đứng trước, vì hết giờ thì tự nhận cái đầu. */
+  function offerLegacy(row, now) {
+    const { choices, chooseMs, grades } = config.legacy;
+    const known = techniqueRows(row);
+    const keys = Object.keys(TECHNIQUES).filter((key) => !TECHNIQUES[key].special);
+    const score = (key) => (known.has(key) ? 0 : 10) + fitOf(key, row.elements);
+    const drawn = draw(keys, (key) => TECHNIQUES[key].grade, grades, choices).sort((a, b) => score(b) - score(a));
+    return saveOffer(row, 'legacy', JSON.stringify(drawn), now, chooseMs);
+  }
+
+  /** Tẩy thể: vài thể chất để chọn một, hoặc giữ thể chất cũ. */
+  function offerBody(row, now) {
+    const keys = Object.keys(PHYSIQUES).filter((key) => key !== row.physique);
+    const drawn = draw(keys, (key) => PHYSIQUES[key].grade, config.fortune.grades, config.body.choices);
+    return saveOffer(row, 'body', JSON.stringify(drawn), now, config.fortune.openMs);
+  }
 
   /** Thử vận: trả về cơ duyên vừa nhận hoặc null. `pity` là lần này có tính vào bảo hiểm không. */
   function tryFortune(row, chance, now, { pity = false } = {}) {
@@ -244,6 +285,8 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     readRecipe,
     siblingPhysique,
     tryFortune,
+    offerLegacy,
+    offerBody,
     dropRootOffers,
 
     methods: {
@@ -365,24 +408,40 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
 
       /**
        * Chủ nhân chọn một cơ duyên, mỗi cơ duyên đúng một lần:
-       * { status: 'none' (hết hạn hoặc đã chọn) | 'other' (của người khác) | 'ok', offer, row }.
+       * { status: 'none' (hết hạn hoặc đã chọn) | 'other' (của người khác) | 'ok', offer, row, learned? }.
+       * `index` là lựa chọn trong truyền thừa và tẩy thể.
        */
-      answerOffer(id, guildId, userId, accept, now) {
+      answerOffer(id, guildId, userId, accept, now, index = 0) {
         return transaction(() => {
           const found = sql('SELECT * FROM offers WHERE id = ? AND guild_id = ? AND expires_at > ?').get(id, guildId, now);
           if (!found) return { status: 'none' };
           if (found.user_id !== userId) return { status: 'other' };
-          sql('DELETE FROM offers WHERE id = ?').run(id);
           const offer = parse(found);
+          const many = Array.isArray(offer.value);
+          if (accept && many && !offer.value[index]) return { status: 'none' };
+          sql('DELETE FROM offers WHERE id = ?').run(id);
           const row = read(guildId, userId);
           if (accept) {
-            update(row, offer.kind === 'root' ? offer.value : { physique: offer.value });
+            if (offer.kind === 'legacy') return { status: 'ok', offer, row, learned: learn(row, offer.value[index]) };
+            update(row, offer.kind === 'root' ? offer.value : { physique: many ? offer.value[index] : offer.value });
             // Đề nghị linh căn cũ tính theo linh căn trước đó nên không còn đúng.
             if (offer.kind === 'root') dropRootOffers(row);
           }
           return { status: 'ok', offer, row };
         });
       },
+
+      /** Tự nhận lựa chọn đầu của các truyền thừa hết giờ chọn: [{ guildId, userId, learned }]. */
+      settleLegacies: (now) =>
+        transaction(() =>
+          sql("DELETE FROM offers WHERE kind = 'legacy' AND expires_at <= ? RETURNING guild_id, user_id, value")
+            .all(now)
+            .map(({ guild_id: guildId, user_id: userId, value }) => ({
+              guildId,
+              userId,
+              learned: learn(read(guildId, userId), JSON.parse(value)[0]),
+            })),
+        ),
     },
   };
 }

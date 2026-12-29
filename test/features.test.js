@@ -307,3 +307,10 @@ test('đổi interaction thật của discord.js về dạng thô', async () => 
   assert.deepEqual(modal.data.components[0].components, [{ custom_id: 'goal', value: '4' }]);
   await client.destroy();
 });
+
+test('dự đoán: chưa chọn kênh dự đoán thì đăng ở kênh bot', async () => {
+  const { store, submit } = setup();
+  store.setChannel(G, 'dong-phu');
+  const form = { question: 'Ai thắng?', options: 'A\nB', reward: '50', duration: '1h' };
+  assert.match(await submit('admin', 'predict:new', form), /channels\/dong-phu\/messages.*predict:pick/);
+});

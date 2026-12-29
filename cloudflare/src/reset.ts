@@ -20,7 +20,7 @@ export const REBIRTH_MESSAGE = {
 
 type Rebirth = { channels: Array<string>; tries: number };
 
-/** Kênh thông báo của từng máy chủ, chưa đặt thì kênh bot. */
+/** Kênh Thiên Đạo của từng máy chủ, chưa đặt thì kênh thông báo, rồi kênh bot. */
 function noticeChannels(sql: SqlStorage, tables: Set<string>): Array<string> {
 	const channels = new Map<string, string>();
 	const read = (query: string): void => {
@@ -33,6 +33,7 @@ function noticeChannels(sql: SqlStorage, tables: Set<string>): Array<string> {
 	}
 	if (tables.has("guild_options")) {
 		read("SELECT guild_id AS guild, value AS channel FROM guild_options WHERE name = 'notice_channel'");
+		read("SELECT guild_id AS guild, value AS channel FROM guild_options WHERE name = 'heaven_channel' AND value IS NOT NULL");
 	}
 	return [...channels.values()];
 }

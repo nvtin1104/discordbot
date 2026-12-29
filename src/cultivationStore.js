@@ -534,7 +534,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   const events = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
-    grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight,
+    grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, luckWeight,
+    offerLegacy: talents.offerLegacy, offerBody: talents.offerBody,
   });
   const alchemy = createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace });
   const forge = createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, takeItem, gear, furnace });

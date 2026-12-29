@@ -16,8 +16,10 @@ export function createChannels({ store, api }) {
 
   const noticeChannel = (guildId) => store.getOption(guildId, 'notice_channel');
   const heavenChannel = (guildId) => store.getOption(guildId, 'heaven_channel');
+  /** Nơi báo sự kiện và tin chung: kênh Thiên Đạo, chưa đặt thì kênh thông báo. */
+  const newsChannel = (guildId) => heavenChannel(guildId) ?? noticeChannel(guildId);
   return {
-    noticeChannel,
+    newsChannel,
     heavenChannel,
     /**
      * Xóa tin của người nhắn ở kênh thông báo, vì quyền kênh không chặn được Administrator.
@@ -39,11 +41,11 @@ export function createChannels({ store, api }) {
     /** Chuyện tự diễn ra khi tu luyện: kênh Thiên Đạo, rồi kênh đang chat, rồi kênh bot. */
     sendHeaven: (guildId, chatChannel, data) =>
       sendFirst([heavenChannel(guildId), chatChannel, store.getChannel(guildId)], data),
-    /** Tin chung: kênh thông báo, rồi kênh bot, rồi kênh đang chat. */
+    /** Tin chung: kênh Thiên Đạo, kênh thông báo, rồi kênh bot, rồi kênh đang chat. */
     broadcast: (guildId, chatChannel, data) =>
-      sendFirst([noticeChannel(guildId), store.getChannel(guildId), chatChannel], data),
-    /** Sự kiện nhóm: kênh thông báo. Chưa đặt thì kênh đang chat, rồi kênh bot. */
+      sendFirst([heavenChannel(guildId), noticeChannel(guildId), store.getChannel(guildId), chatChannel], data),
+    /** Sự kiện nhóm: kênh Thiên Đạo, kênh thông báo. Chưa đặt thì kênh đang chat, rồi kênh bot. */
     sendEvent: (guildId, chatChannel, data) =>
-      sendFirst([noticeChannel(guildId), chatChannel, store.getChannel(guildId)], data),
+      sendFirst([heavenChannel(guildId), noticeChannel(guildId), chatChannel, store.getChannel(guildId)], data),
   };
 }

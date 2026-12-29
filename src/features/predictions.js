@@ -96,7 +96,7 @@ export function createPredictions({ store, api, setup }) {
 
   /** Vì sao máy chủ chưa tạo thêm dự đoán được, hoặc null. */
   function blocked(guildId) {
-    if (!setup.getChannel(guildId, 'predict')) return 'Hãy chọn kênh dự đoán trên bảng cài đặt trước.';
+    if (!setup.predictChannel(guildId)) return 'Hãy chọn kênh dự đoán hoặc kênh bot trên bảng cài đặt trước.';
     if (store.pendingPredictions(guildId).length >= config.prediction.maxOpen) {
       return `Đang có ${config.prediction.maxOpen} dự đoán chưa có kết quả, hãy chốt bớt trước.`;
     }
@@ -143,7 +143,7 @@ export function createPredictions({ store, api, setup }) {
     const problem = blocked(guildId);
     if (problem) return { ok: false, message: problem };
     const id = crypto.randomUUID();
-    const channelId = setup.getChannel(guildId, 'predict');
+    const channelId = setup.predictChannel(guildId);
     store.createPrediction({ id, guildId, ...form, closesAt: Date.now() + form.duration, channelId });
     try {
       const message = await api.send(channelId, view(store.getPrediction(id)));

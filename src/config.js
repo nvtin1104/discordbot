@@ -57,6 +57,10 @@ export const config = {
   drop: fortunes.drop,
   secretRealm: fortunes.secretRealm,
   raid: fortunes.raid,
+  cave: fortunes.cave,
+  legacy: fortunes.legacy,
+  body: fortunes.body,
+  trial: fortunes.trial,
   woe: fortunes.woe,
   // Sự kiện quản trị tạo qua AI: nhân linh khí cả máy chủ, hoặc mở ngay một sự kiện nhóm.
   event: { maxRate: 3, minMs: 10 * 60_000, maxMs: 24 * 3_600_000, maxPoints: 1000 },
@@ -69,11 +73,12 @@ export const config = {
     neuronsPerToken: { input: 9091 / 1e6, output: 27_273 / 1e6 }, // theo bảng giá của model
     failedNeurons: 60, // tính cho lần gọi lỗi, vì không biết đã tốn bao nhiêu
     maxTokens: 1500,
+    temperature: 0.6, // cao hơn thì nói tự nhiên hơn nhưng dễ đoán bừa
     maxQuestion: 1000,
     timeoutMs: 45_000,
     draftMs: 10 * 60_000,
     memoryMs: 15 * 60_000,
-    memoryTurns: 3,
+    memoryTurns: 5,
   },
   blackjack: { minBet: 10, maxBet: 1_000_000, timeoutMs: 120_000 },
   tieRefund: 0.5, // phần cược được trả lại khi hòa, từ 0 đến 1

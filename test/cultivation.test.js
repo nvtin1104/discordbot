@@ -14,6 +14,7 @@ import { ITEMS } from '../src/items.js';
 import { LURES, SLOTS, capacityOf, gearCost, maxDurability } from '../src/gear.js';
 import { willOf } from '../src/journeyStore.js';
 import { fight, fighter, monster } from '../src/combat.js';
+import { TRIAL_KINDS, trialChance } from '../src/eventStore.js';
 import { PHYSIQUES, physiqueBonus } from '../src/physiques.js';
 import { SKILLS, fitsTechnique, isPassive, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
 import { split } from '../src/share.js';
@@ -1372,7 +1373,10 @@ test('nhặt cơ duyên khi chat, tối đa mỗi ngày', () => {
   assert.ok(store.chat(G, U, NOW + 86_400_000).find);
 });
 
-test('cơ duyên chung: thả ở kênh đang chat, chia cho người tham gia, không ai vào thì tan', async () => {
+test('cơ duyên chung: thả ở kênh đang chat, người đang hoạt động tự tham gia, không ai vào thì tan', async (t) => {
+  const { weight } = config.drop;
+  config.drop.weight = 1e9; // chắc chắn ra cơ duyên
+  t.after(() => void (config.drop.weight = weight));
   const { store, features, sent, press } = make();
   store.setChannel(G, 'bot');
   await features.chatted(G, U, 'chat', NOW); // chỉ hẹn giờ
@@ -1382,9 +1386,11 @@ test('cơ duyên chung: thả ở kênh đang chat, chia cho người tham gia, 
   const [message] = sent;
   assert.equal(message.path, '/channels/chat/messages');
   const customId = /drop:join:[\w-]+/.exec(message.body)[0];
-  assert.match(await press('a', customId), /Đã tham gia \(1\): <@a>/);
+  assert.match(message.body, /Đã tham gia \(1\): <@u>/);
+  assert.match(await press(U, customId), /đã tham gia rồi/i);
+  assert.match(await press('a', customId), /Đã tham gia \(2\): <@u>, <@a>/);
   assert.match(await press('a', customId), /đã tham gia rồi/);
-  assert.match(await press('b', customId), /Đã tham gia \(2\)/);
+  assert.match(await press('b', customId), /Đã tham gia \(3\)/);
   assert.equal(store.getMember(G, 'a').points, 0); // chưa hết giờ thì chưa chia
   const end = features.nextDeadline();
   await features.tick(end - 1);
@@ -1392,15 +1398,20 @@ test('cơ duyên chung: thả ở kênh đang chat, chia cho người tham gia, 
   await features.tick(end);
   assert.deepEqual([sent.at(-1).method, sent.at(-1).path], ['PATCH', '/channels/chat/messages/m1']);
   assert.match(sent.at(-1).body, /chia theo khí vận/);
-  const total = store.getMember(G, 'a').points + store.getMember(G, 'b').points;
+  const sum = () => [U, 'a', 'b'].reduce((all, user) => all + store.getMember(G, user).points, 0);
+  const total = sum();
   assert.equal(total, 300); // xúc xắc 0,5 giữa 100 và 500
   await features.tick(end + 1);
-  assert.equal(store.getMember(G, 'a').points + store.getMember(G, 'b').points, total);
+  assert.equal(sum(), total);
   assert.match(await press('c', customId), /đã kết thúc/);
 
   await features.idled(G, [{ id: U, rate: 1 }], later + config.world.maxWaitMs); // treo voice thì thả ở kênh bot
   await features.tick(features.nextDeadline());
   assert.match(sent.at(-1).path, /^\/channels\/bot\/messages\/m/);
+  assert.match(sent.at(-1).body, /<@u>: \*\*300\*\*/);
+
+  const empty = store.addEvent(G, 'bot', { points: 100 }, later + 10 * config.world.maxWaitMs);
+  await features.tick(empty.expiresAt);
   assert.match(sent.at(-1).body, /tan biến/);
   assert.equal(features.nextDeadline(), Infinity);
 });
@@ -1693,29 +1704,28 @@ test('bí cảnh: người mạnh được nhiều hơn, tổng khớp, càng đ
   store.joinEvent(alone.id, G, 'v', NOW + 2 * DAY);
   const crowded = store.addEvent(G, 'c', { kind: 'secretRealm' }, NOW + 2 * DAY);
   for (let i = 0; i < 6; i += 1) store.joinEvent(crowded.id, G, `x${i}`, NOW + 2 * DAY);
+  dice.value = 0.5;
   const rates = Object.fromEntries(store.settleEvents(NOW + 3 * DAY).map(({ event: { id }, rate }) => [id, rate]));
   assert.equal(rates[crowded.id], 1.5);
   assert.ok(rates[alone.id] < 1.5);
 });
 
-test('yêu thú tập kích: thắng chia Yêu Đan, thua hoặc bỏ mặc thì mất linh khí, không tụt cảnh giới', async () => {
-  const { store, features, sent, fill } = make();
+test('yêu thú tập kích: người đang hoạt động tự ra đánh, thắng chia Yêu Đan, thua thì mất linh khí', async () => {
+  const { store, features, sent, fill, dice } = make();
   fill();
   const at = NOW + DAY;
   store.idle(G, U, 1, at);
   const raid = () => store.addEvent(G, 'c', { kind: 'raid' }, at);
   const qi = () => store.getCultivator(G, U).qi;
   let before = qi();
-  const ignored = raid();
-  store.setEventMessage(ignored.id, 'c', 'm9');
-  await features.tick(ignored.expiresAt);
-  assert.match(sent.at(-1).body, /Không ai ra đánh.*<@u>: mất/);
-  assert.equal(before - qi(), Math.round(realmCost(0) * config.raid.ignoredShare));
-
   const lost = raid();
-  store.joinEvent(lost.id, G, 'moi', at); // người mới, quá yếu so với bầy yêu thú
-  const [failed] = store.settleEvents(lost.expiresAt);
-  assert.deepEqual([failed.win, failed.victims], [false, [{ userId: 'moi', lost: 0 }]]);
+  assert.deepEqual(lost.members, [U]);
+  store.setEventMessage(lost.id, 'c', 'm9');
+  dice.value = 0; // nhóm phát huy kém nhất
+  await features.tick(lost.expiresAt);
+  dice.value = 0.5;
+  assert.match(sent.at(-1).body, /Thất thủ.*<@u>: mất/);
+  assert.equal(before - qi(), Math.round(realmCost(0) * config.raid.lostShare));
 
   const won = raid();
   for (const user of [U, 'a', 'b', 'c']) store.joinEvent(won.id, G, user, at);
@@ -1968,4 +1978,135 @@ test('cân bằng: mọi cặp hệ thắng nhau trong khoảng 40-60%', () => {
       }
     }
   }
+});
+
+test('sự kiện: ai hoạt động trong lúc mở cũng được tính, người đã nghỉ thì không', () => {
+  const { store } = make();
+  store.idle(G, 'truoc', 1, NOW - MINUTE);
+  store.idle(G, 'nghi', 1, NOW - config.world.activeMs - MINUTE);
+  const event = store.addEvent(G, 'c', { points: 300 }, NOW);
+  assert.deepEqual(event.members, ['truoc']);
+  store.idle(G, 'sau', 1, NOW + MINUTE);
+  const [{ shares }] = store.settleEvents(event.expiresAt);
+  assert.deepEqual(shares.map(({ userId }) => userId), ['truoc', 'sau']);
+});
+
+test('động phủ, thí luyện: mỗi người tự thử, thất bại mất ít linh khí, người mới được miễn', async () => {
+  const { store, features, sent, fill, dice } = make();
+  fill();
+  const at = NOW + DAY;
+  store.idle(G, U, 1, at);
+  store.idle(G, 'moi', 1, at);
+  for (const kind of ['cave', 'trial']) {
+    const event = store.addEvent(G, 'c', { kind }, at);
+    const qi = store.getCultivator(G, U).qi;
+    dice.value = 0.99;
+    const [{ shares, fails }] = store.settleEvents(event.expiresAt);
+    dice.value = 0.5;
+    assert.deepEqual(shares, []);
+    assert.deepEqual(new Map(fails.map(({ userId, lost }) => [userId, lost])), new Map([[U, qi - store.getCultivator(G, U).qi], ['moi', 0]]));
+    assert.ok(qi > store.getCultivator(G, U).qi);
+  }
+  const cave = store.addEvent(G, 'c', { kind: 'cave' }, at);
+  store.setEventMessage(cave.id, 'c', 'm9');
+  await features.tick(cave.expiresAt);
+  const result = sent.find(({ method }) => method === 'PATCH').body;
+  assert.match(result, /\*\*2\*\* người thành công/);
+  assert.match(result, /✅ <@u>: \*\*100\*\* linh thạch, 1 /);
+
+  const trial = store.addEvent(G, 'c', { kind: 'trial' }, at);
+  dice.value = 0;
+  const kills = store.getCultivator(G, U).quest_kills;
+  const won = store.settleEvents(trial.expiresAt)[0].shares.find(({ userId }) => userId === U);
+  assert.ok(won.qi > 0 && won.points > 0);
+  assert.equal(store.getCultivator(G, U).quest_kills, kills + 1);
+});
+
+test('tỉ lệ thành công tăng theo chỉ số và có giới hạn', () => {
+  const { store } = make();
+  const person = store.getCultivator(G, U);
+  for (const kind of TRIAL_KINDS) {
+    const { chance, stat, statChance, maxChance } = config[kind];
+    const base = trialChance({ ...person, [stat]: 0 }, kind);
+    assert.equal(base, chance);
+    assert.ok(Math.abs(trialChance({ ...person, [stat]: 5 }, kind) - chance - 5 * statChance) < 1e-9);
+    assert.equal(trialChance({ ...person, [stat]: 1000 }, kind), maxChance);
+  }
+});
+
+/** Cho một người vượt qua sự kiện `kind`, trả về đề nghị nhận được. */
+function pass({ store, dice }, kind, user, now) {
+  const event = store.addEvent(G, 'c', { kind }, now);
+  store.joinEvent(event.id, G, user, now);
+  dice.value = 0;
+  const [result] = store.settleEvents(event.expiresAt);
+  dice.value = 0.5;
+  return result.shares.find(({ userId }) => userId === user).offer;
+}
+
+test('truyền thừa: chọn một trong ba công pháp, hết giờ thì tự nhận cái đầu', async () => {
+  const bot = make();
+  const { store, press, features, sent } = bot;
+  store.setChannel(G, 'bot');
+  const knows = (user, key) => store.techniques(G, user).known.some((one) => one.key === key);
+  const offer = pass(bot, 'legacy', 'a', Date.now());
+  assert.equal(new Set(offer.value).size, 3);
+  assert.match(await press('a', 'hoso:thechat'), new RegExp(`offer:yes:${offer.id}:2`));
+  assert.match(await press('b', `offer:yes:${offer.id}:1`), /không dành cho bạn/);
+  assert.match(await press('a', `offer:yes:${offer.id}:9`), /đã được chọn/);
+  assert.match(await press('a', `offer:yes:${offer.id}:1`), /lĩnh ngộ công pháp/);
+  assert.deepEqual(offer.value.map((key) => knows('a', key)), [false, true, false]);
+  assert.match(await press('a', `offer:yes:${offer.id}:0`), /đã được chọn/);
+
+  const late = pass(bot, 'legacy', 'b', NOW);
+  pass(bot, 'body', 'c', NOW + 3 * DAY); // dọn đề nghị cũ không được làm mất truyền thừa
+  assert.equal(features.nextDeadline(), late.expires_at);
+  await features.tick(late.expires_at);
+  assert.ok(knows('b', late.value[0]));
+  assert.match(sent.at(-1).body, /<@b> chưa chọn truyền thừa nên tự động lĩnh ngộ/);
+  assert.equal(features.nextDeadline(), Infinity);
+});
+
+test('tẩy thể: chọn một trong ba thể chất hoặc giữ cũ', async () => {
+  const bot = make();
+  const { store, press } = bot;
+  const offer = pass(bot, 'body', 'a', Date.now());
+  assert.equal(new Set(offer.value).size, 3);
+  assert.match(await press('a', 'hoso:thechat'), /giữ thể chất cũ/);
+  assert.match(await press('a', `offer:yes:${offer.id}:2`), /dung hợp thành công/);
+  assert.equal(store.getCultivator(G, 'a').physique, offer.value[2]);
+  const refused = pass(bot, 'body', 'b', Date.now());
+  assert.match(await press('b', `offer:no:${refused.id}`), /từ bỏ/);
+  assert.equal(store.getCultivator(G, 'b').physique, 'pham');
+});
+
+test('trang thể chất không vượt giới hạn hàng nút của Discord khi có nhiều cơ duyên', async () => {
+  const bot = make();
+  for (const kind of ['legacy', 'legacy', 'legacy', 'body', 'body', 'body']) pass(bot, kind, 'a', Date.now());
+  const page = await bot.press('a', 'hoso:thechat');
+  const { data } = JSON.parse(page.slice(page.indexOf('{')));
+  assert.equal(data.components.length, 5);
+});
+
+test('có kênh Thiên Đạo: sự kiện, lên tầng và log đều ở đó, kênh bot không bị bot tự đăng gì', async () => {
+  const { store, features, sent, blocked, run } = make();
+  store.setChannel(G, 'dong-phu');
+  store.setOption(G, 'notice_channel', 'cu');
+  store.setOption(G, 'heaven_channel', 'troi');
+  store.getCultivator(G, U);
+  for (let i = 0; i < 600; i += 1) {
+    await features.chatted(G, U, 'dong-phu', NOW + i * MINUTE);
+    await features.tick(NOW + i * MINUTE);
+  }
+  const all = sent.map(({ body }) => body).join('\n');
+  assert.match(all, /drop:join/);
+  assert.match(all, /Luyện Khí tầng 4/);
+  assert.deepEqual([...new Set(sent.map(({ path }) => path.split('/')[2]))], ['troi']);
+  assert.match(await run(U, 'taixiu', { cua: 'tai', cuoc: 10 }), /^\/interactions\//); // game trả lời ngay tại chỗ gọi lệnh
+
+  blocked.add('/channels/troi/messages'); // không gửi được vào Thiên Đạo thì không mất tin
+  sent.length = 0;
+  store.setOption(G, 'next_drop', NOW);
+  await features.chatted(G, U, 'chat', Date.now() + DAY);
+  assert.ok(sent.some(({ path, body }) => path === '/channels/cu/messages' && body.includes('join')));
 });

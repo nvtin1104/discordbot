@@ -24,6 +24,7 @@ const USER_JOIN = 7;
 export type AiInput = {
 	messages: Array<{ role: string; content: string }>;
 	max_completion_tokens: number;
+	temperature?: number;
 	chat_template_kwargs?: { enable_thinking: boolean };
 	tools?: Array<object>;
 	tool_choice?: "auto" | "required";
@@ -101,8 +102,17 @@ export class Bot {
 				if (created.unavailable) {
 					return;
 				}
-				this.guilds.set(created.id, new Guild(created, this.userId));
-				await this.rest.setCommands(this.applicationId, created.id, commandData);
+				const guild = new Guild(created, this.userId);
+				this.guilds.set(created.id, guild);
+				const registered: unknown = await this.rest.setCommands(
+					this.applicationId,
+					created.id,
+					commandData,
+				);
+				if (Array.isArray(registered)) {
+					const commands = registered as Array<{ id: string; name: string }>;
+					guild.commandIds = Object.fromEntries(commands.map(({ id, name }) => [name, id]));
+				}
 				return;
 			}
 			case "GUILD_DELETE":
@@ -212,7 +222,13 @@ export class Bot {
 			user: { id: author.id, name: author.global_name ?? author.username },
 			joinedAt: Date.parse(member?.joined_at ?? "") || null,
 			admin: guild.isAdmin(author.id, member?.roles ?? []),
+			commandIds: guild.commandIds,
+			canCommand: (channelId: string) =>
+				guild.canCommand(author.id, member?.roles ?? [], channelId),
 			text,
+			mentioned: mentions
+				.filter((user) => !user.bot && user.id !== author.id)
+				.map((user) => ({ id: user.id, name: user.global_name ?? user.username })),
 			quoted: quoted?.author.id === this.userId ? quoted.content : undefined,
 		});
 	}

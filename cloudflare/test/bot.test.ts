@@ -528,7 +528,7 @@ const fakeAi = (inputs: Array<AiInput>): RunAi => {
 	const call = { function: { name: "doi_cai_dat", arguments: args } };
 	return (_model, input) => {
 		inputs.push(input);
-		const answer = input.tools ? { tool_calls: [call] } : { content: "Chào đạo hữu" };
+		const answer = JSON.stringify(input.tools).includes("doi_cai_dat") ? { tool_calls: [call] } : { content: "Chào đạo hữu" };
 		return Promise.resolve({
 			choices: [{ message: answer }],
 			usage: { prompt_tokens: 10, completion_tokens: 10 },
@@ -563,12 +563,42 @@ describe("trợ lý AI", () => {
 				expect(inputs).toHaveLength(0);
 				await send({});
 				expect(inputs).toHaveLength(1);
-				expect(inputs[0]?.tools).toBeUndefined();
+				expect(inputs[0]?.tools).toHaveLength(1);
 				expect(inputs[0]?.messages.at(-1)?.content).toBe("đổi kênh chào mừng");
 				expect(text(context.rest.last)).toContain("Chào đạo hữu");
 			},
 			undefined,
 			fakeAi(inputs),
+		);
+	});
+
+	it("biết ID lệnh và quyền dùng lệnh của người hỏi", async () => {
+		await setup(
+			"ai-commands",
+			async ({ bot: target, rest }) => {
+				const request = rest.request.bind(rest);
+				rest.request = async (method, path, body) => {
+					const result = await request(method, path, body);
+					const registered: DiscordJson = JSON.parse('[{ "id": "88", "name": "diemdanh" }]');
+					return path.endsWith("/guilds/1/commands") ? registered : result;
+				};
+				const allow = String((1n << 10n) | (1n << 11n) | (1n << 31n));
+				const roles = guild.roles.map((item) =>
+					item.id === "1" ? { ...item, permissions: allow } : item,
+				);
+				const deny = [{ id: "51", type: 0, allow: "0", deny: String(1n << 31n) }];
+				const channels = guild.channels.map((item) =>
+					item.id === "10" ? { ...item, permission_overwrites: deny } : item,
+				);
+				await target.dispatch("GUILD_CREATE", { ...guild, roles, channels });
+				const typed = { content: "/diemdanh <@999>" };
+				await target.dispatch("MESSAGE_CREATE", message(typed));
+				expect(text(rest.last)).toContain("</diemdanh:88>");
+				await target.dispatch("MESSAGE_CREATE", message({ ...typed, member: { roles: ["51"] } }));
+				expect(text(rest.last)).toContain("Use Application Commands");
+			},
+			undefined,
+			fakeAi([]),
 		);
 	});
 

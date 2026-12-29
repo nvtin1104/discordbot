@@ -2,6 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
+import { linkCommands } from '../src/features/ai.js';
+import { createLookup } from '../src/features/lookup.js';
+import { ITEMS } from '../src/items.js';
+import { PHYSIQUES } from '../src/physiques.js';
+import { POWERS } from '../src/powers.js';
+import { SKILLS } from '../src/skills.js';
+import { TECHNIQUES } from '../src/techniques.js';
+import { WEAPONS } from '../src/weapons.js';
 import { createApi, createFeatures } from '../src/features/index.js';
 import { parseDuration } from '../src/features/predictions.js';
 
@@ -62,7 +70,7 @@ test('trả lời câu hỏi bằng luật thật và hồ sơ người hỏi, k
   assert.match(reply, /channels\/c\/messages.*Cần Trúc Cơ Đan.*"message_id":"q".*"parse":\[\]/);
   const [{ messages, tools }] = inputs;
   assert.match(messages[0].content, /Trúc Cơ Đan \(500\).*5 điểm săn yêu.*Luyện Khí tầng 1/s);
-  assert.equal(tools, undefined); // người thường không có công cụ nào
+  assert.deepEqual(tools.map((item) => item.function.name), ['tra_cuu']); // người thường chỉ tra cứu được
 });
 
 test('không có AI thì im lặng, tag trống thì hướng dẫn mà không gọi AI', async () => {
@@ -231,8 +239,16 @@ test('thả cơ duyên qua AI: chia cho người tham gia, lịch thả tự đ�
   assert.equal(store.getOption(G, 'next_drop'), '123');
 });
 
-test('mở bí cảnh và yêu thú tập kích qua AI', async () => {
-  for (const [loai, title] of [['bi_canh', /Bí cảnh xuất hiện/], ['yeu_thu_tap_kich', /Yêu thú tập kích xuất hiện/]]) {
+test('mở các sự kiện nhóm qua AI', async () => {
+  const events = [
+    ['bi_canh', /Bí cảnh xuất hiện/],
+    ['yeu_thu_tap_kich', /Yêu thú tập kích xuất hiện/],
+    ['dong_phu', /Động phủ xuất hiện/],
+    ['truyen_thua', /Truyền thừa xuất hiện/],
+    ['tay_the', /Tẩy thể cơ duyên xuất hiện/],
+    ['thi_luyen', /Thí luyện xuất hiện/],
+  ];
+  for (const [loai, title] of events) {
     const { ask, press } = setup([call('tao_su_kien', { loai })]);
     assert.match(await press(okButton(await ask('mở đi'))), title);
   }
@@ -243,4 +259,91 @@ test('đọc thời gian viết bằng tiếng Việt', () => {
   assert.equal(parseDuration('1 giờ 30 phút'), 5_400_000);
   assert.equal(parseDuration('1 ngày'), 86_400_000);
   assert.equal(parseDuration('mai'), null);
+});
+
+test('tên lệnh trong câu trả lời bấm được, chỉ với lệnh có thật', () => {
+  const ids = { diemdanh: '1', top: '2', caidat: '3' };
+  assert.equal(linkCommands('Dùng `/diemdanh` hoặc /diemdanh, (/top).', ids), 'Dùng </diemdanh:1> hoặc </diemdanh:1>, (</top:2>).');
+  assert.equal(linkCommands('`/caidat setup`, /caidat setup, /caidat', ids), '</caidat setup:3>, </caidat setup:3>, /caidat');
+  for (const text of ['`/top canhgioi`', '/lenhla', 'https://a.vn/top', 'x/top', '</top:2>', '/top/a', '/constructor']) {
+    assert.equal(linkCommands(text, ids), text);
+  }
+  assert.equal(linkCommands('/diemdanh'), '/diemdanh');
+  const long = '/top '.repeat(380);
+  assert.equal(linkCommands(long, ids), long); // không vượt giới hạn 2000 ký tự
+});
+
+test('tag bot kèm lệnh gõ bằng chữ: chỉ cách dùng, không gọi AI, không tốn lượt, và nhớ cho câu sau', async () => {
+  const { ask, inputs, store } = setup('ok');
+  const commandIds = { diemdanh: '1' };
+  store.setChannel(G, 'b');
+  const help = await ask('/diemdanh', { user: 'u', commandIds });
+  assert.match(help, /<\/diemdanh:1> chưa chạy.*sang <#b>, gõ lại.*trong bảng Discord/);
+  assert.match(await ask('/diemdanh', { user: 'v', commandIds, channelId: 'b' }), /bấm vào tên lệnh ở trên/);
+  assert.match(await ask('</diemdanh:1>', { user: 'u', commandIds, canCommand: (id) => id !== 'b' }), /thiếu quyền.*<#b>.*Use Application Commands/);
+  assert.equal(inputs.length, 0);
+  await ask('có được đâu', { user: 'u', commandIds });
+  assert.equal(inputs[0].messages[1].content, '/diemdanh');
+});
+
+test('AI biết tình trạng thật: điểm danh, lò luyện, nơi và quyền dùng lệnh', async () => {
+  const { ask, inputs, store } = setup();
+  const now = Date.now();
+  const prompt = () => inputs.at(-1).messages[0].content;
+  await ask('sao không được', { user: 'u', now, canCommand: () => true });
+  assert.match(prompt(), /hôm nay: chưa điểm danh.*Lò luyện: trống.*Nơi dùng lệnh: kênh nào cũng được\.\n/s);
+  store.setChannel(G, 'b');
+  store.checkIn(G, 'u', now);
+  await ask('sao không được', { user: 'u', now, canCommand: () => false });
+  assert.match(prompt(), /đã điểm danh rồi.*chỉ ở <#b>, không phải kênh đang chat.*ĐANG BỊ CHẶN/s);
+});
+
+test('trả lời tin khác của bot thì vẫn đưa tin đó cho AI dù đang nhớ câu cũ', async () => {
+  const { ask, inputs } = setup('một', 'hai');
+  await ask('câu 1', { user: 'u' });
+  await ask('câu 2', { user: 'u', quoted: 'Dùng </diemdanh:1> nhé' });
+  assert.match(inputs[1].messages.at(-1).content, /Dùng \/diemdanh nhé.*câu 2/s);
+});
+
+test('AI thấy đúng túi đồ của người hỏi, tra được món nhắc tên không dấu, không lộ túi người khác', async () => {
+  const { ask, inputs, store } = setup();
+  const prompt = () => inputs.at(-1).messages[0].content;
+  store.welcome(G, 'u');
+  store.transfer(G, 'x', 'u', 1);
+  store.checkIn(G, 'u', Date.now());
+  assert.equal(store.buy(G, 'u', 'linh_thao', 2), 'ok');
+  await ask('luyen truc co dan can gi', { user: 'u' });
+  assert.match(prompt(), /Túi đồ \(.*Linh Thảo ×2/);
+  assert.match(prompt(), /TRA CỨU\n- Trúc Cơ Đan:.*Đan phương Trúc Cơ Đan.*Linh Thảo \(có 2/s);
+  await ask('còn món đó thì sao', { user: 'u' });
+  assert.match(prompt(), /TRA CỨU\n- Trúc Cơ Đan:/);
+  await ask('bạn này mạnh không', { user: 'v', mentioned: [{ id: 'u', name: 'Tên\nlạ' }] });
+  assert.match(prompt(), /Hồ sơ của người được tag, Tên lạ: Luyện Khí tầng 1/);
+  assert.doesNotMatch(prompt(), /Linh Thảo ×/);
+});
+
+test('AI gọi tra cứu thì được đưa kết quả đúng một lần rồi trả lời', async () => {
+  const search = [call('tra_cuu', { tu_khoa: 'kiem he hoa kim dan' })];
+  const { ask, inputs } = setup(search, 'Có nhé.', search, search);
+  assert.match(await ask('kiếm lửa nào hợp?', { user: 'u' }), /Có nhé/);
+  assert.match(inputs[1].messages[0].content, /TRA CỨU\n.*Kiếm.*Hỏa.*Kim Đan/s);
+  assert.equal(inputs[1].tools, undefined);
+  assert.match(await ask('nữa', { user: 'u' }), /chưa hiểu/); // đòi tra mãi cũng dừng
+  assert.equal(inputs.length, 4);
+});
+
+test('tra cứu được mọi món trong danh mục mà không lỗi', () => {
+  const store = openStore(':memory:');
+  const lookup = createLookup({ store });
+  const names = [ITEMS, WEAPONS, TECHNIQUES, SKILLS, PHYSIQUES, POWERS].flatMap((table) => Object.values(table).map(({ name }) => name));
+  for (const name of names) {
+    const text = lookup.search(G, 'u', name);
+    assert.ok(text && !/undefined|NaN|\[object|Infinity/.test(text), `${name}: ${text}`);
+  }
+  assert.match(lookup.search(G, 'u', 'xyz abc'), /Không có gì khớp/);
+  assert.equal(lookup.mentioned(G, 'u', 'hôm nay trời đẹp quá'), '');
+  assert.equal(lookup.mentioned(G, 'u', 'kiếm ở đâu ra'), '');
+  assert.match(lookup.mentioned(G, 'u', 'kiếm hệ hỏa nào xài lúc kim đan'), /^- Liệt Hỏa Kiếm.*Kim Đan.*thiếu.*kiếm ở/);
+  assert.match(lookup.mentioned(G, 'u', 'đao hệ thủy'), /^Có \d+ kết quả/);
+  assert.doesNotMatch(lookup.personal(G, 'u', Date.now()), /undefined|NaN|\[object|Infinity/);
 });

@@ -93,7 +93,7 @@ export const settingsSubcommands = [
   {
     type: TYPE.sub,
     name: 'thiendao',
-    description: 'Mở kênh Thiên Đạo: nơi đăng mọi chuyện lịch luyện, luyện đan, đấu giá',
+    description: 'Mở kênh Thiên Đạo: nơi báo sự kiện và mọi chuyện tu luyện',
     options: [
       { type: TYPE.channel, name: 'kenh', description: 'Dùng kênh có sẵn thay vì tạo kênh mới', channel_types: [0] },
       { type: TYPE.boolean, name: 'tat', description: 'Tắt kênh Thiên Đạo' },

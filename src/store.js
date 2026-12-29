@@ -473,6 +473,7 @@ export function createStore(db, random = Math.random) {
         'SELECT MIN(ends_at) AS at FROM boosts',
         'SELECT MIN(expires_at) AS at FROM auctions',
         'SELECT MIN(ends_at) AS at FROM furnaces',
+        "SELECT MIN(expires_at) AS at FROM offers WHERE kind = 'legacy'",
       ].map((query) => sql(query).get().at ?? Infinity);
       return Math.min(...times);
     },

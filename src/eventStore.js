@@ -1,5 +1,6 @@
 import { fighter, powerOf } from './combat.js';
 import { config } from './config.js';
+import { luckOf } from './physiques.js';
 import { REALMS } from './realms.js';
 import { split } from './share.js';
 
@@ -26,12 +27,20 @@ const ADDED_COLUMNS = {
   power: 'INTEGER NOT NULL DEFAULT 0',
 };
 /** Loại sự kiện nhóm. Khóa cũng là tên mục trong config. */
-export const EVENT_KINDS = ['drop', 'secretRealm', 'raid'];
+export const EVENT_KINDS = ['drop', 'secretRealm', 'raid', 'cave', 'legacy', 'body', 'trial'];
+/** Sự kiện mà mỗi người tự thử riêng, có thể thất bại. */
+export const TRIAL_KINDS = ['cave', 'legacy', 'body', 'trial'];
 
-/** Sự kiện nhóm của store: cơ duyên, bí cảnh và yêu thú tập kích. Nhận các hàm chung từ cultivationStore.js. */
+/** Tỉ lệ thành công của một người trong một sự kiện thuộc TRIAL_KINDS. */
+export function trialChance(row, kind) {
+  const { chance, stat, statChance, maxChance } = config[kind];
+  return Math.min(maxChance, chance + (stat === 'khi_van' ? luckOf(row) : row[stat]) * statChance);
+}
+
+/** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
-  const { read, update, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, luckWeight } = tools;
+  const { read, update, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight } = tools;
 
   db.exec(SCHEMA);
   const existing = sql("SELECT name FROM pragma_table_info('world_events')").all().map(({ name }) => name);
@@ -44,12 +53,22 @@ export function createEvents(tools) {
   const powerWeight = (row, now) => Math.sqrt(powerFor(row, now));
   const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
-  /** Tạo một sự kiện. Cơ duyên cần `points` hoặc `item`, hai loại kia tự tính theo những người đang hoạt động. */
+  const enter = (id, userId) =>
+    sql('INSERT OR IGNORE INTO event_members (event_id, user_id) VALUES (?, ?)').run(id, userId).changes > 0;
+
+  /**
+   * Tạo một sự kiện và tự ghi danh những người đang hoạt động, trả về kèm `members`.
+   * Cơ duyên cần `points` hoặc `item`, các loại khác tự tính theo những người đó.
+   */
   function create(guildId, channelId, { kind = 'drop', points = 0, item = null }, now) {
     const settings = config[kind];
     const event = { id: crypto.randomUUID(), kind, points, item, qi: 0, power: 0, expiresAt: now + settings.openMs };
-    if (kind !== 'drop') {
-      const people = activePeople(guildId, now, config.world.activeMs);
+    const people = activePeople(guildId, now, config.world.activeMs);
+    if (TRIAL_KINDS.includes(kind)) {
+      event.item = null;
+      event.points = settings.maxPoints ? between(settings.minPoints, settings.maxPoints) : 0;
+      event.qi = settings.maxQi ? between(settings.minQi, settings.maxQi) : 0;
+    } else if (kind !== 'drop') {
       const realm = people.length ? average(people.map((row) => row.realm)) : 0;
       const power = people.length
         ? average(people.map((row) => powerFor(row, now)))
@@ -58,12 +77,13 @@ export function createEvents(tools) {
       event.item = null;
       event.points = Math.round(between(settings.minPoints, settings.maxPoints) * bonus);
       event.qi = between(settings.minQi, settings.maxQi);
-      event.power = Math.round(power * (people.length > 1 ? settings.power : settings.soloPower));
+      event.power = Math.round(power * (people.length > 1 ? people.length * settings.power : settings.soloPower));
     }
     sql(
       'INSERT INTO world_events (id, guild_id, channel_id, points, item, expires_at, kind, qi, power) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     ).run(event.id, guildId, channelId, event.points, event.item, event.expiresAt, kind, event.qi, event.power);
-    return event;
+    for (const { user_id: userId } of people) enter(event.id, userId);
+    return { ...event, members: membersOf(event.id) };
   }
 
   const membersOf = (id) =>
@@ -90,7 +110,43 @@ export function createEvents(tools) {
     });
   }
 
+  /** Từng người tự thử: qua thì nhận thưởng từ `reward`, không qua thì vào `fails` và có thể mất linh khí. */
+  function attempt(event, people, now, reward) {
+    const { lostShare = 0 } = config[event.kind];
+    const shares = [];
+    const fails = [];
+    for (const row of people) {
+      if (random() < trialChance(row, event.kind)) shares.push({ userId: row.user_id, points: 0, qi: 0, items: [], ...reward(row) });
+      else fails.push({ userId: row.user_id, lost: lostShare && !isSafe(row) ? loseQi(row, lostShare, now) : 0 });
+    }
+    return { shares, fails };
+  }
+  /** Linh thạch của một người qua thử thách, cảnh giới cao được nhiều hơn. */
+  function reward(event, row, reason) {
+    const points = Math.round(event.points * (1 + row.realm * config.find.realmBonus));
+    addPoints(event.guild_id, row.user_id, points, reason);
+    return points;
+  }
+
   const finish = {
+    cave: (event, people, now) =>
+      attempt(event, people, now, (row) => {
+        const items = [receive(row, rollTreasure(), now)];
+        if (random() < config.cave.lootChance) items.push(receive(row, rollItem(), now));
+        return { points: reward(event, row, 'Động phủ'), items };
+      }),
+
+    legacy: (event, people, now) => attempt(event, people, now, (row) => ({ offer: offerLegacy(row, now) })),
+
+    body: (event, people, now) => attempt(event, people, now, (row) => ({ offer: offerBody(row, now) })),
+
+    trial: (event, people, now) =>
+      attempt(event, people, now, (row) => {
+        const gained = grant(row, Math.round(event.qi * gainRate(row, now)));
+        update(row, { quest_kills: row.quest_kills + 1 });
+        return { points: reward(event, row, 'Thí luyện'), qi: gained.amount, grant: gained };
+      }),
+
     drop(event, people, now) {
       const weights = people.map(luckWeight);
       if (event.item) {
@@ -179,9 +235,8 @@ export function createEvents(tools) {
         if (!event) return { status: 'gone' };
         ensure(guildId, userId);
         read(guildId, userId);
-        const { changes } = sql('INSERT OR IGNORE INTO event_members (event_id, user_id) VALUES (?, ?)').run(id, userId);
         return {
-          status: changes ? 'ok' : 'joined',
+          status: enter(id, userId) ? 'ok' : 'joined',
           event: { ...event, expiresAt: event.expires_at },
           members: membersOf(id),
         };
@@ -189,24 +244,21 @@ export function createEvents(tools) {
     },
 
     /**
-     * Chốt các sự kiện hết giờ, mỗi sự kiện đúng một lần. Mỗi kết quả là
-     * { event, empty, rate?, win?, shares?: [{ userId, points, qi, grant?, items, offer? }], victims?: [{ userId, lost, blocked? }] }.
+     * Chốt các sự kiện hết giờ, mỗi sự kiện đúng một lần. Ai hoạt động trong lúc sự kiện mở cũng được tính. Mỗi kết quả là
+     * { event, empty, rate?, win?, shares?: [{ userId, points, qi, grant?, items, offer? }],
+     *   victims?: [{ userId, lost, blocked? }], fails?: [{ userId, lost }] }.
      */
     settleEvents(now) {
       const due = sql('SELECT id FROM world_events WHERE expires_at <= ?').all(now);
       return due.map(({ id }) =>
         transaction(() => {
           const event = sql('DELETE FROM world_events WHERE id = ? RETURNING *').get(id);
+          const openedAt = event.expires_at - config[event.kind].openMs;
+          for (const { user_id: userId } of activePeople(event.guild_id, now, now - openedAt)) enter(id, userId);
           const people = membersOf(id).map((userId) => read(event.guild_id, userId));
           sql('DELETE FROM event_members WHERE event_id = ?').run(id);
           if (people.length) return { event, empty: false, ...finish[event.kind](event, people, now) };
-          const victims =
-            event.kind === 'raid'
-              ? activePeople(event.guild_id, now, config.world.activeMs).map((row) =>
-                  punish(row, config.raid.ignoredShare, now),
-                )
-              : [];
-          return { event, empty: true, victims };
+          return { event, empty: true };
         }),
       );
     },

@@ -101,6 +101,7 @@ export const PERMISSION = {
 	ViewChannel: 1n << 10n,
 	SendMessages: 1n << 11n,
 	ManageRoles: 1n << 28n,
+	UseCommands: 1n << 31n,
 } as const;
 
 const API = "https://discord.com/api/v10";

@@ -12,11 +12,11 @@ export const isAdmin = (interaction) =>
 
 /** Kênh chọn được trên bảng cài đặt. */
 const CHANNELS = {
-  bot: 'Kênh bot (dùng lệnh)',
-  notice: 'Kênh thông báo (sự kiện, đột phá, tin chung)',
+  bot: 'Kênh bot (dùng lệnh, chơi game)',
+  notice: 'Kênh thông báo (dùng khi chưa có Thiên Đạo)',
   welcome: 'Kênh chào mừng',
-  predict: 'Kênh dự đoán',
-  heaven: 'Kênh Thiên Đạo (lịch luyện, luyện đan, đấu giá, cơ duyên)',
+  predict: 'Kênh dự đoán (chưa đặt thì ở kênh bot)',
+  heaven: 'Kênh Thiên Đạo (sự kiện, đột phá, mọi chuyện tu luyện)',
 };
 /** Bảng chỉ đủ chỗ cho 4 ô chọn kênh, kênh Thiên Đạo đặt bằng `/caidat thiendao`. */
 const ON_PANEL = Object.keys(CHANNELS).filter((name) => name !== 'heaven');
@@ -28,6 +28,9 @@ export function createSetup({ store, api, memberWelcome }) {
     name === 'bot' ? store.getChannel(guildId) : store.getOption(guildId, `${name}_channel`);
   const setChannel = (guildId, name, value) =>
     name === 'bot' ? store.setChannel(guildId, value) : store.setOption(guildId, `${name}_channel`, value);
+
+  /** Nơi đăng dự đoán: kênh dự đoán, chưa đặt thì kênh bot. */
+  const predictChannel = (guildId) => getChannel(guildId, 'predict') ?? getChannel(guildId, 'bot');
 
   function settingsEmbed(guildId) {
     const roles = store.getRealmRoles(guildId).map((item) => `${REALMS[item.realm].name}: <@&${item.role_id}>`);
@@ -156,7 +159,7 @@ export function createSetup({ store, api, memberWelcome }) {
       await changed(guildId, interaction.member.user.id, `đã đổi kênh Thiên Đạo: ${value ? `<#${value}>` : 'tắt'}`);
     };
     if (option(interaction, 'tat')) {
-      await done(null, 'Đã tắt kênh Thiên Đạo, chuyện tu luyện lại báo ở kênh đang chat. Nhật ký vẫn xem được ở `/thiendao`.');
+      await done(null, 'Đã tắt kênh Thiên Đạo, sự kiện và tin chung về kênh thông báo, chuyện tu luyện báo ở kênh đang chat. Nhật ký vẫn xem được ở `/thiendao`.');
       return;
     }
     if (chosen && !guild.canSend(chosen)) {
@@ -174,7 +177,7 @@ export function createSetup({ store, api, memberWelcome }) {
         const channel = await api.createChannel(guildId, {
           name: 'thien-dao',
           type: 0,
-          topic: 'Thiên Đạo ghi lại lịch luyện, luyện đan, đấu giá và cơ duyên của mọi người',
+          topic: 'Thiên Đạo báo sự kiện và ghi lại chuyện tu luyện của mọi người',
           permission_overwrites: [
             { id: guildId, type: 0, allow: '0', deny: String(1n << 11n) },
             { id: interaction.application_id, type: 1, allow: VIEW_SEND_EMBED, deny: '0' },
@@ -187,7 +190,7 @@ export function createSetup({ store, api, memberWelcome }) {
         return;
       }
     }
-    await done(channelId, `Từ giờ mọi chuyện tu luyện được đăng vào <#${channelId}>.`);
+    await done(channelId, `Từ giờ sự kiện, tin chung và mọi chuyện tu luyện được đăng vào <#${channelId}>.`);
   }
 
   async function adjust(interaction) {
@@ -270,7 +273,7 @@ export function createSetup({ store, api, memberWelcome }) {
   }
 
   return {
-    getChannel,
+    predictChannel,
     notify,
     changed,
     planSetting,

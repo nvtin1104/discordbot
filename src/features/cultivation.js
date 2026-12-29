@@ -1,6 +1,7 @@
 import { attendanceDays } from '../attendance.js';
 import { fighter } from '../combat.js';
 import { config } from '../config.js';
+import { EVENT_KINDS, TRIAL_KINDS } from '../eventStore.js';
 import { COLOR, durationText, number } from '../format.js';
 import { gearName } from '../gear.js';
 import { ITEMS, battlePill, itemLabel, pillKey } from '../items.js';
@@ -31,7 +32,7 @@ import { skillLabel } from '../skills.js';
 import { TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
 import { WORLD_LEVELS, worldRate } from '../world.js';
 import { avatarUrl, button, option, row } from './api.js';
-import { createFortune } from './fortune.js';
+import { createFortune, legacyText } from './fortune.js';
 import { checkInLines } from './members.js';
 import { progressBar } from './progress.js';
 
@@ -61,6 +62,10 @@ const EVENT_TEXT = {
   drop: { title: '🌠 Cơ duyên', action: 'Tham gia', style: 'success' },
   secretRealm: { title: '🏯 Bí cảnh', action: 'Tiến vào', style: 'primary' },
   raid: { title: '🐲 Yêu thú tập kích', action: 'Nghênh chiến', style: 'danger' },
+  cave: { title: '🕳️ Động phủ', action: 'Thám hiểm', style: 'primary' },
+  legacy: { title: '📜 Truyền thừa', action: 'Nhận khảo nghiệm', style: 'primary' },
+  body: { title: '🧬 Tẩy thể cơ duyên', action: 'Tẩy luyện', style: 'success' },
+  trial: { title: '🗿 Thí luyện', action: 'Vượt ải', style: 'danger' },
 };
 const WOES = { tau_hoa: '🔥 Tẩu hỏa nhập ma', tam_ma: '👁️ Tâm ma quấy nhiễu', danh_len: '🐾 Yêu thú đánh lén' };
 
@@ -98,8 +103,8 @@ export function eventProblem({ kind, rate, ms, points, item }) {
     if (!(ms >= minMs && ms <= maxMs)) return 'Sự kiện phải kéo dài từ 10 phút đến 24 giờ.';
     return null;
   }
-  if (kind === 'secretRealm' || kind === 'raid') return null;
-  if (kind !== 'drop') return 'Loại sự kiện không hợp lệ.';
+  if (!EVENT_KINDS.includes(kind)) return 'Loại sự kiện không hợp lệ.';
+  if (kind !== 'drop') return null;
   if (item) return Object.hasOwn(ITEMS, item) && ITEMS[item].find ? null : 'Vật phẩm này không thả làm cơ duyên được.';
   if (!Number.isInteger(points) || points < 1 || points > maxPoints) {
     return `Cơ duyên thưởng từ 1 đến ${number(maxPoints)} linh thạch.`;
@@ -112,7 +117,7 @@ export function eventProblem({ kind, rate, ms, points, item }) {
  * `syncRoles({ guildId, userId, realm, roles })` gán role mốc, do mỗi bản cung cấp và không ném lỗi.
  */
 export function createCultivation({ store, api, syncRoles, channels, heaven, alchemy, market }) {
-  const { noticeChannel, sendHeaven, sendEvent, broadcast } = channels;
+  const { newsChannel, sendHeaven, sendEvent, broadcast } = channels;
   /** Có vừa đạt tầng đáng thông báo không. */
   function isMilestone({ before, after }) {
     if (after.full && !before.full) return true;
@@ -169,23 +174,31 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
 
   const journey = createJourney({ store, heaven, market, report });
 
-  /** Mở sự kiện nhóm nếu đã đến giờ: ở kênh thông báo, chưa đặt thì kênh đang chat hoặc kênh bot. */
+  /** Mở sự kiện nhóm nếu đã đến giờ: ở kênh Thiên Đạo hoặc kênh thông báo, chưa đặt thì kênh đang chat hoặc kênh bot. */
   async function drop(guildId, now, chatChannel) {
-    const wanted = noticeChannel(guildId) ?? chatChannel ?? store.getChannel(guildId);
+    const wanted = newsChannel(guildId) ?? chatChannel ?? store.getChannel(guildId);
     const event = wanted && store.rollEvent(guildId, wanted, now);
     if (event) await postEvent(guildId, event, chatChannel);
   }
 
-  function eventView(event, members = []) {
+  function eventView(event, members = event.members ?? []) {
     const { title, action, style } = EVENT_TEXT[event.kind];
+    const { chance, stat, lostShare } = config[event.kind];
+    const odds = TRIAL_KINDS.includes(event.kind)
+      ? `\nMỗi người tự thử riêng, tỉ lệ thành công từ **${percent(chance)}**, ${STATS[stat].emoji} ${STATS[stat].name} càng cao càng dễ. ${lostShare ? `Thất bại mất ${number(lostShare * 100)}% linh khí của cảnh giới.` : 'Thất bại thì không mất gì.'}`
+      : '';
     const body = {
       drop: `Linh quang lóe lên, **${prize(event)}** rơi xuống nơi này!\n${event.item ? 'Bốc thăm một người, khí vận cao dễ trúng hơn' : 'Chia theo khí vận và cảnh giới của người tham gia'}.`,
       secretRealm: `Cổng bí cảnh mở ra, bên trong có **${number(event.points)} linh thạch** và **${number(event.qi)} linh khí**.\nCần khoảng **${number(event.power)}** chiến lực, càng đông càng dễ vượt ải. Thưởng chia theo chiến lực.`,
-      raid: `Bầy yêu thú **${number(event.power)}** chiến lực đang kéo tới!\nThắng thì chia **${number(event.points)} linh thạch**, **${number(event.qi)} linh khí** và Yêu Đan theo chiến lực. Không ai ra đánh thì mọi người đang hoạt động đều mất linh khí.`,
+      raid: `Bầy yêu thú **${number(event.power)}** chiến lực đang kéo tới!\nThắng thì chia **${number(event.points)} linh thạch**, **${number(event.qi)} linh khí** và Yêu Đan theo chiến lực. Thua thì người tham chiến mất linh khí.`,
+      cave: `Một động phủ thượng cổ hé mở, bên trong có thiên tài địa bảo và khoảng **${number(event.points)} linh thạch** cho mỗi người, nhưng cấm chế trùng trùng.`,
+      legacy: `Tàn hồn đại năng tìm người kế thừa. Vượt qua khảo nghiệm thì được chọn 1 trong ${config.legacy.choices} **công pháp**.`,
+      body: `Linh tuyền tẩy tủy phạt mao tuôn trào. Chịu được thì được chọn 1 trong ${config.body.choices} **thể chất**, hoặc giữ thể chất cũ.`,
+      trial: `Bia thí luyện giáng thế! Vượt ải được khoảng **${number(event.qi)} linh khí**, **${number(event.points)} linh thạch** và 1 điểm săn yêu.`,
     }[event.kind];
     const joined = members.length ? `\n\nĐã tham gia (${members.length}): ${listed(members.map(mention)).join(', ')}` : '';
     return {
-      embeds: [{ color: COLOR, title: `${title} xuất hiện`, description: `${body}\nKết thúc ${time(event.expiresAt)}.${joined}` }],
+      embeds: [{ color: COLOR, title: `${title} xuất hiện`, description: `${body}${odds}\nAi hoạt động từ ${durationText(config.world.activeMs)} trước đến khi kết thúc đều **tự động tham gia**. Kết thúc ${time(event.expiresAt)}.${joined}` }],
       components: [row(button(`drop:join:${event.id}`, action, style))],
     };
   }
@@ -196,12 +209,13 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
   }
 
   /** Kết quả của một sự kiện nhóm đã chốt. */
-  function resultEmbed({ event, empty, rate, win, shares = [], victims = [] }) {
+  function resultEmbed({ event, empty, rate, win, shares = [], victims = [], fails = [] }) {
     const { title } = EVENT_TEXT[event.kind];
     const lines = [];
     if (empty) {
       lines.push(
-        { drop: 'Không ai tham gia, cơ duyên đã tan biến.', secretRealm: 'Không ai tiến vào, bí cảnh đã đóng.', raid: 'Không ai ra đánh, yêu thú tàn phá khắp nơi!' }[event.kind],
+        { drop: 'Không ai tham gia, cơ duyên đã tan biến.', secretRealm: 'Không ai tiến vào, bí cảnh đã đóng.', raid: 'Không ai ra đánh, yêu thú đã bỏ đi.' }[event.kind] ??
+          'Không ai tham gia, cơ duyên đã tan biến.',
       );
     } else if (event.kind === 'drop') {
       lines.push(event.item ? 'Thiên đạo đã chọn người hữu duyên:' : `**${prize(event)}** được chia theo khí vận:`);
@@ -209,18 +223,22 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       lines.push(
         rate > 1 ? '🌟 Vượt ải hoàn mỹ, được gấp rưỡi thưởng!' : rate < 1 ? '💨 Chỉ qua được nửa bí cảnh, được nửa thưởng.' : '✅ Vượt ải thành công!',
       );
+    } else if (TRIAL_KINDS.includes(event.kind)) {
+      lines.push(`✅ **${shares.length}** người thành công, 💥 **${fails.length}** người thất bại.`);
     } else {
       lines.push(win ? '⚔️ Đã đẩy lùi yêu thú! Mỗi người được thêm 1 điểm săn yêu.' : '💥 Thất thủ, người tham chiến bị thương.');
     }
-    const shareLines = shares.map(({ userId, points, qi, items }) => {
+    const shareLines = shares.map(({ userId, points, qi, items, offer }) => {
       const parts = [
         ...(points ? [`**${number(points)}** linh thạch`] : []),
         ...(qi ? [`**${number(qi)}** linh khí`] : []),
         ...items.map(lootText),
+        ...(offer?.kind === 'legacy' ? ['được chọn một công pháp'] : offer?.kind === 'body' ? ['được chọn một thể chất'] : []),
       ];
-      return `${mention(userId)}: ${parts.join(', ')}`;
+      return `${TRIAL_KINDS.includes(event.kind) ? '✅ ' : ''}${mention(userId)}: ${parts.join(', ')}`;
     });
-    lines.push('', ...listed([...shareLines, ...victims.map(victimLine)]));
+    const failLines = fails.map(({ userId, lost }) => `💥 ${mention(userId)}: thất bại${lost ? `, mất **${number(lost)}** linh khí` : ''}`);
+    lines.push('', ...listed([...shareLines, ...victims.map(victimLine), ...failLines]));
     return { color: COLOR, title: `${title} kết thúc`, description: lines.join('\n').slice(0, 4000) };
   }
 
@@ -435,17 +453,17 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       const running = boost && `linh khí ${times(boost.rate)}, hết ${time(boost.ends_at)}`;
       if (event.kind === 'stop') return running ? `Kết thúc sớm sự kiện ${running}` : 'Không có sự kiện nhân linh khí nào đang chạy';
       if (event.kind === 'drop') {
-        return `Thả ngay một cơ duyên: **${prize(event)}**, ${event.item ? 'bốc thăm một người tham gia' : 'chia theo khí vận cho người tham gia'}`;
+        return `Thả ngay một cơ duyên: **${prize(event)}**, ${event.item ? 'bốc thăm một người tham gia' : 'chia theo khí vận cho người tham gia'}. Người đang hoạt động tự động tham gia`;
       }
       if (event.kind !== 'boost') {
-        return `Mở ngay **${EVENT_TEXT[event.kind].title}** trong ${durationText(config[event.kind].openMs)}, độ khó và thưởng theo những người đang hoạt động`;
+        return `Mở ngay **${EVENT_TEXT[event.kind].title}** trong ${durationText(config[event.kind].openMs)}, những người đang hoạt động tự động tham gia`;
       }
       return `Linh khí **${times(event.rate)}** cho cả máy chủ trong **${durationText(event.ms)}** kể từ lúc xác nhận${running ? `\nThay cho sự kiện đang chạy: ${running}` : ''}`;
     },
 
     /** Bắt đầu một sự kiện đã qua eventProblem. Trả về câu ghi nhật ký. */
     async startEvent(guildId, event, channelId, now) {
-      const home = noticeChannel(guildId) ?? store.getChannel(guildId) ?? channelId;
+      const home = newsChannel(guildId) ?? store.getChannel(guildId) ?? channelId;
       if (event.kind !== 'boost' && event.kind !== 'stop') {
         await postEvent(guildId, store.addEvent(guildId, channelId, event, now), channelId);
         return event.kind === 'drop' ? `đã thả cơ duyên ${prize(event)}.` : `đã mở sự kiện ${EVENT_TEXT[event.kind].title}.`;
@@ -623,7 +641,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       if (status !== 'ok') {
         await api.whisper(
           interaction,
-          status === 'joined' ? 'Bạn đã tham gia rồi, hãy chờ kết quả.' : 'Sự kiện này đã kết thúc.',
+          status === 'joined' ? 'Bạn đã tham gia rồi (người đang hoạt động được tự động ghi danh), hãy chờ kết quả.' : 'Sự kiện này đã kết thúc.',
         );
         return;
       }
@@ -638,6 +656,10 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
         );
       }
       for (const result of store.settleEvents(now)) await announceResult(result);
+      for (const { guildId, userId, learned } of store.settleLegacies(now)) {
+        const content = `📜 ${mention(userId)} chưa chọn truyền thừa nên tự động ${legacyText(learned)}.`;
+        await tell(guildId, userId, content).catch((error) => console.error('Không báo được truyền thừa:', error));
+      }
     },
   };
 }
