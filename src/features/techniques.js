@@ -58,7 +58,7 @@ export function createTechniques({ store, api }) {
             `Linh căn: **${rootLabel(person)}**`,
             `💎 Hiện có: **${number(points)} linh thạch**`,
             `Công pháp chủ tu (👉) mở **${slotsOf(person.technique_exp)}** ô kỹ năng, lắp ở \`/kynang\`.\n`,
-            `Hợp hệ linh căn thì công pháp mạnh hơn, không hợp chỉ được một nửa. Nhắn tin và treo voice tăng thuần thục cho công pháp chủ tu. Học công pháp mới cùng hệ được kế thừa một nửa thuần thục. Đổi chủ tu phải chờ ${durationText(config.technique.switchMs)} giữa hai lần. Phẩm cao rơi ra từ Bí Tịch, công pháp đặc biệt phải luyện bằng đan riêng của nó.`,
+            `Hợp hệ linh căn thì công pháp mạnh hơn, không hợp chỉ được một nửa. Nhắn tin và treo voice tăng thuần thục cho công pháp chủ tu. Học công pháp mới cùng hệ được kế thừa một nửa thuần thục. Đổi chủ tu phải chờ ${durationText(config.technique.switchMs)} giữa hai lần. Mỗi lần học tốn ${config.technique.learnWill} tinh lực. Viên mãn cảnh giới thì tự chuyển sang tu công pháp, thuần thục ×${config.technique.focus.exp}. Phẩm cao rơi ra từ Bí Tịch, công pháp đặc biệt phải luyện bằng đan riêng của nó.`,
             'Khắc chế: Kim → Mộc → Thổ → Thủy → Hỏa → Kim.\n',
             ...lines,
           ]
@@ -80,7 +80,7 @@ export function createTechniques({ store, api }) {
           ? [
               select(
                 'congphap:buy',
-                `Mua công pháp Hoàng phẩm (${number(price)} linh thạch)`,
+                `Mua công pháp Hoàng phẩm (${number(price)} linh thạch, ${config.technique.learnWill} tinh lực)`,
                 goods.map((key) => choice(key, `${fitText(key, person.elements)}: ${effects(key, person.elements, 0)}`)),
               ),
             ]
@@ -104,6 +104,7 @@ export function createTechniques({ store, api }) {
         note = {
           ok: () => `Đã học **${TECHNIQUES[key].name}**. Chọn ở menu để chủ tu.`,
           poor: () => `Không đủ linh thạch, cần **${number(config.technique.price)}**.`,
+          will: () => `Không đủ tinh lực, học công pháp tốn **${config.technique.learnWill}**.`,
           known: () => 'Bạn đã biết công pháp này.',
           none: () => 'Công pháp này không bán.',
         }[status]();

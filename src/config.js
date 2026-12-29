@@ -61,6 +61,8 @@ export const config = {
   legacy: fortunes.legacy,
   body: fortunes.body,
   trial: fortunes.trial,
+  mentor: fortunes.mentor,
+  masters: fortunes.masters,
   woe: fortunes.woe,
   // Sự kiện quản trị tạo qua AI: nhân linh khí cả máy chủ, hoặc mở ngay một sự kiện nhóm.
   event: { maxRate: 3, minMs: 10 * 60_000, maxMs: 24 * 3_600_000, maxPoints: 1000 },

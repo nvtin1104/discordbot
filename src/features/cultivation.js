@@ -48,7 +48,7 @@ const buttonRows = (buttons) =>
 
 function progressText(progress) {
   const { tier, current, needed, full, extra } = progress;
-  if (full) return `${progressBar(1)}\nĐã viên mãn, tích trữ thêm **${number(extra)}** linh khí cho cảnh giới sau`;
+  if (full) return `${progressBar(1)}\nĐã viên mãn, tích trữ thêm **${number(extra)}** linh khí cho cảnh giới sau. Đang ở bình cảnh nên linh khí chuyển sang tu công pháp khi tinh lực trên ${config.technique.focus.reserve}`;
   const next = tier < TIERS ? `lên tầng ${tier + 1}` : 'viên mãn';
   return `${progressBar(current / needed)}\n${number(current)}/${number(needed)} linh khí, còn **${number(needed - current)}** để ${next}`;
 }
@@ -66,8 +66,9 @@ const EVENT_TEXT = {
   legacy: { title: '📜 Truyền thừa', action: 'Nhận khảo nghiệm', style: 'primary' },
   body: { title: '🧬 Tẩy thể cơ duyên', action: 'Tẩy luyện', style: 'success' },
   trial: { title: '🗿 Thí luyện', action: 'Vượt ải', style: 'danger' },
+  mentor: { title: '🧙 Đại năng giảng đạo', action: 'Nghe đạo', style: 'success' },
 };
-const WOES = { tau_hoa: '🔥 Tẩu hỏa nhập ma', tam_ma: '👁️ Tâm ma quấy nhiễu', danh_len: '🐾 Yêu thú đánh lén' };
+const WOES = { tau_hoa: '🔥 Tẩu hỏa nhập ma', tam_ma: '👁️ Tâm ma quấy nhiễu', danh_len: '🐾 Yêu thú đánh lén', cuop: '🥷 Gặp cướp', bi_danh: '👊 Tai bay vạ gió', set_danh: '🌩️ Thiên lôi giáng xuống' };
 
 /** Một vật phẩm vừa nhận, ghi rõ nếu đã tự dùng. */
 export function lootText({ item, used, grant, learned, skill, recipe, exotic, formula, known, left }) {
@@ -136,11 +137,12 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
 
   function findText(userId, find) {
     const start = `🍀 ${mention(userId)} gặp cơ duyên, `;
-    if (find.item) return `${start}nhặt được **${lootText(find)}**!`;
+    if (find.master) return `🧙 ${mention(userId)} gặp **${find.master}** chỉ điểm, ngộ ra **${number(find.grant.amount)} linh khí**!`;
+    if (find.items.length) return `${start}nhặt được **${find.items.map(lootText).join('**, **')}**!`;
     return `${start}nhặt được **${prize(find)}**!`;
   }
 
-  function woeText(userId, { kind, blocked, lost, until, enemy, win }) {
+  function woeText(userId, { kind, blocked, lost, until, enemy, win, points, will, broken }) {
     const start = `${WOES[kind]}! ${mention(userId)}`;
     if (blocked) return `${start} được ${itemLabel('ho_than')} che chở, bình an vô sự (đã dùng 1 lá).`;
     const { speed: slow, combat: weak } = config.woe;
@@ -148,8 +150,12 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       return `${start} mất **${number(lost)}** linh khí, tốc độ tu luyện giảm ${percent(1 - slow)} đến ${time(until)}.`;
     }
     if (kind === 'tam_ma') return `${start} bị giảm ${percent(1 - weak)} công và thủ đến ${time(until)}.`;
+    const damage = broken?.length ? ` Đã hỏng: ${broken.join(', ')}, sửa ở \`/trangbi\`.` : ' Trang bị bị mòn đi.';
+    if (kind === 'cuop') return points ? `${start} bị cướp mất **${number(points)}** linh thạch!` : `${start} bị chặn đường, nhưng túi rỗng nên cướp cũng chán bỏ đi.`;
+    if (kind === 'bi_danh') return `${start} va phải một tu sĩ nóng tính, bị đánh một trận, mất **${will}** tinh lực.${damage}`;
+    if (kind === 'set_danh') return `${start} bị sét đánh trúng, mất **${number(lost)}** linh khí.${damage}`;
     return win
-      ? `${start} đánh lui **${enemy.name}**, được 1 điểm săn yêu.`
+      ? `${start} đánh lui **${enemy.name}**.`
       : `${start} thua **${enemy.name}**, mất **${number(lost)}** linh khí.`;
   }
 
@@ -157,13 +163,17 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
   async function report(guildId, userId, result, chatChannel) {
     if (isMilestone(result)) {
       const reward = result.reward ? ` và nhận **${number(result.reward)} linh thạch**` : '';
-      const next = result.after.full && result.realm < REALMS.length - 1 ? ' Dùng `/dotpha` để xem điều kiện đột phá.' : '';
+      const next = result.after.full && result.realm < REALMS.length - 1 ? ' Đã tới bình cảnh, từ giờ tự chuyển sang tu công pháp khi còn tinh lực. Dùng `/dotpha` để xem điều kiện đột phá.' : '';
       const text = `✨ <@${userId}> đã đạt **${realmName(result.realm, result.after)}**${reward}!${next}`;
       await announce(guildId, userId, text, `✨ đạt **${realmName(result.realm, result.after)}**`, chatChannel);
     }
     if (result.find) {
       await tell(guildId, userId, findText(userId, result.find), chatChannel);
       await fortune.announce(guildId, userId, result.find.offer, chatChannel);
+    }
+    if (result.comprehended?.level) {
+      const { technique, level } = result.comprehended;
+      await tell(guildId, userId, `📖 ${mention(userId)} tham ngộ ở bình cảnh, **${techniqueLabel(technique)}** lên **cấp ${level}**!`, chatChannel);
     }
     if (result.woe) {
       await tell(guildId, userId, woeText(userId, result.woe), chatChannel);
@@ -192,7 +202,8 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       cave: `Một động phủ thượng cổ hé mở, bên trong có thiên tài địa bảo và khoảng **${number(event.points)} linh thạch** cho mỗi người, nhưng cấm chế trùng trùng.`,
       legacy: `Tàn hồn đại năng tìm người kế thừa. Vượt qua khảo nghiệm thì được chọn 1 trong ${config.legacy.choices} **công pháp**.`,
       body: `Linh tuyền tẩy tủy phạt mao tuôn trào. Chịu được thì được chọn 1 trong ${config.body.choices} **thể chất**, hoặc giữ thể chất cũ.`,
-      trial: `Bia thí luyện giáng thế! Vượt ải được khoảng **${number(event.qi)} linh khí**, **${number(event.points)} linh thạch** và 1 điểm săn yêu.`,
+      trial: `Bia thí luyện giáng thế! Vượt ải được khoảng **${number(event.qi)} linh khí**, **${number(event.points)} linh thạch**, ${percent(config.trial.lootChance)} có thêm vật phẩm truyền thừa.`,
+      mentor: `Một vị đại năng dừng chân giảng đạo. Ngộ ra được thì nhận khoảng **${number(event.qi)} linh khí**, nhân với tốc độ tu luyện.`,
     }[event.kind];
     const joined = members.length ? `\n\nĐã tham gia (${members.length}): ${listed(members.map(mention)).join(', ')}` : '';
     return {
@@ -224,7 +235,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     } else if (TRIAL_KINDS.includes(event.kind)) {
       lines.push(`✅ **${shares.length}** người thành công, 💥 **${fails.length}** người thất bại.`);
     } else {
-      lines.push(win ? '⚔️ Đã đẩy lùi yêu thú! Mỗi người được thêm 1 điểm săn yêu.' : '💥 Thất thủ, người tham chiến bị thương.');
+      lines.push(win ? '⚔️ Đã đẩy lùi yêu thú!' : '💥 Thất thủ, người tham chiến bị thương.');
     }
     const shareLines = shares.map(({ userId, points, qi, items, offer }) => {
       const parts = [
@@ -377,7 +388,6 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       '\n__Yêu cầu bắt buộc__',
       `${mark(progress.full)} Viên mãn tầng ${TIERS}`,
       line('days', 'Số ngày đã ở máy chủ'),
-      line('kills', 'Điểm săn yêu (tự lịch luyện)'),
       ...(need.pk ? [line('pk', 'Điểm tỉ thí (`/pk`, mỗi đối thủ tính 1 trận/ngày)')] : []),
       line('cores', itemLabel('yeu_dan')),
       `${mark(has.pill > 0)} 1 ${itemLabel(needs.pill)} (mua ở \`/cuahang\`)`,

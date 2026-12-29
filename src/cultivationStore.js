@@ -4,7 +4,7 @@ import { config } from './config.js';
 import { createEvents } from './eventStore.js';
 import { createGear } from './gearStore.js';
 import { sizeOf } from './gear.js';
-import { createJourney, willOf } from './journeyStore.js';
+import { ARMOR, createJourney, tired, willOf } from './journeyStore.js';
 import { createForge } from './forgeStore.js';
 import { createAlchemy } from './alchemyStore.js';
 import { createFurnace } from './furnaceStore.js';
@@ -105,8 +105,8 @@ const SCHEMA = `
 
 // Cột thêm sau khi bảng đã chạy thật, nên phải bổ sung vào bảng đang có. Tất cả đều là số, mặc định 0.
 const ADDED_COLUMNS = [
-  // Nhiệm vụ đột phá: phút nói chuyện, phút live, điểm săn yêu, điểm tỉ thí.
-  'quest_talk', 'quest_live', 'quest_kills', 'quest_pk',
+  // Nhiệm vụ đột phá: phút nói chuyện, phút live, điểm tỉ thí.
+  'quest_talk', 'quest_live', 'quest_pk',
   // Thời điểm hết tác dụng của đan tăng tốc.
   'buff_all', 'buff_voice', 'buff_chat',
   // Phần trăm cộng dồn và số lần đột phá theo từng cấp.
@@ -352,7 +352,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   function receive(row, item, now, grades = config.technique.find) {
     const { auto, use } = ITEMS[item];
     if (auto && use.qi) return { item, used: true, grant: grant(row, use.qi) };
-    if (auto && use.book) return { item, used: true, learned: talents.readBook(row, grades) };
+    if (auto && use.book) return { item, used: true, learned: talents.readBook(row, grades, now) };
     if (auto && use.jade) return { item, used: true, skill: talents.readJade(row) };
     if (auto && use.recipe) return { item, used: true, ...talents.readRecipe(row) };
     if (auto && use.blueprint) return { item, used: true, ...forge.readBlueprint(row) };
@@ -417,7 +417,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   const shielded = (row) => takeItem(row.guild_id, row.user_id, 'ho_than');
 
-  /** Kiếp nạn khi đang hoạt động: { kind, blocked?, lost?, until?, enemy?, win? }, hoặc null. */
+  /** Kiếp nạn khi đang hoạt động: { kind, blocked?, lost?, until?, enemy?, win?, points?, will?, broken? }, hoặc null. */
   function woe(row, chance, now) {
     if (isSafe(row) || random() >= chance) return null;
     resetDay(row, now);
@@ -436,20 +436,41 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       update(row, { debuff_combat: until });
       return { kind, until };
     }
+    if (kind === 'cuop') {
+      const { robShare, robMax } = config.woe;
+      const has = sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(row.guild_id, row.user_id)?.points ?? 0;
+      const points = Math.min(Math.ceil(has * robShare), robMax * (row.realm + 1));
+      if (points) takePoints(row.guild_id, row.user_id, points, 'Bị cướp');
+      return { kind, points };
+    }
+    if (kind === 'bi_danh') {
+      const { now: will } = willOf(row, now);
+      update(row, tired(row, config.woe.beatenWill, now));
+      return { kind, will: Math.min(will, config.woe.beatenWill), broken: gear.wear(row, ARMOR, config.woe.wear) };
+    }
+    if (kind === 'set_danh') {
+      return { kind, lost: loseQi(row, config.woe.strikeShare, now), broken: gear.wear(row, ARMOR, config.woe.wear) };
+    }
     const enemy = monster(row, 'tinhanh', random);
     const { win, used } = fight(battler(row, now), enemy, random);
     spendPills(row, used[0]);
-    if (win) {
-      update(row, { quest_kills: row.quest_kills + 1 });
-      return { kind, enemy, win };
-    }
+    if (win) return { kind, enemy, win };
     return { kind, enemy, win, lost: loseQi(row, ambushShare, now) };
   }
 
-  /** Cộng linh khí từ hoạt động, rồi xét cơ duyên và kiếp nạn. Đang canh lò thì không có linh khí, thuần thục và kiếp nạn. */
+  /** Ở bình cảnh mà đang tu công pháp: vẫn tích trữ một phần linh khí nếu còn cần cho phẩm cấp đột phá cao nhất. */
+  function hoardRate(row) {
+    if (row.realm === REALMS.length - 1) return 0;
+    const most = Math.max(...Object.values(pathsFrom(row.realm)).map(({ qi }) => qi));
+    return row.qi < Math.round(realmCost(row.realm, costRate(row)) * most) ? config.technique.focus.qi : 0;
+  }
+
+  /** Cộng linh khí từ hoạt động, bình cảnh thì chuyển sang tu công pháp, rồi xét cơ duyên và kiếp nạn. Đang canh lò thì không có linh khí, thuần thục và kiếp nạn. */
   function practice(row, amount, exp, chances, now) {
     const sealed = furnace.sealed(row, now);
-    const gained = grant(row, sealed ? 0 : Math.round(amount));
+    const comprehended = !sealed && progressOf(row).full ? talents.comprehend(row, exp, now) : null;
+    const rate = sealed ? 0 : comprehended ? hoardRate(row) : 1;
+    const gained = grant(row, Math.round(amount * rate));
     update(row, { active_at: now });
     if (!sealed) talents.train(row, exp);
     const luck = find(row, chances.find, now);
@@ -457,25 +478,32 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     const result = {
       ...gained,
       find: luck,
+      comprehended,
       woe: sealed ? null : woe(row, chances.woe, now),
-      reward: gained.reward + (luck?.grant?.reward ?? 0),
+      reward: gained.reward + (luck ? [luck, ...luck.items].reduce((sum, one) => sum + (one.grant?.reward ?? 0), 0) : 0),
     };
     return { ...result, after: progressOf(row) };
   }
 
-  /** Cơ duyên riêng khi đang hoạt động: người gặp nhận trọn vật phẩm hoặc linh thạch. */
+  /** Cơ duyên riêng khi đang hoạt động, người gặp nhận trọn: { points, items: [vật phẩm], master?, grant? } hoặc null. */
   function find(row, chance, now) {
     if (random() >= chance * (1 + luckOf(row) * config.stats.luckFind)) return null;
     resetDay(row, now);
     if (row.finds_today >= config.find.perDay) return null;
     update(row, { finds_today: row.finds_today + 1 });
-    const { itemChance, minPoints, maxPoints, realmBonus } = config.find;
-    if (random() < itemChance) {
-      return { points: 0, ...receive(row, rollItem(), now) };
+    const { outcomes, counts, minPoints, maxPoints, realmBonus } = config.find;
+    const outcome = pick(Object.entries(outcomes));
+    if (outcome === 'item') {
+      const count = Number(pick(Object.entries(counts)));
+      return { points: 0, items: Array.from({ length: count }, () => receive(row, rollItem(), now)) };
+    }
+    if (outcome === 'master') {
+      const { name, qi } = pick(config.masters.map((master) => [master, master.weight]));
+      return { points: 0, items: [], master: name, grant: grant(row, Math.round(qi * gainRate(row, now))) };
     }
     const points = Math.round(between(minPoints, maxPoints) * (1 + row.realm * realmBonus));
     addPoints(row.guild_id, row.user_id, points, 'Nhặt được linh thạch');
-    return { item: null, points };
+    return { points, items: [] };
   }
 
   /** Mọi điều kiện đột phá của một người, dùng cho cả hiển thị lẫn kiểm tra. `joinedAt` là lúc vào máy chủ. */
@@ -490,7 +518,6 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       talk: row.quest_talk,
       live: row.quest_live,
       days: joinedAt ? Math.max(0, Math.floor((now - joinedAt) / DAY_MS)) : 0,
-      kills: row.quest_kills,
       pk: row.quest_pk,
       cores: countItem(row.guild_id, row.user_id, 'yeu_dan'),
       pill: countItem(row.guild_id, row.user_id, pill),
@@ -498,7 +525,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     const activities = ['messages', 'minutes', 'talk', 'live'].filter((key) => has[key] >= need[key]).length;
     const waiting = row.retry_at > now;
     const common =
-      progress.full && !waiting && has.pill > 0 && ['days', 'kills', 'pk', 'cores'].every((key) => has[key] >= need[key]);
+      progress.full && !waiting && has.pill > 0 && ['days', 'pk', 'cores'].every((key) => has[key] >= need[key]);
     const cost = realmCost(row.realm, costRate(row));
     const paths = Object.fromEntries(
       Object.entries(pathsFrom(row.realm)).map(([key, path]) => {
@@ -635,7 +662,6 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             quest_minutes: 0,
             quest_talk: 0,
             quest_live: 0,
-            quest_kills: 0,
             quest_pk: 0,
             fails: 0,
             boost: 0,
@@ -776,7 +802,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             return { status: 'ok', grant: grant(row, Math.round(use.qi * pillRealmRate(row.realm))) };
           }
           if (use.train) talents.train(row, Math.round(use.train));
-          else if (use.technique) return { status: 'ok', known: talents.study(row, use.technique) };
+          else if (use.technique) return { status: 'ok', known: talents.study(row, use.technique, now) };
           else if (use.will) {
             const { used, at } = willOf(row, now);
             update(row, { will_used: Math.max(0, used - Math.round(use.will)), will_at: at, will_pills: row.will_pills + 1 });

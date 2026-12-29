@@ -86,7 +86,7 @@ Tên lệnh trong câu trả lời bấm được. Lệnh chỉ chạy khi chọ
 Người có quyền Manage Server còn nhờ được AI:
 
 - tạo dự đoán: `@bot tạo dự đoán T1 hay GenG thắng, thưởng 200, đóng sau 2 tiếng`;
-- tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc mở ngay cơ duyên, bí cảnh, yêu thú tập kích, động phủ, truyền thừa, tẩy thể, thí luyện;
+- tạo sự kiện: nhân linh khí cả máy chủ (tối đa ×3, từ 10 phút đến 24 giờ) hoặc mở ngay cơ duyên, bí cảnh, yêu thú tập kích, động phủ, truyền thừa, tẩy thể, thí luyện, đại năng giảng đạo;
 - đổi kênh bot, kênh thông báo, kênh chào mừng, kênh dự đoán, lời chào, mục tiêu chuỗi và role mốc.
 
 AI chỉ soạn bản nháp. Không có gì thay đổi cho đến khi quản trị bấm **Xác nhận** trong 10 phút. AI không cộng trừ linh thạch của thành viên và không chốt kết quả dự đoán.
@@ -125,13 +125,15 @@ Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Linh C�
 
 **Công pháp:** ai cũng có Dẫn Khí Quyết. Học được nhiều nhưng mỗi lúc chỉ chủ tu một, đổi lại phải chờ 6 giờ. Công pháp có phẩm Hoàng, Huyền, Địa, Thiên, cộng tốc độ và chiến đấu. Hợp hệ linh căn thì mạnh hơn, linh căn càng ít hệ càng lợi; không hợp chỉ được một nửa. Nhắn tin và treo voice tăng thuần thục, tối đa cấp 10. Học công pháp mới cùng hệ được kế thừa một nửa thuần thục. Hoàng phẩm mua 800 linh thạch, phẩm cao học từ Bí Tịch.
 
+**Bình cảnh:** viên mãn cảnh giới rồi thì tự chuyển sang tu công pháp. Mỗi lần nhận linh khí tốn 1 tinh lực, thuần thục ×5, dừng khi tinh lực còn 30. Lúc đó linh khí chỉ tích trữ một nửa nếu còn cần cho phẩm cấp đột phá cao hơn, đủ rồi thì ngừng; hết tinh lực thì linh khí tích trữ như thường. Công pháp chủ tu đại thành thì tu công pháp phẩm cao nhất còn lại. Mỗi lần học công pháp tốn 10 tinh lực: mua thì phải đủ, học từ Bí Tịch, truyền thừa hoặc đan thì trừ tới hết.
+
 **Kỹ năng:** lắp tối đa 3 kỹ năng, mở ô ở cấp công pháp 1, 4 và 8, tự tung khi hồi xong. Kỹ năng phải cùng hệ với công pháp chủ tu hoặc vô hệ, và lên cấp cùng công pháp. Kim xuyên thủ, Mộc hồi máu, Thủy làm chậm, Hỏa thiêu đốt, Thổ tạo khiên. Kỹ năng chính (600) và bị động (1.000) mua ở `/kynang`; kỹ năng phụ và tuyệt kỹ học từ Ngọc Giản rơi ở bí cảnh, cơ duyên và Yêu Vương.
 
 **Đột phá** cần đủ các yêu cầu sau, số lượng tăng theo cảnh giới (xem ở `/dotpha`):
 
 - viên mãn tầng 12, có đan dược của cảnh giới đó và đủ Yêu Đan;
 - ở máy chủ đủ số ngày (từ 1 đến 240);
-- đủ điểm săn yêu, và từ Trúc Cơ trở lên đủ điểm tỉ thí (thắng 2, thua 1, mỗi cặp tính một trận mỗi ngày);
+- từ Trúc Cơ trở lên đủ điểm tỉ thí (thắng 2, thua 1, mỗi cặp tính một trận mỗi ngày);
 - làm xong 1 đến 3 loại hoạt động, tính từ lúc viên mãn: nhắn tin, treo voice, mở mic nói chuyện khi có từ 2 người, hoặc live stream / bật camera trong voice.
 
 **Phẩm cấp:** chỉ Trúc Cơ và Kim Đan chia phẩm cấp. Đủ linh khí, thiên tài địa bảo và đan dược của phẩm nào thì được chọn phẩm đó. "Về sau" là phần linh khí mọi tầng sau này cần thêm.
@@ -216,7 +218,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 
 **Né đòn và giảm thương:** né đòn (gốc 3%, tối đa 30%) tránh hẳn một đòn cùng hiệu ứng làm chậm, thiêu đốt; tăng theo Khí vận, công pháp, giày và thần thông. Giảm thương (tối đa 35%) bớt sát thương phải chịu; tăng theo Căn cốt, công pháp, y phục và thần thông. Công pháp hệ Thủy né giỏi, hệ Thổ giảm thương nhiều, vô hệ nhiều linh lực nhất.
 
-**Lịch luyện:** không có lệnh, tự diễn ra khi đang hoạt động: mỗi tin nhắn được tính linh khí có 8%, mỗi phút treo voice có 3% khả năng đi một chuyến. Bot báo kết quả ở kênh đang chat, treo voice thì ở kênh bot. Mỗi chuyến tốn 10 tinh lực, không đủ thì không đi. Xem tinh lực ở `/hoso`. Tinh lực tối đa 100, hồi 1 điểm mỗi 10 phút; muốn hồi nhanh thì dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Trên đường có thể gặp:
+**Lịch luyện:** không có lệnh, tự diễn ra khi đang hoạt động: mỗi tin nhắn được tính linh khí có 8%, mỗi phút treo voice có 3% khả năng đi một chuyến. Bot báo kết quả ở kênh đang chat, treo voice thì ở kênh bot. Mỗi chuyến tốn 10 tinh lực, không đủ thì không đi. Xem tinh lực ở `/hoso`. Tinh lực tối đa 100 ở Luyện Khí tầng 1, thêm 2 mỗi tầng và 30 mỗi cảnh giới, hồi 1 điểm mỗi 10 phút; muốn hồi nhanh thì dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Tinh lực cũng dùng để luyện đan, luyện khí và học công pháp. Trên đường có thể gặp:
 
 | Chuyện gặp | Tỉ lệ |
 |---|---|
@@ -285,7 +287,7 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 - **Luyện khí sư:** 9 phẩm. Phẩm và độ thông thạo từng khí phổ tăng tỉ lệ thành công, dễ ra vũ khí phẩm cấp cao và luyện nhanh hơn. Áo, mũ, giày, nhẫn, túi luôn ra đúng phẩm cấp đã chọn.
 - **Nguyên liệu:** Huyền Thiết, khoáng thạch theo hạng (Tinh Thiết, Vạn Niên Hàn Thiết, Thái Ất Tinh Kim, Cửu Thiên Tiên Kim, Hỗn Độn Thạch), tinh thạch theo hệ, từ Linh khí cần thêm Yêu Đan và thiên tài địa bảo. Hỏng thì mất nguyên liệu.
 
-**Cơ duyên:** khi nhắn tin hoặc treo voice có thể nhặt được linh thạch, vật phẩm, tối đa 5 lần mỗi ngày. Ai gặp thì người đó nhận trọn, không chia cho người khác. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
+**Cơ duyên:** khi nhắn tin hoặc treo voice tối đa 8 lần mỗi ngày có thể nhặt được 1–3 vật phẩm (45%), linh thạch (40%), hoặc gặp **đại năng chỉ điểm** (15%) được 8.000–120.000 linh khí nhân với tốc độ tu luyện. Ai gặp thì người đó nhận trọn, không chia cho người khác. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
 **Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. **Ai nhắn tin hoặc treo voice từ 10 phút trước khi mở đến lúc kết thúc đều tự động tham gia**, người khác vẫn bấm nút được. Bot không đọc trạng thái online của Discord, nên chỉ mở Discord mà không hoạt động thì không được tính. Hết giờ thì chia theo chỉ số từng người:
 
@@ -293,18 +295,19 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 - **Bí cảnh** (5 phút): độ khó theo tổng chiến lực những người tự động tham gia, thêm người thì dễ hơn, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
 - **Yêu thú tập kích** (5 phút): thắng thì chia thưởng và Yêu Đan. Thua thì người tham gia mất 1% linh khí của cảnh giới.
 
-Bốn sự kiện sau (3 phút) thì mỗi người tự thử riêng và **có thể thất bại**. Mỗi điểm chỉ số tương ứng thêm 1% thành công:
+Năm sự kiện sau (3 phút) thì mỗi người tự thử riêng và **có thể thất bại**. Mỗi điểm chỉ số tương ứng thêm 1% thành công:
 
 | Sự kiện | Thành công | Chỉ số | Được | Thất bại |
 | --- | --- | --- | --- | --- |
 | Động phủ | 55%, tối đa 85% | Khí vận | Thiên tài địa bảo, linh thạch, 25% thêm một vật phẩm | Mất 0,5% linh khí |
 | Truyền thừa | 30%, tối đa 70% | Ngộ tính | Chọn 1 trong 3 công pháp, sau 6 giờ chưa chọn thì tự nhận cái đầu | Không mất gì |
 | Tẩy thể | 20%, tối đa 60% | Căn cốt | Chọn 1 trong 3 thể chất trong 24 giờ, hoặc giữ thể chất cũ | Không mất gì |
-| Thí luyện | 50%, tối đa 85% | Thể phách | Linh khí, linh thạch, 1 điểm săn yêu | Mất 0,5% linh khí |
+| Thí luyện | 50%, tối đa 85% | Thể phách | Linh khí, linh thạch, 35% thêm vật phẩm truyền thừa (Bí Tịch, Ngọc Giản, Đan Phương, Khí Phổ, Linh Căn Cổ Phương) | Mất 0,5% linh khí |
+| Đại năng giảng đạo | 60%, tối đa 90% | Ngộ tính | 8.000–20.000 linh khí nhân với tốc độ tu luyện | Không mất gì |
 
 Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo. Nếu chưa chọn cả hai, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
 
-**Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ) hoặc yêu thú đánh lén (thua mất 2%). Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5%. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
+**Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ), yêu thú đánh lén (thua mất 2%), bị cướp (mất 5% linh thạch, tối đa 300 × thứ tự cảnh giới), bị đánh (mất 15 tinh lực, mòn trang bị) hoặc sét đánh (mất 1,5% linh khí, mòn trang bị). Tối đa 4 lần mỗi ngày. Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5%. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
 
 ## Linh thạch
 

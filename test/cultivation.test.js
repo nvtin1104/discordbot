@@ -84,14 +84,14 @@ function make() {
     quest(user = U, count = config.breakthrough.messages, start = NOW) {
       for (let i = 0; i < count; i += 1) store.chat(G, user, start + i * MINUTE);
     },
-    /** Đủ đan, Yêu Đan, điểm săn yêu và điểm tỉ thí cho cảnh giới hiện tại. */
+    /** Đủ đan, Yêu Đan và điểm tỉ thí cho cảnh giới hiện tại. */
     supply(user = U) {
       const { realm } = store.getCultivator(G, user);
       store.adjust(G, user, ITEMS[REALMS[realm + 1].pill].price);
       store.buy(G, user, REALMS[realm + 1].pill, 1);
       dice.value = 0.2; // đánh trước, thắng yêu thú thường và luôn rơi Yêu Đan
       const need = questOf(realm);
-      const fights = Math.max(need.kills, need.cores);
+      const fights = need.cores;
       for (let i = 0; i < fights; i += 1) {
         // Cảnh giới cao phải đánh nhiều, bán bớt để túi còn chỗ.
         if (realm && fights - i === need.cores) store.sellAll(G, user, 'yeu_dan');
@@ -170,7 +170,7 @@ test('tích trữ khi viên mãn, đột phá xong phần dư đẩy lên nhiề
   assert.equal(result.reward, 500 + (result.progress.tier - 1) * 2 * config.realm.tierPoints);
   assert.equal(store.getMember(G, U).points, points + result.reward);
   assert.equal(store.bag(G, U).some(({ item }) => item === 'truc_co'), false);
-  for (const key of ['messages', 'minutes', 'talk', 'live', 'kills', 'pk']) assert.equal(after[`quest_${key}`], 0);
+  for (const key of ['messages', 'minutes', 'talk', 'live', 'pk']) assert.equal(after[`quest_${key}`], 0);
 });
 
 test('thiếu từng yêu cầu thì không đột phá được', () => {
@@ -908,7 +908,6 @@ test('gặp yêu thú: đủ sức thì tự đánh, không thì tự trốn, tr
   const won = store.roam(G, U, NOW);
   assert.deepEqual([won.event, won.kind, won.win, won.caught], ['beast', 'thuong', true, undefined]);
   assert.ok(store.getMember(G, U).points > points);
-  assert.equal(store.getCultivator(G, U).quest_kills, 1);
   dice.next = [0.7, 0.99, 0.2]; // Yêu Vương, trốn thoát
   const fled = store.roam(G, U, NOW);
   assert.deepEqual([fled.kind, fled.fled, fled.win], ['boss', true, undefined]);
@@ -1421,7 +1420,7 @@ test('nhặt đồ báo ở kênh đang chat, lên tầng báo ở kênh bot, ch
   store.setChannel(G, 'bot');
   store.getCultivator(G, U);
   store.setOption(G, 'next_drop', NOW + 1000 * DAY); // không để sự kiện nhóm chen vào
-  const lucky = () => { dice.next = [0.5, 0, 0.5]; };
+  const lucky = () => { dice.next = [0.5, 0, 0.9]; }; // nhặt được linh thạch
   lucky();
   await features.chatted(G, U, 'chat', NOW);
   assert.deepEqual(sent.map(({ path }) => path), ['/channels/chat/messages']);
@@ -1496,9 +1495,9 @@ test('bán vật phẩm nhặt được, không bán được đan', async () =>
   const { store, press, dice } = make();
   // 0: nhặt được; 0: ra vật phẩm; 0,8 rơi vào nhóm linh thảo
   store.getCultivator(G, U);
-  dice.next = [0.5, 0, 0, 0.7];
+  dice.next = [0.5, 0, 0, 0, 0.7];
   const { find } = store.chat(G, U, NOW);
-  assert.equal(find.item, 'linh_thao');
+  assert.deepEqual(find.items.map(({ item }) => item), ['linh_thao']);
   assert.match(await press(U, 'bag:sell', ['linh_thao']), /được \*\*80 linh thạch/);
   assert.match(await press(U, 'bag:sell', ['linh_thao']), /không còn món này/);
   store.adjust(G, U, 500);
@@ -1672,7 +1671,8 @@ test('kiếp nạn: miễn cho người mới, có giới hạn mỗi ngày, H�
   assert.ok(chat(NOW + 3 * MINUTE, 0.5).woe.until > NOW); // tâm ma
   const weak = store.getCultivator(G, U);
   assert.ok(fighter(weak, NOW).attack < fighter({ ...weak, debuff_combat: 0 }, NOW).attack);
-  assert.equal(chat(NOW + 4 * MINUTE, 0, 0.99).woe, null); // đủ 3 lần trong ngày
+  assert.equal(chat(NOW + 4 * MINUTE, 0.5).woe.kind, 'tam_ma');
+  assert.equal(chat(NOW + 5 * MINUTE, 0, 0.99).woe, null); // đủ 4 lần trong ngày
   const slow = store.idle(G, U, 1, NOW + 5 * MINUTE).amount;
   store.buy(G, U, 'thanh_tam', 1);
   assert.equal(store.useItem(G, U, 'thanh_tam', NOW + 5 * MINUTE).status, 'ok');
@@ -2016,10 +2016,9 @@ test('động phủ, thí luyện: mỗi người tự thử, thất bại mất
 
   const trial = store.addEvent(G, 'c', { kind: 'trial' }, at);
   dice.value = 0;
-  const kills = store.getCultivator(G, U).quest_kills;
   const won = store.settleEvents(trial.expiresAt)[0].shares.find(({ userId }) => userId === U);
   assert.ok(won.qi > 0 && won.points > 0);
-  assert.equal(store.getCultivator(G, U).quest_kills, kills + 1);
+  assert.ok(Object.hasOwn(config.trial.loot, won.items[0].item));
 });
 
 test('tỉ lệ thành công tăng theo chỉ số và có giới hạn', () => {
@@ -2109,4 +2108,125 @@ test('có kênh Thiên Đạo: sự kiện, lên tầng và log đều ở đó,
   store.setOption(G, 'next_drop', NOW);
   await features.chatted(G, U, 'chat', Date.now() + DAY);
   assert.ok(sent.some(({ path, body }) => path === '/channels/cu/messages' && body.includes('join')));
+});
+
+test('cơ duyên riêng: nhặt nhiều vật phẩm một lần, gặp đại năng được linh khí', async () => {
+  const { store, features, sent, dice } = make();
+  store.getCultivator(G, U);
+  dice.next = [0.5, 0, 0, 0.99, 0.7, 0.7, 0.7]; // linh khí, gặp, vật phẩm, 3 món
+  await features.chatted(G, U, 'c', NOW);
+  assert.equal(store.bag(G, U).reduce((sum, { count }) => sum + count, 0), 3);
+  assert.match(sent.find(({ body }) => /gặp cơ duyên/.test(body)).body, /(Linh Thảo.*){3}/);
+
+  const { qi } = store.getCultivator(G, U);
+  dice.next = [0.5, 0, 0.5, 0];
+  const result = store.chat(G, U, NOW + MINUTE);
+  assert.equal(result.find.master, config.masters[0].name);
+  assert.equal(store.getCultivator(G, U).qi, qi + result.amount + result.find.grant.amount);
+  assert.ok(result.find.grant.amount >= config.masters[0].qi);
+});
+
+test('vận rủi: bị cướp linh thạch, bị đánh, bị sét đánh, Hộ Thân Phù đều chặn được', async () => {
+  const { store, features, sent, dice, fill } = make();
+  fill();
+  store.settleWorlds(NOW); // phát thưởng cấp thế giới trước, để không lẫn vào số linh thạch
+  store.adjust(G, U, 1000 - store.getMember(G, U).points);
+  const chat = async (at, kind) => {
+    const kinds = Object.entries(config.woe.kinds);
+    const index = kinds.findIndex(([key]) => key === kind);
+    const total = kinds.reduce((sum, [, weight]) => sum + weight, 0);
+    dice.next = [0.5, 0.9, 0, (kinds.slice(0, index).reduce((sum, [, weight]) => sum + weight, 0) + 1) / total];
+    await features.chatted(G, U, 'c', at);
+    dice.next = [];
+    return sent.map(({ body }) => body).join('\n');
+  };
+  const day = NOW + DAY;
+  assert.match(await chat(day, 'cuop'), /cướp mất \*\*50\*\* linh thạch/);
+  assert.equal(store.getMember(G, U).points, 950);
+
+  const armor = () => store.gear(G, U).worn.find(({ slot }) => slot === 'ao').durability;
+  const [worn, will] = [armor(), willOf(store.getCultivator(G, U), day).now];
+  assert.match(await chat(day + MINUTE, 'bi_danh'), /bị đánh một trận, mất \*\*15\*\* tinh lực/);
+  assert.equal(armor(), worn - config.woe.wear);
+  assert.ok(willOf(store.getCultivator(G, U), day + MINUTE).now <= will - config.woe.beatenWill);
+
+  const { lost_today: before } = store.getCultivator(G, U);
+  assert.match(await chat(day + 2 * MINUTE, 'set_danh'), /sét đánh trúng/);
+  assert.equal(store.getCultivator(G, U).lost_today - before, Math.round(realmCost(0) * config.woe.strikeShare));
+
+  store.buy(G, U, 'ho_than', 1);
+  const { points } = store.getMember(G, U);
+  assert.match(await chat(day + 3 * MINUTE, 'cuop'), /bình an vô sự/);
+  assert.equal(store.getMember(G, U).points, points);
+});
+
+test('bình cảnh: chuyển sang tu công pháp, tốn tinh lực, chừa lại một phần rồi tích trữ linh khí như thường', () => {
+  const { store, db, fill } = make();
+  const { will: cost, exp, reserve, qi } = config.technique.focus;
+  const normal = store.idle(G, U, 1, NOW).amount;
+  assert.equal(willOf(store.getCultivator(G, U), NOW).used, 0); // chưa viên mãn thì không tốn
+  fill();
+  const at = NOW + 10 * DAY;
+  const before = store.getCultivator(G, U);
+  const result = store.idle(G, U, 1, at);
+  assert.deepEqual(result.comprehended, { technique: 'dan_khi', exp: exp * config.technique.voiceExp, ...(result.comprehended.level && { level: result.comprehended.level }) });
+  assert.ok(Math.abs(result.amount - normal * qi) <= normal * 0.2); // vẫn tích trữ một phần cho Địa đạo, Thiên đạo
+  assert.equal(store.getCultivator(G, U).technique_exp - before.technique_exp, (1 + exp) * config.technique.voiceExp);
+  assert.equal(willOf(store.getCultivator(G, U), at).used, cost);
+
+  // Đủ linh khí cho Thiên đạo rồi thì ngừng tích trữ.
+  db.prepare('UPDATE cultivators SET qi = ?').run(realmCost(0) * 3);
+  assert.equal(store.idle(G, U, 1, at).amount, 0);
+
+  while (store.idle(G, U, 1, at).comprehended);
+  assert.equal(willOf(store.getCultivator(G, U), at).now, reserve);
+  assert.ok(store.idle(G, U, 1, at).amount > 0);
+
+  // Công pháp chủ tu đại thành thì tu công pháp khác, đại thành hết thì thôi.
+  store.adjust(G, U, 5000);
+  store.buyTechnique(G, U, 'kim_1', at + DAY);
+  db.prepare("UPDATE techniques SET exp = ? WHERE technique = 'dan_khi'").run(expOf(config.technique.maxLevel));
+  assert.equal(store.idle(G, U, 1, at + 2 * DAY).comprehended.technique, 'kim_1');
+  db.prepare('UPDATE techniques SET exp = ?').run(expOf(config.technique.maxLevel));
+  assert.equal(store.idle(G, U, 1, at + 2 * DAY).comprehended, null);
+});
+
+test('học công pháp tốn tinh lực, thiếu thì không mua được', () => {
+  const { store, db } = make();
+  store.adjust(G, U, 5000);
+  assert.equal(store.buyTechnique(G, U, 'kim_1', NOW), 'ok');
+  const { learnWill } = config.technique;
+  assert.equal(willOf(store.getCultivator(G, U), NOW).used, learnWill);
+  const { max } = willOf(store.getCultivator(G, U), NOW);
+  db.prepare('UPDATE cultivators SET will_used = ?').run(max - learnWill + 1);
+  const { points } = store.getMember(G, U);
+  assert.equal(store.buyTechnique(G, U, 'moc_1', NOW), 'will');
+  assert.equal(store.getMember(G, U).points, points);
+});
+
+test('tinh lực tối đa tăng theo tầng và cảnh giới, đột phá không làm giảm', () => {
+  const { will, willRealm, willTier } = config.journey;
+  const max = (realm, tier) => willOf({ realm, best_tier: tier, will_used: 0, will_at: 0 }, NOW).max;
+  assert.equal(max(0, 1), will);
+  assert.equal(max(0, 2), will + willTier);
+  assert.equal(max(1, 1), will + willRealm);
+  assert.ok(max(1, 1) > max(0, 12));
+});
+
+test('đại năng giảng đạo: ngộ ra được linh khí, không ngộ thì không mất gì', () => {
+  const { store, dice } = make();
+  store.idle(G, U, 1, NOW);
+  const run = (value) => {
+    const event = store.addEvent(G, 'c', { kind: 'mentor' }, NOW);
+    dice.value = value;
+    const [result] = store.settleEvents(event.expiresAt);
+    dice.value = 0.5;
+    return result;
+  };
+  const { qi } = store.getCultivator(G, U);
+  assert.deepEqual(run(0.99).fails, [{ userId: U, lost: 0 }]);
+  assert.equal(store.getCultivator(G, U).qi, qi);
+  const [share] = run(0).shares;
+  assert.ok(share.qi >= config.mentor.minQi);
+  assert.equal(store.getCultivator(G, U).qi, qi + share.qi);
 });

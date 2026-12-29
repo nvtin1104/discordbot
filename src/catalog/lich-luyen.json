@@ -1,7 +1,9 @@
 {
   "moTa": "Lịch luyện: tinh lực, chuyện gặp trên đường và yêu thú.",
   "chuThich": {
-    "settings.will": "Tinh lực tối đa",
+    "settings.will": "Tinh lực tối đa ở Luyện Khí tầng 1",
+    "settings.willRealm": "Tinh lực tối đa thêm mỗi cảnh giới",
+    "settings.willTier": "Tinh lực tối đa thêm mỗi tầng, theo tầng cao nhất đã đạt trong cảnh giới",
     "settings.cost": "Tinh lực mỗi chuyến",
     "settings.chance": "Tỉ lệ tự đi một chuyến khi còn đủ tinh lực. chat: mỗi tin được tính linh khí, voice: mỗi phút treo voice",
     "settings.regenMs": "Thời gian hồi 1 tinh lực, mili giây (10 phút)",
@@ -22,10 +24,12 @@
     "settings.gearWear": "Độ bền mất mỗi trận",
     "settings.gearWearLost": "Độ bền mất khi thua",
     "settings.bossBook": "Tỉ lệ Yêu Vương rơi Ngọc Giản",
-    "settings.kinds": "lure: đan dụ loại này. power: sức mạnh, rất nhạy, 1.02 là ngang sức người chưa cộng gì, 1.1 thì gần như luôn thắng người chơi. realmPower: hệ số nhân thêm theo cảnh giới, bù cho trang bị và thần thông của người chơi. Người có đồ đúng tầm thắng tinh anh khoảng 65%, Yêu Vương khoảng 25%. kills: điểm săn yêu. cores: số Yêu Đan rơi với tỉ lệ chance. flee: tỉ lệ bỏ trốn. gear: tỉ lệ rơi trang bị với trọng số phẩm cấp grades"
+    "settings.kinds": "lure: đan dụ loại này. power: sức mạnh, rất nhạy, 1.02 là ngang sức người chưa cộng gì, 1.1 thì gần như luôn thắng người chơi. realmPower: hệ số nhân thêm theo cảnh giới, bù cho trang bị và thần thông của người chơi. Người có đồ đúng tầm thắng tinh anh khoảng 65%, Yêu Vương khoảng 25%. cores: số Yêu Đan rơi với tỉ lệ chance. flee: tỉ lệ bỏ trốn. gear: tỉ lệ rơi trang bị với trọng số phẩm cấp grades"
   },
   "settings": {
     "will": 100,
+    "willRealm": 30,
+    "willTier": 2,
     "cost": 10,
     "chance": { "chat": 0.08, "voice": 0.03 },
     "regenMs": 600000,
@@ -77,7 +81,6 @@
         "minPoints": 20,
         "maxPoints": 50,
         "qi": 1000,
-        "kills": 1,
         "cores": 1,
         "chance": 0.3,
         "flee": 0.8,
@@ -91,7 +94,6 @@
         "minPoints": 50,
         "maxPoints": 120,
         "qi": 3000,
-        "kills": 2,
         "cores": 1,
         "chance": 0.6,
         "flee": 0.65,
@@ -105,7 +107,6 @@
         "minPoints": 150,
         "maxPoints": 350,
         "qi": 8000,
-        "kills": 5,
         "cores": 2,
         "chance": 1,
         "flee": 0.5,

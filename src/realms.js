@@ -135,7 +135,6 @@ export function quest(realm) {
     live: b.live + realm * b.liveStep,
     activities: b.activities[realm],
     days: b.days[realm],
-    kills: b.kills + realm * b.killsStep,
     pk: realm < b.pkFrom ? 0 : b.pk + realm * b.pkStep,
     cores: b.cores + realm * b.coresStep,
   };

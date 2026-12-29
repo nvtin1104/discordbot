@@ -125,7 +125,7 @@
       "congThuc": "goc + canhGioi * buoc",
       "so": {},
       "bien": {
-        "goc": "messages, minutes, talk, live, kills, pk hoặc cores",
+        "goc": "messages, minutes, talk, live, pk hoặc cores",
         "canhGioi": "Cảnh giới, Luyện Khí là 0",
         "buoc": "Mục cùng tên có đuôi Step"
       },

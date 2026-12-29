@@ -1,4 +1,5 @@
 import { config } from './config.js';
+import { tired, willOf } from './journeyStore.js';
 import { PHYSIQUES } from './physiques.js';
 import { EXOTICS, RECIPES, applyChange, costOf, fortuneChanges } from './roots.js';
 import {
@@ -12,7 +13,7 @@ import {
   skillLevel,
   slotsOf,
 } from './skills.js';
-import { DEFAULT_TECHNIQUE, ELEMENTS, TECHNIQUES, elementsOf, fitOf, isTechnique, levelOf } from './techniques.js';
+import { DEFAULT_TECHNIQUE, ELEMENTS, GRADES, TECHNIQUES, elementsOf, fitOf, isTechnique, levelOf } from './techniques.js';
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS techniques (
@@ -134,13 +135,17 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   }
 
   /** Bí Tịch: một công pháp ngẫu nhiên. Đã biết thì thành thuần thục. */
-  function readBook(row, grades) {
+  function readBook(row, grades, now) {
     const grade = pick(Object.entries(grades));
-    return learn(row, choose(Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === grade && !TECHNIQUES[key].special)));
+    return learn(row, choose(Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === grade && !TECHNIQUES[key].special)), now);
   }
 
+  /** Học công pháp tốn tinh lực, không đủ thì trừ tới hết. */
+  const strain = (row, now) => update(row, tired(row, config.technique.learnWill, now));
+
   /** Học một công pháp, đã biết thì thành thuần thục: { technique, known }. */
-  function learn(row, technique) {
+  function learn(row, technique, now) {
+    strain(row, now);
     const known = techniqueRows(row).has(technique);
     if (known) addTechniqueExp(row, technique, config.technique.bookExp);
     else gainTechnique(row, technique);
@@ -149,7 +154,8 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   }
 
   /** Luyện công pháp đặc biệt bằng đan của nó. Trả về đã biết từ trước hay chưa. */
-  function study(row, key) {
+  function study(row, key, now) {
+    strain(row, now);
     const known = techniqueRows(row).has(key);
     if (known) addTechniqueExp(row, key, config.technique.studyExp);
     else gainTechnique(row, key);
@@ -172,6 +178,26 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     addTechniqueExp(row, row.technique, exp);
     for (const { key } of row.skills) addSkillExp(row, key, exp);
     attach(row);
+  }
+
+  /**
+   * Bình cảnh: tốn tinh lực để tu công pháp chủ tu, đã đại thành thì tới công pháp phẩm cao nhất chưa đại thành.
+   * Trả về { technique, exp, level? }, `level` là cấp vừa lên. Null nếu thiếu tinh lực hoặc đã đại thành tất cả.
+   */
+  function comprehend(row, exp, now) {
+    const { will, exp: rate, reserve } = config.technique.focus;
+    if (willOf(row, now).now < reserve + will) return null;
+    const rows = techniqueRows(row);
+    const open = [...rows.keys()].filter((key) => isTechnique(key) && levelOf(rows.get(key)) < config.technique.maxLevel);
+    const best = open.toSorted((a, b) => GRADES[TECHNIQUES[b].grade].rate - GRADES[TECHNIQUES[a].grade].rate)[0];
+    const technique = open.includes(row.technique) ? row.technique : best;
+    if (!technique) return null;
+    update(row, tired(row, will, now));
+    const gained = exp * rate;
+    addTechniqueExp(row, technique, gained);
+    attach(row);
+    const level = levelOf(rows.get(technique) + gained);
+    return { technique, exp: gained, ...(level > levelOf(rows.get(technique)) && { level }) };
   }
 
   /** Thể chất khác cùng phẩm với thể chất hiện tại, hoặc null nếu không có. */
@@ -278,6 +304,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   return {
     attach,
     train,
+    comprehend,
     study,
     mastered,
     readBook,
@@ -312,14 +339,16 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
           return { status: 'ok' };
         }),
 
-      /** Mua công pháp Hoàng phẩm: 'ok', 'poor', 'known' hoặc 'none' (không bán). */
-      buyTechnique: (guildId, userId, key) =>
+      /** Mua công pháp Hoàng phẩm: 'ok', 'poor', 'will' (thiếu tinh lực), 'known' hoặc 'none' (không bán). */
+      buyTechnique: (guildId, userId, key, now = Date.now()) =>
         transaction(() => {
           if (!isTechnique(key) || TECHNIQUES[key].grade !== 'hoang') return 'none';
           ensure(guildId, userId);
           const row = read(guildId, userId);
           if (techniqueRows(row).has(key)) return 'known';
+          if (willOf(row, now).now < config.technique.learnWill) return 'will';
           if (!takePoints(guildId, userId, config.technique.price, `Mua ${TECHNIQUES[key].name}`)) return 'poor';
+          strain(row, now);
           gainTechnique(row, key);
           return 'ok';
         }),
@@ -422,7 +451,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
           sql('DELETE FROM offers WHERE id = ?').run(id);
           const row = read(guildId, userId);
           if (accept) {
-            if (offer.kind === 'legacy') return { status: 'ok', offer, row, learned: learn(row, offer.value[index]) };
+            if (offer.kind === 'legacy') return { status: 'ok', offer, row, learned: learn(row, offer.value[index], now) };
             update(row, offer.kind === 'root' ? offer.value : { physique: many ? offer.value[index] : offer.value });
             // Đề nghị linh căn cũ tính theo linh căn trước đó nên không còn đúng.
             if (offer.kind === 'root') dropRootOffers(row);
@@ -439,7 +468,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
             .map(({ guild_id: guildId, user_id: userId, value }) => ({
               guildId,
               userId,
-              learned: learn(read(guildId, userId), JSON.parse(value)[0]),
+              learned: learn(read(guildId, userId), JSON.parse(value)[0], now),
             })),
         ),
     },

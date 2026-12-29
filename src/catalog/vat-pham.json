@@ -114,7 +114,7 @@
     "phu_thuong": { "name": "Dụ Yêu Đan", "emoji": "🍡", "price": 40, "note": "Lắp ở /trangbi, dụ yêu thú thường khi lịch luyện" },
     "phu_tinhanh": { "name": "Tinh Anh Dụ Đan", "emoji": "🍢", "price": 120, "note": "Lắp ở /trangbi, dụ yêu thú tinh anh khi lịch luyện" },
     "phu_boss": { "name": "Yêu Vương Dụ Đan", "emoji": "👹", "price": 300, "note": "Lắp ở /trangbi, dụ Yêu Vương khi lịch luyện" },
-    "hoi_luc": { "name": "Hồi Lực Đan", "emoji": "🧋", "price": 250, "grow": 0.125, "use": { "will": 50 }, "note": "+{x} tinh lực để lịch luyện" },
+    "hoi_luc": { "name": "Hồi Lực Đan", "emoji": "🧋", "price": 250, "grow": 0.125, "use": { "will": 50 }, "note": "+{x} tinh lực để lịch luyện, luyện đan, luyện khí và học công pháp" },
     "hoi_linh": { "name": "Hồi Linh Đan", "emoji": "🔹", "price": 60, "grow": 0.125, "energy": 60, "note": "Để trong túi, tự dùng trong trận khi cạn linh lực, +{x} linh lực" },
     "hoi_huyet": { "name": "Hồi Huyết Đan", "emoji": "❤️‍🩹", "price": 100, "grow": 0.25, "heal": 0.04, "note": "Để trong túi, tự dùng trong trận khi sắp gục, hồi {x} HP" },
     "cuong_huyet": { "name": "Cuồng Huyết Đan", "emoji": "🐲", "price": 300, "grow": 0.25, "use": { "battle": "attack", "amount": 3, "ms": 3600000 }, "note": "+{x} công trong 1 giờ" },

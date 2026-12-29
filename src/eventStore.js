@@ -27,9 +27,9 @@ const ADDED_COLUMNS = {
   power: 'INTEGER NOT NULL DEFAULT 0',
 };
 /** Loại sự kiện nhóm. Khóa cũng là tên mục trong config. */
-export const EVENT_KINDS = ['drop', 'secretRealm', 'raid', 'cave', 'legacy', 'body', 'trial'];
+export const EVENT_KINDS = ['drop', 'secretRealm', 'raid', 'cave', 'legacy', 'body', 'trial', 'mentor'];
 /** Sự kiện mà mỗi người tự thử riêng, có thể thất bại. */
-export const TRIAL_KINDS = ['cave', 'legacy', 'body', 'trial'];
+export const TRIAL_KINDS = ['cave', 'legacy', 'body', 'trial', 'mentor'];
 
 /** Tỉ lệ thành công của một người trong một sự kiện thuộc TRIAL_KINDS. */
 export function trialChance(row, kind) {
@@ -40,7 +40,7 @@ export function trialChance(row, kind) {
 /** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
-  const { read, update, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight } = tools;
+  const { read, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight } = tools;
 
   db.exec(SCHEMA);
   const existing = sql("SELECT name FROM pragma_table_info('world_events')").all().map(({ name }) => name);
@@ -143,8 +143,15 @@ export function createEvents(tools) {
     trial: (event, people, now) =>
       attempt(event, people, now, (row) => {
         const gained = grant(row, Math.round(event.qi * gainRate(row, now)));
-        update(row, { quest_kills: row.quest_kills + 1 });
-        return { points: reward(event, row, 'Thí luyện'), qi: gained.amount, grant: gained };
+        const { lootChance, loot } = config.trial;
+        const items = random() < lootChance ? [receive(row, pick(Object.entries(loot)), now, config.legacy.grades)] : [];
+        return { points: reward(event, row, 'Thí luyện'), qi: gained.amount, grant: gained, items };
+      }),
+
+    mentor: (event, people, now) =>
+      attempt(event, people, now, (row) => {
+        const gained = grant(row, Math.round(event.qi * gainRate(row, now)));
+        return { qi: gained.amount, grant: gained };
       }),
 
     drop(event, people, now) {
@@ -191,7 +198,6 @@ export function createEvents(tools) {
         const index = pick(weights);
         shares[index].items.push(receive(people[index], 'yeu_dan', now));
       }
-      for (const row of people) update(row, { quest_kills: row.quest_kills + 1 });
       return { win, shares };
     },
   };
@@ -206,7 +212,7 @@ export function createEvents(tools) {
         if (!next) return null;
         const kind = pick(EVENT_KINDS.map((key) => [key, config[key].weight]));
         if (kind !== 'drop') return create(guildId, channelId, { kind }, now);
-        const item = random() < config.find.itemChance ? rollItem() : null;
+        const item = random() < config.drop.itemChance ? rollItem() : null;
         const { minPoints, maxPoints } = config.drop;
         return create(guildId, channelId, { points: item ? 0 : between(minPoints, maxPoints), item }, now);
       });

@@ -69,7 +69,7 @@ test('trả lời câu hỏi bằng luật thật và hồ sơ người hỏi, k
   const reply = await ask('đột phá Trúc Cơ cần gì?', { user: 'u' });
   assert.match(reply, /channels\/c\/messages.*Cần Trúc Cơ Đan.*"message_id":"q".*"parse":\[\]/);
   const [{ messages, tools }] = inputs;
-  assert.match(messages[0].content, /Trúc Cơ Đan \(500\).*5 điểm săn yêu.*Luyện Khí tầng 1/s);
+  assert.match(messages[0].content, /Trúc Cơ Đan \(500\).*1 Yêu Đan.*Luyện Khí tầng 1/s);
   assert.deepEqual(tools.map((item) => item.function.name), ['tra_cuu']); // người thường chỉ tra cứu được
 });
 
@@ -247,6 +247,7 @@ test('mở các sự kiện nhóm qua AI', async () => {
     ['truyen_thua', /Truyền thừa xuất hiện/],
     ['tay_the', /Tẩy thể cơ duyên xuất hiện/],
     ['thi_luyen', /Thí luyện xuất hiện/],
+    ['giang_dao', /Đại năng giảng đạo xuất hiện/],
   ];
   for (const [loai, title] of events) {
     const { ask, press } = setup([call('tao_su_kien', { loai })]);

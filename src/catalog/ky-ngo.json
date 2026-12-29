@@ -2,7 +2,10 @@
   "moTa": "Kỳ ngộ: cơ duyên, bí cảnh, yêu thú tập kích và kiếp nạn. Tên có Ms là mili giây.",
   "chuThich": {
     "find": "Cơ duyên riêng khi hoạt động, người gặp nhận trọn. message, voice: tỉ lệ mỗi tin và mỗi phút",
-    "find.itemChance": "Tỉ lệ ra vật phẩm, còn lại là linh thạch",
+    "find.outcomes": "Trọng số: item vật phẩm, master đại năng chỉ điểm, stones linh thạch",
+    "find.counts": "Trọng số số lượng vật phẩm nhặt được một lần",
+    "masters": "Đại năng chỉ điểm khi gặp cơ duyên riêng. weight: trọng số, qi: linh khí trước khi nhân tốc độ tu luyện",
+    "drop.itemChance": "Tỉ lệ thưởng là vật phẩm, còn lại là linh thạch",
     "find.realmBonus": "Linh thạch thêm cho mỗi cảnh giới",
     "fortune": "Cơ duyên nhận thể chất hoặc linh căn",
     "fortune.find": "Tỉ lệ mỗi lần gặp cơ duyên riêng",
@@ -31,30 +34,44 @@
     "cave.lostShare": "Mất khi thất bại, so với linh khí cả cảnh giới",
     "cave.lootChance": "Tỉ lệ được thêm một vật phẩm cơ duyên",
     "legacy": "Truyền thừa: thành công thì chọn một công pháp",
+    "mentor": "Đại năng giảng đạo: ngộ ra thì được linh khí",
+    "trial.lootChance": "Tỉ lệ được một vật phẩm truyền thừa trong loot, theo trọng số",
     "legacy.choices": "Số lựa chọn",
     "legacy.chooseMs": "Hết giờ mà chưa chọn thì tự động nhận lựa chọn đầu tiên",
     "legacy.grades": "Trọng số phẩm công pháp",
     "body": "Tẩy thể: thành công thì chọn một thể chất, phẩm theo fortune.grades, hạn chọn theo fortune.openMs",
-    "trial": "Thí luyện: thành công được linh khí, linh thạch và 1 điểm săn yêu",
+    "trial": "Thí luyện: thành công được linh khí, linh thạch, có thể có vật phẩm truyền thừa",
     "woe": "Kiếp nạn cá nhân. message, voice: tỉ lệ mỗi tin và mỗi phút",
     "woe.maxLostShare": "Linh khí mất tối đa mỗi ngày",
     "woe.safeTier": "Luyện Khí đến tầng này được miễn",
-    "woe.kinds": "Trọng số: tẩu hỏa nhập ma, tâm ma, yêu thú đánh lén",
+    "woe.kinds": "Trọng số: tẩu hỏa nhập ma, yêu thú đánh lén, tâm ma, cướp linh thạch, bị đánh, sét đánh",
     "woe.minLostShare": "Tẩu hỏa nhập ma mất ít nhất",
     "woe.maxTauHoaShare": "Tẩu hỏa nhập ma mất nhiều nhất",
     "woe.ambushShare": "Thua yêu thú đánh lén mất",
+    "woe.robShare": "Phần linh thạch bị cướp, tối đa robMax nhân với thứ tự cảnh giới",
+    "woe.beatenWill": "Tinh lực mất khi bị đánh",
+    "woe.wear": "Độ bền trang bị mất khi bị đánh hoặc sét đánh",
+    "woe.strikeShare": "Linh khí mất khi bị sét đánh",
     "woe.speed": "Hệ số tốc độ tu luyện khi tẩu hỏa",
     "woe.combat": "Hệ số công và thủ khi bị tâm ma"
   },
   "find": {
     "message": 0.02,
     "voice": 0.003,
-    "perDay": 5,
-    "itemChance": 0.25,
+    "perDay": 8,
+    "outcomes": { "item": 45, "master": 15, "stones": 40 },
+    "counts": { "1": 55, "2": 30, "3": 15 },
     "minPoints": 20,
     "maxPoints": 100,
     "realmBonus": 0.2
   },
+  "masters": [
+    { "name": "Túy Đạo Nhân", "weight": 40, "qi": 8000 },
+    { "name": "Thanh Vân chân nhân", "weight": 30, "qi": 15000 },
+    { "name": "Dao Trì tiên tử", "weight": 19, "qi": 25000 },
+    { "name": "Hồng Trần Kiếm Tôn", "weight": 9, "qi": 50000 },
+    { "name": "Đạo Tổ hóa thân", "weight": 2, "qi": 120000 }
+  ],
   "fortune": {
     "find": 0.04,
     "pity": 30,
@@ -67,7 +84,8 @@
   },
   "world": { "minWaitMs": 7200000, "maxWaitMs": 14400000, "activeMs": 600000 },
   "drop": {
-    "weight": 25,
+    "weight": 20,
+    "itemChance": 0.45,
     "openMs": 180000,
     "minPoints": 100,
     "maxPoints": 500,
@@ -75,7 +93,7 @@
     "realmWeight": 0.1
   },
   "secretRealm": {
-    "weight": 15,
+    "weight": 14,
     "openMs": 300000,
     "minPoints": 300,
     "maxPoints": 900,
@@ -89,7 +107,7 @@
     "bookChance": 0.5
   },
   "raid": {
-    "weight": 12,
+    "weight": 11,
     "openMs": 300000,
     "minPoints": 200,
     "maxPoints": 600,
@@ -101,7 +119,7 @@
     "lostShare": 0.01
   },
   "cave": {
-    "weight": 18,
+    "weight": 17,
     "openMs": 180000,
     "chance": 0.55,
     "stat": "khi_van",
@@ -132,8 +150,20 @@
     "maxChance": 0.6,
     "choices": 3
   },
+  "mentor": {
+    "weight": 10,
+    "openMs": 180000,
+    "chance": 0.6,
+    "stat": "ngo_tinh",
+    "statChance": 0.01,
+    "maxChance": 0.9,
+    "minQi": 8000,
+    "maxQi": 20000
+  },
   "trial": {
-    "weight": 16,
+    "weight": 14,
+    "lootChance": 0.35,
+    "loot": { "bi_tich": 30, "ngoc_gian": 30, "dan_quyen": 15, "khi_pho": 15, "dan_phuong": 10 },
     "openMs": 180000,
     "chance": 0.5,
     "stat": "the_phach",
@@ -146,15 +176,20 @@
     "maxQi": 15000
   },
   "woe": {
-    "message": 0.01,
-    "voice": 0.0015,
-    "perDay": 3,
+    "message": 0.015,
+    "voice": 0.002,
+    "perDay": 4,
     "maxLostShare": 0.05,
     "safeTier": 3,
-    "kinds": { "tau_hoa": 40, "tam_ma": 30, "danh_len": 30 },
+    "kinds": { "tau_hoa": 20, "danh_len": 17, "tam_ma": 18, "cuop": 17, "bi_danh": 14, "set_danh": 14 },
     "minLostShare": 0.01,
     "maxTauHoaShare": 0.03,
     "ambushShare": 0.02,
+    "robShare": 0.05,
+    "robMax": 300,
+    "beatenWill": 15,
+    "wear": 3,
+    "strikeShare": 0.015,
     "debuffMs": 7200000,
     "speed": 0.7,
     "combat": 0.8

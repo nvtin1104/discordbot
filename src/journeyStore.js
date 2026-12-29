@@ -4,11 +4,12 @@ import { LURES, SLOTS } from './gear.js';
 import { luckOf } from './physiques.js';
 import { WEAPON_ELEMENTS, WEAPON_TYPES, weaponKey } from './weapons.js';
 
-const ARMOR = ['vu_khi', 'ao', 'mu', 'giay'];
+export const ARMOR = ['vu_khi', 'ao', 'mu', 'giay'];
 
 /** Tinh lực hiện có và lúc hồi đầy: { now, max, fullAt }. */
 export function willOf(row, now) {
-  const { will: max, regenMs } = config.journey;
+  const { will, willRealm, willTier, regenMs } = config.journey;
+  const max = will + row.realm * willRealm + (row.best_tier - 1) * willTier;
   const back = Math.max(0, Math.floor((now - row.will_at) / regenMs));
   const used = Math.max(0, row.will_used - back);
   const at = used ? row.will_at + back * regenMs : now;
@@ -76,7 +77,6 @@ export function createJourney(tools) {
     result.broken = gear.wear(row, ARMOR, gearWear);
     const points = Math.round(between(prize.minPoints, prize.maxPoints) * (1 + row.realm * config.find.realmBonus));
     addPoints(...owner(row), points, `Hạ ${enemy.name}`);
-    update(row, { quest_kills: row.quest_kills + prize.kills });
     const loot = [];
     if (random() < prize.chance) for (let i = 0; i < prize.cores; i += 1) loot.push(receive(row, 'yeu_dan', now));
     if (kind === 'boss' && random() < config.journey.bossBook) loot.push(receive(row, 'ngoc_gian', now));
@@ -84,7 +84,7 @@ export function createJourney(tools) {
     const treasure = config.journey.treasureChance[kind];
     if (treasure && random() < treasure) loot.push(receive(row, rollTreasure(), now));
     const found = random() < prize.gear ? findGear(row, prize.grades) : null;
-    return { ...result, points, kills: prize.kills, loot, gear: found, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
+    return { ...result, points, loot, gear: found, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
   }
 
   const events = {

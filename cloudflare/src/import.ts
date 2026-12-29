@@ -54,7 +54,6 @@ const COLUMNS = {
 		"finds_today",
 		"quest_talk",
 		"quest_live",
-		"quest_kills",
 		"quest_pk",
 		"buff_all",
 		"buff_voice",
