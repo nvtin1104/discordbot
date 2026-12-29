@@ -7,7 +7,7 @@ import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, expOf, fitOf, techniqueLabel } f
 import { row } from './api.js';
 
 const EPHEMERAL = 64;
-const LABELS = { speed: 'tốc độ', attack: 'công', defense: 'thủ', hp: 'HP' };
+const LABELS = { speed: 'tốc độ', attack: 'công', defense: 'thủ', hp: 'HP', energy: 'linh lực', dodge: 'né đòn', guard: 'giảm thương' };
 const forSale = Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === 'hoang');
 
 /** Xem, đổi và mua công pháp. */
@@ -15,7 +15,7 @@ export function createTechniques({ store, api }) {
   const effects = (key, elements, exp) =>
     Object.entries(bonusOf(key, elements, exp))
       .filter(([, value]) => value > 0)
-      .map(([name, value]) => `+${number(Math.round(value))}% ${LABELS[name]}`)
+      .map(([name, value]) => `+${value.toLocaleString('vi-VN', { maximumFractionDigits: value < 5 ? 1 : 0 })}% ${LABELS[name]}`)
       .join(', ') || 'công pháp cơ bản, không cộng thêm';
 
   const choice = (key, description) => ({

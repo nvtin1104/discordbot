@@ -3,13 +3,18 @@ import { COLOR, number } from '../format.js';
 import { SLOTS, sizeOf } from '../gear.js';
 import { ITEMS, itemLabel } from '../items.js';
 import { physiqueLabel, physiqueText } from '../physiques.js';
-import { realmName, rootLabel } from '../realms.js';
+import { PATHS, REALMS, realmName, rootLabel } from '../realms.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
 
 /** Cửa hàng và túi đồ. `report` báo khi đan dược giúp lên tầng. */
 export function createShop({ store, api, report }) {
+  // Mỗi menu của Discord chứa tối đa 25 món nên tách đan đột phá ra riêng.
+  const forBreakthrough = new Set([
+    ...REALMS.map(({ pill }) => pill),
+    ...Object.values(PATHS).flatMap((table) => Object.values(table).flatMap(({ items }) => Object.keys(items))),
+  ]);
   const sellable = Object.entries(ITEMS).filter(([, item]) => item.price);
   const balance = (guildId, userId) => `💎 Hiện có: **${number(store.getMember(guildId, userId).points)} linh thạch**`;
   const select = (customId, placeholder, options) =>
@@ -90,7 +95,15 @@ export function createShop({ store, api, report }) {
           },
         ],
         components: [
-          select('shop:buy', 'Mua 1 món', sellable.map(([key, item]) => choice(key, `${number(item.price)} linh thạch, kích thước ${sizeOf(key)}`))),
+          ...[['shop:buy', 'Mua 1 đan đột phá', true], ['shop:pick', 'Mua 1 món khác', false]].map(([id, label, wanted]) =>
+            select(
+              id,
+              label,
+              sellable
+                .filter(([key]) => forBreakthrough.has(key) === wanted)
+                .map(([key, item]) => choice(key, `${number(item.price)} linh thạch, kích thước ${sizeOf(key)}`)),
+            ),
+          ),
           row(...Object.entries(SLOTS).map(([slot, { name, emoji }]) => button(`gear:buy:${slot}`, `${emoji} ${name}`, 'secondary'))),
         ],
         flags: EPHEMERAL,

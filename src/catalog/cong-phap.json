@@ -2,7 +2,7 @@
   "moTa": "Công pháp tu luyện. Khóa được lưu trong cơ sở dữ liệu, không được đổi.",
   "chuThich": {
     "grades": "rate nhân với tác dụng gốc của hệ",
-    "base": "Tác dụng gốc theo hệ, tính bằng %. none là vô hệ",
+    "base": "Tác dụng gốc theo hệ, tính bằng %. energy: linh lực tối đa và hồi linh lực. dodge: né đòn. guard: giảm thương. none là vô hệ",
     "defaultTechnique": "Công pháp ai cũng có",
     "techniques": "element null là vô hệ. skill: kỹ năng học kèm, xem ky-nang.json",
     "settings.price": "Giá công pháp Hoàng phẩm",
@@ -26,12 +26,12 @@
     "thien": { "name": "Thiên phẩm", "rate": 4 }
   },
   "base": {
-    "kim": { "speed": 5, "attack": 8, "defense": 2, "hp": 2 },
-    "moc": { "speed": 8, "attack": 2, "defense": 2, "hp": 8 },
-    "thuy": { "speed": 12, "attack": 3, "defense": 3, "hp": 3 },
-    "hoa": { "speed": 6, "attack": 9, "defense": 0, "hp": 2 },
-    "tho": { "speed": 5, "attack": 1, "defense": 8, "hp": 6 },
-    "none": { "speed": 6, "attack": 3, "defense": 3, "hp": 3 }
+    "kim": { "speed": 5, "attack": 8, "defense": 2, "hp": 2, "energy": 3, "dodge": 0.5, "guard": 0.4 },
+    "moc": { "speed": 8, "attack": 2, "defense": 2, "hp": 8, "energy": 5, "dodge": 0.4, "guard": 0.6 },
+    "thuy": { "speed": 12, "attack": 3, "defense": 3, "hp": 3, "energy": 4, "dodge": 1.2, "guard": 0.2 },
+    "hoa": { "speed": 6, "attack": 9, "defense": 0, "hp": 2, "energy": 5, "dodge": 0.6, "guard": 0 },
+    "tho": { "speed": 5, "attack": 1, "defense": 8, "hp": 6, "energy": 3, "dodge": 0, "guard": 1.2 },
+    "none": { "speed": 6, "attack": 3, "defense": 3, "hp": 3, "energy": 6, "dodge": 0.5, "guard": 0.5 }
   },
   "defaultTechnique": "dan_khi",
   "techniques": {

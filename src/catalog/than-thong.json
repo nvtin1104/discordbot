@@ -1,0 +1,36 @@
+{
+  "moTa": "Thần thông, mỗi lần đột phá thành công lĩnh ngộ một môn ngẫu nhiên. Khóa được lưu trong cơ sở dữ liệu, không được đổi.",
+  "chuThich": {
+    "ranks": "Phẩm giai từ thấp đến cao, thứ tự được lưu trong dữ liệu. rate: nhân với tác dụng gốc. low, high: trọng số khi điểm đột phá là 0 và 1, ở giữa thì chia đều. Điểm của Trúc Cơ và Kim Đan theo phẩm cấp, cảnh giới khác là trung bình của cảnh giới và chuyên tâm",
+    "types": "passive: bị động, tự có tác dụng trong trận. buff: chỉ tăng chỉ số",
+    "powers": "bonus: % cộng thêm của loại buff. effect của loại passive: lifesteal hút HP theo sát thương, reflect phản sát thương, ward khiên đầu trận theo HP tối đa, pierce bỏ qua phần thủ, revive hồi lại phần HP khi gục lần đầu, execute tăng sát thương khi địch dưới executeBelow HP",
+    "settings.focusDays": "Số ngày không đổi công pháp để chuyên tâm đầy phần thời gian",
+    "settings.executeBelow": "Ngưỡng HP của effect execute"
+  },
+  "ranks": [
+    { "name": "Phàm giai", "emoji": "⚪", "rate": 1, "low": 70, "high": 5 },
+    { "name": "Linh giai", "emoji": "🔵", "rate": 1.5, "low": 25, "high": 30 },
+    { "name": "Thánh giai", "emoji": "🟣", "rate": 2.2, "low": 5, "high": 45 },
+    { "name": "Thần giai", "emoji": "🟡", "rate": 3.2, "low": 0, "high": 20 }
+  ],
+  "types": { "passive": "Bị động", "buff": "Tăng chỉ số" },
+  "powers": {
+    "kim_cuong": { "name": "Kim Cương Thể", "type": "buff", "bonus": { "hp": 6 } },
+    "chien_y": { "name": "Phá Quân Chiến Ý", "type": "buff", "bonus": { "attack": 4 } },
+    "huyen_quy": { "name": "Huyền Quy Giáp", "type": "buff", "bonus": { "defense": 5 } },
+    "than_hanh": { "name": "Thần Hành Bộ", "type": "buff", "bonus": { "haste": 2 } },
+    "thien_nhan": { "name": "Thiên Nhãn Thông", "type": "buff", "bonus": { "crit": 1.5 } },
+    "thon_linh": { "name": "Thôn Linh Thuật", "type": "buff", "bonus": { "speed": 5 } },
+    "hon_nguyen": { "name": "Hỗn Nguyên Đạo Thể", "type": "buff", "bonus": { "hp": 3, "attack": 2, "defense": 2 } },
+    "linh_hai": { "name": "Linh Hải Vô Nhai", "type": "buff", "bonus": { "energy": 8 } },
+    "huyen_anh": { "name": "Huyễn Ảnh Phân Thân", "type": "buff", "bonus": { "dodge": 1.5 } },
+    "bat_diet": { "name": "Bất Diệt Kim Thân", "type": "buff", "bonus": { "guard": 1.5 } },
+    "phe_huyet": { "name": "Phệ Huyết Ma Công", "type": "passive", "effect": { "lifesteal": 0.03 } },
+    "phan_chan": { "name": "Phản Chấn Thần Quang", "type": "passive", "effect": { "reflect": 0.04 } },
+    "cuong_khi": { "name": "Hộ Thể Cương Khí", "type": "passive", "effect": { "ward": 0.05 } },
+    "kiem_y": { "name": "Phá Giáp Kiếm Ý", "type": "passive", "effect": { "pierce": 0.05 } },
+    "niet_ban": { "name": "Niết Bàn Trọng Sinh", "type": "passive", "effect": { "revive": 0.06 } },
+    "tram_sat": { "name": "Trảm Sát Lĩnh Vực", "type": "passive", "effect": { "execute": 0.08 } }
+  },
+  "settings": { "focusDays": 30, "executeBelow": 0.3 }
+}

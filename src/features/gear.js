@@ -20,7 +20,7 @@ import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
 const MAX_OPTIONS = 25; // giới hạn menu của Discord
-const STAT = { hp: 'HP', attack: 'công', defense: 'thủ', haste: 'tốc đánh' };
+const STAT = { hp: 'HP', attack: 'công', defense: 'thủ', haste: 'tốc đánh', dodge: 'né đòn', guard: 'giảm thương' };
 const MISSING = {
   ore: `Không đủ ${itemLabel('huyen_thiet')}, nhặt thêm khi \`/lichluyen\`.`,
   poor: 'Không đủ linh thạch.',

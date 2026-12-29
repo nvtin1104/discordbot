@@ -1,5 +1,6 @@
 import { fighter, powerOf } from './combat.js';
 import { config } from './config.js';
+import { REALMS } from './realms.js';
 import { split } from './share.js';
 
 const SCHEMA = `
@@ -50,10 +51,9 @@ export function createEvents(tools) {
     if (kind !== 'drop') {
       const people = activePeople(guildId, now, config.world.activeMs);
       const realm = people.length ? average(people.map((row) => row.realm)) : 0;
-      const { hp, attack, defense } = config.combat;
       const power = people.length
         ? average(people.map((row) => powerFor(row, now)))
-        : powerOf({ hp, attack, defense });
+        : powerOf(REALMS[0].stats);
       const bonus = 1 + realm * config.find.realmBonus;
       event.item = null;
       event.points = Math.round(between(settings.minPoints, settings.maxPoints) * bonus);

@@ -22,7 +22,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 |---|---|
 | `/diemdanh` | Điểm danh mỗi ngày, đổi ngày lúc 0h giờ Việt Nam |
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
-| `/dotpha` | Xem yêu cầu và chọn cấp đột phá: Nhân đạo, Địa đạo, Thiên đạo |
+| `/dotpha` | Xem yêu cầu và đột phá, chọn 3 loại Trúc Cơ và 9 phẩm Kim Đan |
 | `/lichluyen` | Chu du bằng nghị lực: nhặt đồ, gặp yêu thú rồi chiến đấu hoặc bỏ trốn, có thể bị tập kích |
 | `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
 | `/pk doithu` | Mời một người tỉ thí, trận đấu hiện dần từng lượt, không mất linh thạch |
@@ -84,7 +84,7 @@ Nội dung tin tag bot, tên hiển thị và số liệu trong game được g�
 
 ## Tu luyện
 
-Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Kim Đan, Nguyên Anh, Hóa Thần, Luyện Hư, Hợp Thể, Đại Thừa, Độ Kiếp, Chân Tiên, Kim Tiên, Đại La, Đạo Tổ.
+Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Kim Đan, Nguyên Anh, Hóa Thần, Luyện Hư, Hợp Thể, Đại Thừa, Độ Kiếp, Chân Tiên, Kim Tiên, Đại La, Đạo Tổ. Mỗi tầng chia bốn kỳ theo linh khí: sơ kỳ, trung kỳ, hậu kỳ, viên mãn. Lên kỳ và lên tầng đều tăng chỉ số chiến đấu.
 
 **Linh khí** (trước khi nhân với tốc độ tu luyện):
 
@@ -108,7 +108,7 @@ Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Đan Ph
 
 **Thể chất:** ai cũng bắt đầu bằng Phàm Thể. Thể chất phẩm Linh, Thánh, Thần tăng tốc đánh, chiến đấu, tu luyện hoặc khí vận khi gặp cơ duyên. Thể chất theo hệ mạnh ×1,3 khi trùng hệ với cả linh căn và công pháp, ×0,7 khi không trùng thứ nào. Hoán Cốt Đan đổi sang thể chất khác cùng phẩm, Phàm Thể không dùng được.
 
-**Cơ duyên đổi thể chất, linh căn:** 4% mỗi lần gặp cơ duyên riêng (30 lần không trúng thì lần sau chắc chắn trúng), 5% mỗi người qua bí cảnh, 10% khi đột phá bằng Địa đạo và 20% bằng Thiên đạo. Bot so sánh cũ và mới để bạn chọn **Dung hợp** hoặc **Từ bỏ** trong 24 giờ, xem lại ở `/hoso`.
+**Cơ duyên đổi thể chất, linh căn:** 4% mỗi lần gặp cơ duyên riêng (30 lần không trúng thì lần sau chắc chắn trúng), 5% mỗi người qua bí cảnh, và khi đột phá: 5% ở cảnh giới thường, tới 20% bằng Thiên đạo Trúc Cơ và 25% bằng Kim Đan phẩm 9. Bot so sánh cũ và mới để bạn chọn **Dung hợp** hoặc **Từ bỏ** trong 24 giờ, xem lại ở `/hoso`.
 
 **Công pháp:** ai cũng có Dẫn Khí Quyết. Học được nhiều nhưng mỗi lúc chỉ chủ tu một, đổi lại phải chờ 6 giờ. Công pháp có phẩm Hoàng, Huyền, Địa, Thiên, cộng tốc độ và chiến đấu. Hợp hệ linh căn thì mạnh hơn, linh căn càng ít hệ càng lợi; không hợp chỉ được một nửa. Nhắn tin và treo voice tăng thuần thục, tối đa cấp 10. Học công pháp mới cùng hệ được kế thừa một nửa thuần thục. Hoàng phẩm mua 800 linh thạch, phẩm cao học từ Bí Tịch.
 
@@ -121,17 +121,32 @@ Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Đan Ph
 - đủ điểm săn yêu, và từ Trúc Cơ trở lên đủ điểm tỉ thí (thắng 2, thua 1, mỗi cặp tính một trận mỗi ngày);
 - làm xong 1 đến 3 loại hoạt động, tính từ lúc viên mãn: nhắn tin, treo voice, mở mic nói chuyện khi có từ 2 người, hoặc live stream / bật camera trong voice.
 
-| Cấp | Linh khí cần | Hoạt động | Tỉ lệ | Thưởng vĩnh viễn mỗi lần |
-|---|---|---|---|---|
-| Nhân đạo | ×1 | như trên | gốc | +5% HP, +3% công và thủ, 3 tiềm năng |
-| Địa đạo | ×1,5 | như trên | -10% | +5% tốc độ, +12% HP, +8% công và thủ, 5 tiềm năng |
-| Thiên đạo | ×2,2 | thêm 1 loại | -20% | +12% tốc độ, +25% HP, +15% công và thủ, 8 tiềm năng |
+**Phẩm cấp:** chỉ Trúc Cơ và Kim Đan chia phẩm cấp. Đủ linh khí, thiên tài địa bảo và đan dược của phẩm nào thì được chọn phẩm đó. "Về sau" là phần linh khí mọi tầng sau này cần thêm.
 
-Có thể thất bại: mất đan và một phần linh khí, không tụt cảnh giới, chờ 3 giờ rồi thử lại với tỉ lệ cao hơn.
+| Phẩm cấp | Linh khí cần | Vật phẩm cần thêm | Tỉ lệ | Tốc độ | HP | Công, thủ | Về sau |
+|---|---|---|---|---|---|---|---|
+| Nhân đạo Trúc Cơ | ×1 | không | gốc | +2% | +5% | +3% | 0% |
+| Địa đạo Trúc Cơ | ×1,5 | 1 Địa Mạch Linh Nhũ | -10% | +5% | +12% | +8% | +5% |
+| Thiên đạo Trúc Cơ | ×2,2 | 2 Địa Mạch Linh Nhũ, 1 Thiên Tinh Thạch, 1 Ngưng Nguyên Đan | -20% | +12% | +25% | +15% | +12% |
+| Kim Đan phẩm 1 (Nhân) | ×1 | không | gốc | +2% | +6% | +4% | 0% |
+| Kim Đan phẩm 5 (Địa) | ×1,7 | 2 Địa Mạch Linh Nhũ, 1 Thiên Tinh Thạch, 1 Ngưng Nguyên Đan | -10% | +12% | +22% | +14% | +10% |
+| Kim Đan phẩm 9 (Thiên) | ×3 | 4 Địa Mạch Linh Nhũ, 2 Thiên Tinh Thạch, 2 Cửu Khiếu Kim Liên, 3 Ngưng Nguyên Đan | -25% | +30% | +60% | +36% | +30% |
+
+Thiên đạo Trúc Cơ và Kim Đan phẩm 7–9 cần thêm 1 loại hoạt động. Đủ 9 phẩm xem ở `/dotpha` hoặc `canh-gioi.json`. Các cảnh giới khác không chia phẩm: mỗi lần được +3% tốc độ, +8% HP, +5% công và thủ, 4 tiềm năng, và căn cơ Trúc Cơ, Kim Đan càng cao thì phần này càng nhiều (tối đa ×2,5).
+
+**Thiên tài địa bảo** rơi khi lịch luyện, hạ yêu thú tinh anh (8%) hoặc Yêu Vương (50%), gặp cơ duyên và bí cảnh. Ngưng Nguyên Đan mua ở `/cuahang`.
+
+**Thần thông:** mỗi lần đột phá thành công lĩnh ngộ một môn ngẫu nhiên, không trùng, tự có tác dụng. Loại bị động có tác dụng trong trận (hút máu, phản đòn, khiên, xuyên thủ, hồi sinh, trảm sát), loại còn lại chỉ tăng chỉ số. Có bốn phẩm giai: Phàm ×1, Linh ×1,5, Thánh ×2,2, Thần ×3,2. Ở Trúc Cơ và Kim Đan, phẩm cấp càng cao càng dễ ra phẩm giai cao. Ở cảnh giới khác thì theo cảnh giới và **chuyên tâm**: nửa theo cấp công pháp chủ tu, nửa theo số ngày không đổi công pháp (đầy sau 30 ngày).
+
+Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài địa bảo, không tụt cảnh giới, chờ 3 giờ rồi thử lại với tỉ lệ cao hơn.
 
 **Đan tăng tốc** có tác dụng 2 giờ, dùng nối tiếp được tối đa 12 giờ: Tụ Linh Đan (+50% mọi linh khí), An Thần Đan (+100% khi treo voice), Ngộ Đạo Đan (+100% khi nhắn tin).
 
-**Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, chỉ số và cấp đột phá. Trận đấu tự diễn ra theo lượt, sát thương mỗi đòn dao động nhiều nên kẻ yếu hơn vẫn có cơ hội. Hệ công pháp khắc hệ đối thủ (Kim → Mộc → Thổ → Thủy → Hỏa → Kim) thì gây thêm 5% sát thương. Ai có tốc đánh cao hơn thì ra đòn nhiều hơn.
+**Chiến đấu:** HP, công, thủ tăng theo cảnh giới, tầng, kỳ, chỉ số, căn cơ và thần thông. Trận đấu tự diễn ra theo lượt, sát thương mỗi đòn dao động nhiều nên kẻ yếu hơn vẫn có cơ hội. Hệ công pháp khắc hệ đối thủ (Kim → Mộc → Thổ → Thủy → Hỏa → Kim) thì gây thêm 5% sát thương. Ai có tốc đánh cao hơn thì ra đòn nhiều hơn.
+
+**Linh lực:** vào trận với linh lực đầy (gốc 100, thêm 5 mỗi cảnh giới, cộng theo Ngộ tính, công pháp và thần thông), không trừ vào linh khí tu luyện. Kỹ năng chính tốn 25, phụ 40, tuyệt kỹ 55, mỗi lượt hồi 3%. Khi cạn, nhân vật tự dùng Hồi Linh Đan trong túi (60 linh thạch, +60 linh lực, tối đa 2 viên mỗi trận); hết đan thì chỉ đánh thường. Áp dụng cho cả tỉ thí và đánh yêu thú.
+
+**Né đòn và giảm thương:** né đòn (gốc 3%, tối đa 30%) tránh hẳn một đòn cùng hiệu ứng làm chậm, thiêu đốt; tăng theo Khí vận, công pháp, giày và thần thông. Giảm thương (tối đa 35%) bớt sát thương phải chịu; tăng theo Căn cốt, công pháp, y phục và thần thông. Công pháp hệ Thủy né giỏi, hệ Thổ giảm thương nhiều, vô hệ nhiều linh lực nhất.
 
 **Lịch luyện:** mỗi chuyến `/lichluyen` tốn 10 nghị lực. Nghị lực tối đa 100, hồi 1 điểm mỗi 10 phút; hết thì phải nghỉ hoặc dùng Hồi Lực Đan (+50, tối đa 3 viên mỗi ngày). Trên đường có thể gặp:
 
@@ -201,7 +216,8 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | `linh-can.json` | Linh căn, phẩm cấp, phương thuốc |
 | `the-chat.json` | Thể chất và cộng hưởng |
 | `thuoc-tinh.json` | Ngũ hành, bốn chỉ số |
-| `canh-gioi.json` | Cảnh giới, cấp đột phá, yêu cầu đột phá |
+| `canh-gioi.json` | Cảnh giới và chỉ số cơ bản, phẩm cấp Trúc Cơ và Kim Đan, yêu cầu đột phá |
+| `than-thong.json` | Thần thông, phẩm giai, chuyên tâm |
 | `trang-bi.json` | Trang bị, ô, phẩm cấp |
 | `chien-dau.json` | Chỉ số chiến đấu, yêu thú, tỉ thí |
 | `lich-luyen.json` | Nghị lực, chuyện gặp trên đường, sức mạnh và phần thưởng của yêu thú |
@@ -212,6 +228,8 @@ Bot đọc thẳng các file này khi khởi động, sửa xong thì chạy l�
 **Nâng cấp từ bản level cũ:** điểm cũ thành linh thạch, chuỗi điểm danh giữ nguyên, mọi người tu luyện lại từ Luyện Khí tầng 1. Role mốc theo level không còn tác dụng, hãy đặt lại bằng `/caidat role-moc`.
 
 **Nâng cấp lên bản khó hơn:** linh khí cần tăng gấp đôi, đột phá khó hơn và có kiếp nạn. Lần chạy đầu, bot tự đổi linh khí đang có theo tỉ lệ này nên mọi người giữ nguyên cảnh giới và tầng. Hãy sao lưu dữ liệu trước khi chạy.
+
+**Nâng cấp lên bản có phẩm cấp:** ai đã qua Trúc Cơ, Kim Đan được suy ra phẩm cấp từ những lần đột phá cũ: cấp cao nhất thành loại Trúc Cơ, cấp cao thứ hai thành Kim Đan phẩm 1, 4 hoặc 7. Chỉ số đã cộng, cảnh giới và tầng giữ nguyên. Mỗi lần đột phá cũ được bù một thần thông.
 
 ## Luật xì dách
 

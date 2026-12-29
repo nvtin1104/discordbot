@@ -8,7 +8,7 @@
   "tuLuyen": {
     "linhKhiTang": {
       "ten": "Linh khí để đi hết một tầng",
-      "congThuc": "lamTron(baseQi * growth ** canhGioi * (1 + tierStep * (tang - 1)))",
+      "congThuc": "lamTron(baseQi * growth ** canhGioi * (1 + tierStep * (tang - 1)) * canCo)",
       "so": {
         "baseQi": "canh-gioi.settings.baseQi",
         "growth": "canh-gioi.settings.growth",
@@ -16,13 +16,14 @@
       },
       "bien": {
         "canhGioi": "Cảnh giới, Luyện Khí là 0",
-        "tang": "Tầng, từ 1 đến 12"
+        "tang": "Tầng, từ 1 đến 12",
+        "canCo": "1 + tổng cost của loại Trúc Cơ và phẩm Kim Đan đã đạt"
       },
       "ghiChu": "Cả cảnh giới là tổng của 12 tầng"
     },
     "tocDo": {
       "ten": "Tốc độ tu luyện",
-      "congThuc": "(1 + canhGioi * speedStep) * linhCan * phamLinhCan * (1 + daoTam / 100) * (1 + (congPhap + theChat) / 100) * (1 + chiSo * speed) * (1 + dan) * tauHoa",
+      "congThuc": "(1 + canhGioi * speedStep) * linhCan * phamLinhCan * (1 + daoTam / 100) * (1 + (congPhap + theChat + thanThong) / 100) * (1 + chiSo * speed) * (1 + dan) * tauHoa",
       "so": {
         "speedStep": "canh-gioi.settings.speedStep",
         "speed": "thuoc-tinh.settings.speed"
@@ -34,6 +35,7 @@
         "daoTam": "% tích lũy từ các lần đột phá",
         "congPhap": "% tu luyện của công pháp",
         "theChat": "% tu luyện của thể chất",
+        "thanThong": "% tu luyện của thần thông",
         "chiSo": "Ngộ tính khi nhắn tin, Căn cốt khi treo voice, nguồn khác là 0",
         "dan": "Tổng rate của đan tăng tốc đang dùng",
         "tauHoa": "woe.speed ở ky-ngo.json khi tẩu hỏa nhập ma, bình thường là 1"
@@ -140,6 +142,38 @@
       }
     }
   },
+  "thanThong": {
+    "thuongDotPha": {
+      "ten": "Thưởng vĩnh viễn (%) của một lần đột phá thường",
+      "congThuc": "lamTron(goc * (1 + carryTrucCo + carryKimDan))",
+      "so": {},
+      "bien": {
+        "goc": "speed, hp, attack hoặc defense của paths.thuong ở canh-gioi.json",
+        "carryTrucCo": "carry của loại Trúc Cơ",
+        "carryKimDan": "carry của phẩm Kim Đan"
+      }
+    },
+    "chuyenTam": {
+      "ten": "Chuyên tâm, từ 0 đến 1",
+      "congThuc": "(cap / 10 + min(ngay / focusDays, 1)) / 2",
+      "so": {
+        "focusDays": "than-thong.settings.focusDays"
+      },
+      "bien": {
+        "cap": "Cấp công pháp chủ tu",
+        "ngay": "Số ngày chưa đổi công pháp chủ tu"
+      }
+    },
+    "tacDung": {
+      "ten": "Tác dụng của thần thông",
+      "congThuc": "goc * rate",
+      "so": {},
+      "bien": {
+        "goc": "Số ở bonus hoặc effect trong than-thong.json",
+        "rate": "rate của phẩm giai thần thông"
+      }
+    }
+  },
   "congPhap": {
     "thuanThuc": {
       "ten": "Thuần thục để công pháp đạt một cấp",
@@ -222,15 +256,14 @@
   },
   "chienDau": {
     "heSoCanhGioi": {
-      "ten": "Hệ số sức mạnh theo cảnh giới và tầng",
-      "congThuc": "growth ** canhGioi * (1 + tierStep * (tang - 1))",
+      "ten": "Hệ số sức mạnh theo tầng và kỳ",
+      "congThuc": "1 + tierStep * (tang - 1 + ky / 4)",
       "so": {
-        "growth": "chien-dau.settings.growth",
         "tierStep": "chien-dau.settings.tierStep"
       },
       "bien": {
-        "canhGioi": "Cảnh giới, Luyện Khí là 0",
-        "tang": "Tầng"
+        "tang": "Tầng",
+        "ky": "Kỳ: sơ 0, trung 1, hậu 2, viên mãn 3"
       }
     },
     "chiSo": {
@@ -240,10 +273,10 @@
         "stat": "chien-dau.settings.stat"
       },
       "bien": {
-        "goc": "hp, attack hoặc defense ở chien-dau.json",
-        "heSoCanhGioi": "Hệ số sức mạnh theo cảnh giới và tầng",
+        "goc": "stats của cảnh giới ở canh-gioi.json",
+        "heSoCanhGioi": "Hệ số sức mạnh theo tầng và kỳ",
         "diem": "Thể phách cho HP, Ngộ tính cho công, Căn cốt cho thủ",
-        "congThem": "Tổng % từ đột phá, công pháp, thể chất, bị động và trang bị",
+        "congThem": "Tổng % từ đột phá, công pháp, thể chất, bị động, thần thông và trang bị",
         "tamMa": "woe.combat ở ky-ngo.json khi bị tâm ma, HP không bị giảm"
       }
     },
@@ -272,7 +305,7 @@
     },
     "satThuong": {
       "ten": "Sát thương một đòn",
-      "congThuc": "max(1, lamTron(cong * daoDong * chiMang * kyNang * khacHe * cong / (cong + thu * (1 - xuyenThu))))",
+      "congThuc": "max(1, lamTron(cong * daoDong * chiMang * kyNang * khacHe * (1 - giamThuong) * cong / (cong + thu * (1 - xuyenThu))))",
       "so": {},
       "bien": {
         "cong": "Công người đánh",
@@ -281,7 +314,49 @@
         "chiMang": "critDamage nếu chí mạng, không thì 1",
         "kyNang": "power của kỹ năng, đánh thường là 1",
         "khacHe": "counter nếu khắc hệ, không thì 1",
-        "xuyenThu": "pierce của kỹ năng, không có thì 0"
+        "xuyenThu": "pierce của kỹ năng, không có thì 0",
+        "giamThuong": "Giảm thương của người đỡ"
+      },
+      "ghiChu": "Người đỡ né được thì không mất HP"
+    },
+    "linhLuc": {
+      "ten": "Linh lực tối đa trong trận",
+      "congThuc": "lamTron((energy + canhGioi * energyRealm) * (1 + ngoTinh * energyStat + congThem / 100))",
+      "so": {
+        "energy": "chien-dau.settings.energy",
+        "energyRealm": "chien-dau.settings.energyRealm",
+        "energyStat": "chien-dau.settings.energyStat"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới, Luyện Khí là 0",
+        "ngoTinh": "Điểm ngộ tính",
+        "congThem": "Tổng % linh lực từ công pháp và thần thông"
+      },
+      "ghiChu": "Mỗi lượt của mình hồi lại regen × linh lực tối đa"
+    },
+    "neDon": {
+      "ten": "Tỉ lệ né đòn",
+      "congThuc": "min(dodge + khiVan * dodgeStat + congThem / 100, maxDodge)",
+      "so": {
+        "dodge": "chien-dau.settings.dodge",
+        "dodgeStat": "chien-dau.settings.dodgeStat",
+        "maxDodge": "chien-dau.settings.maxDodge"
+      },
+      "bien": {
+        "khiVan": "Điểm khí vận",
+        "congThem": "Tổng % né đòn từ công pháp, thần thông và giày"
+      }
+    },
+    "giamThuong": {
+      "ten": "Phần sát thương được giảm",
+      "congThuc": "min(canCot * guardStat + congThem / 100, maxDamageGuard)",
+      "so": {
+        "guardStat": "chien-dau.settings.guardStat",
+        "maxDamageGuard": "chien-dau.settings.maxDamageGuard"
+      },
+      "bien": {
+        "canCot": "Điểm căn cốt",
+        "congThem": "Tổng % giảm thương từ công pháp, thần thông và y phục"
       }
     },
     "chienLuc": {
@@ -300,8 +375,8 @@
       "congThuc": "lamTron(goc * heSoCanhGioi * power)",
       "so": {},
       "bien": {
-        "goc": "hp, attack hoặc defense ở chien-dau.json",
-        "heSoCanhGioi": "Hệ số theo cảnh giới và tầng của người gặp",
+        "goc": "stats của cảnh giới người gặp ở canh-gioi.json",
+        "heSoCanhGioi": "Hệ số theo tầng và kỳ của người gặp",
         "power": "power của loại yêu thú ở lich-luyen.json"
       }
     },

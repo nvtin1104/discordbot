@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
+import { itemLabel } from '../items.js';
 import { button, option, row } from './api.js';
 
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
@@ -9,8 +10,9 @@ export function healthBar(left, total, size = 10) {
   const filled = Math.ceil((left / total) * size);
   return `${'🟥'.repeat(filled)}${'⬛'.repeat(size - filled)} ${number(left)}/${number(total)} HP`;
 }
-export const power = ({ attack, defense, haste }) =>
-  `⚔️ ${number(attack)} công, 🛡️ ${number(defense)} thủ${haste ? `, 💨 ${number(Math.round(haste))} tốc đánh` : ''}`;
+const percent = (value) => `${Math.round(value * 100)}%`;
+export const power = ({ attack, defense, haste, dodge, guard }) =>
+  `⚔️ ${number(attack)} công, 🛡️ ${number(defense)} thủ${haste ? `, 💨 ${number(Math.round(haste))} tốc đánh` : ''}${dodge ? `, 🍃 ${percent(dodge)} né` : ''}${guard ? `, 🧱 ${percent(guard)} giảm thương` : ''}`;
 
 const CRIT = ' 💥 chí mạng';
 const pause = (ms) => new Promise((resolve) => void setTimeout(resolve, ms));
@@ -93,19 +95,25 @@ export function createCombat({ store, api, sleep = pause }) {
         await api.whisper(interaction, `${mention(result.userId)} vừa tỉ thí xong, đấu tiếp được ${time(result.at)}.`);
         return;
       }
-      const { first, second, left, rounds, win, counted, reward, log } = result;
+      const { first, second, left, rounds, win, counted, reward, log, used } = result;
       const { winScore, loseScore } = config.pk;
-      const status = (hp) => [
-        `${mention(from)}: ${healthBar(hp[0], first.hp)}\n${power(first)}`,
-        `${mention(to)}: ${healthBar(hp[1], second.hp)}\n${power(second)}`,
-      ];
-      const turnLine = ({ number: turn, side, damage, crit, skill, burned, healed, shield, slow, burn }) => {
+      const people = [[from, first], [to, second]];
+      const status = (hp, energy) =>
+        people.map(([id, person], index) =>
+          `${mention(id)}: ${healthBar(hp[index], person.hp)}\n🔹 Linh lực ${number(energy[index])}/${number(person.energy)}\n${power(person)}`,
+        );
+      const turnLine = ({ number: turn, side, damage, crit, dodged, pill, tired, skill, burned, healed, reflected, revived, reborn, shield, slow, burn }) => {
         const who = `**${turn}.** ${mention(side ? to : from)}`;
-        if (!damage) return `${who} bị thiêu đốt **${number(burned)}** HP và gục ngã`;
+        const pillText = pill && `dùng ${itemLabel('hoi_linh')}`;
+        const move = skill ? `thi triển ✨ **${skill}**` : `${tired ? 'cạn linh lực, ' : ''}ra đòn`;
+        if (!damage && !dodged) return `${who} bị thiêu đốt **${number(burned)}** HP và gục ngã`;
         return [
-          `${who} ${skill ? `thi triển ✨ **${skill}**` : 'ra đòn'}, gây **${number(damage)}** sát thương${crit ? CRIT : ''}`,
+          [`${who} ${pillText ? `${pillText}, ` : ''}${move}`, dodged ? '🍃 bị né' : `gây **${number(damage)}** sát thương${crit ? CRIT : ''}`].join(', '),
           burned && `🔥 bị đốt ${number(burned)}`,
           healed && `💚 hồi ${number(healed)}`,
+          revived && `🔥 đối thủ niết bàn, hồi ${number(revived)} HP`,
+          reborn && `🔥 tự niết bàn, hồi ${number(reborn)} HP`,
+          reflected && `💢 bị phản ${number(reflected)}`,
           shield && `🛡️ khiên ${number(shield)}`,
           slow && '🐌 làm chậm',
           burn && '🔥 thiêu đốt',
@@ -113,16 +121,19 @@ export function createCombat({ store, api, sleep = pause }) {
       };
       const final = view(
         [
-          ...status(left),
+          ...status(left, log.at(-1).energy),
           `Sau ${rounds} hiệp, 🏆 **${mention(win ? from : to)} chiến thắng**!`,
+          ...(used.some(Boolean)
+            ? [`${itemLabel('hoi_linh')} đã dùng: ${people.map(([id], index) => `${mention(id)} ${used[index]}`).join(', ')}`]
+            : []),
           counted
             ? `Người thắng nhận **${number(reward)} linh thạch** và ${winScore} điểm tỉ thí, người thua được ${loseScore} điểm.`
             : 'Hai bạn đã đấu hôm nay rồi nên trận này không tính điểm tỉ thí.',
         ].join('\n\n'),
       );
-      await close([...status([first.hp, second.hp]), 'Trận đấu bắt đầu!'].join('\n\n'));
+      await close([...status([first.hp, second.hp], [first.energy, second.energy]), 'Trận đấu bắt đầu!'].join('\n\n'));
       const frames = battleFrames(log, config.pk.frames);
-      const show = (frame) => view([...status(frame.at(-1).left), frame.map(turnLine).join('\n')].join('\n\n'));
+      const show = (frame) => view([...status(frame.at(-1).left, frame.at(-1).energy), frame.map(turnLine).join('\n')].join('\n\n'));
       // Chạy nền để không giữ các tương tác khác trong lúc chiếu.
       void replay(interaction, frames, show, final);
     },

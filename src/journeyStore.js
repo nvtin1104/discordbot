@@ -33,7 +33,7 @@ export const fleeChance = (row, kind, now) => {
 /** Lịch luyện: chu du tốn nghị lực, gặp yêu thú thì đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
   const { db, sql, transaction, ensure, addPoints, random, between, pick, read, update } = tools;
-  const { grant, gainRate, receive, rollItem, rollExotic, shielded, gear } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, shielded, gear, battler, spendPills } = tools;
   db.exec(SCHEMA);
   const owner = (row) => [row.guild_id, row.user_id];
   const encounterOf = (row) => sql('SELECT kind, name FROM encounters WHERE guild_id = ? AND user_id = ?').get(...owner(row)) ?? null;
@@ -51,11 +51,12 @@ export function createJourney(tools) {
   function battle(row, kind, name, now, { surprised = false, ambush = false } = {}) {
     const { kinds, ambushAttack, lostWill, gearWear, gearWearLost } = config.journey;
     const prize = kinds[kind];
-    const me = { ...fighter(row, now), delay: surprised || ambush ? 1 : 0 };
+    const me = { ...battler(row, now), delay: surprised || ambush ? 1 : 0 };
     const enemy = monster(row, kind, random, name);
     if (ambush) enemy.attack = Math.round(enemy.attack * ambushAttack);
-    const { win, left, rounds } = fight(me, enemy, random);
-    const result = { kind, me, enemy, left, rounds, win };
+    const { win, left, rounds, used } = fight(me, enemy, random);
+    spendPills(row, used[0]);
+    const result = { kind, me, enemy, left, rounds, win, used: used[0] };
     if (!win) {
       if (random() < prize.death) {
         if (!shielded(row)) return { ...result, dead: gear.loseAll(row) };
@@ -73,6 +74,8 @@ export function createJourney(tools) {
     if (random() < prize.chance) for (let i = 0; i < prize.cores; i += 1) loot.push(receive(row, 'yeu_dan', now));
     if (kind === 'boss' && random() < config.journey.bossBook) loot.push(receive(row, 'ngoc_gian', now));
     if (kind === 'boss' && random() < config.root.bossChance) loot.push(receive(row, rollExotic(), now));
+    const treasure = config.journey.treasureChance[kind];
+    if (treasure && random() < treasure) loot.push(receive(row, rollTreasure(), now));
     const found = random() < prize.gear ? findGear(row, prize.grades) : null;
     return { ...result, points, kills: prize.kills, loot, gear: found, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
   }
@@ -87,7 +90,7 @@ export function createJourney(tools) {
     },
     item(row, now) {
       const item = pick(Object.entries(config.journey.items));
-      const loot = receive(row, item === 'khac' ? rollItem() : item, now);
+      const loot = receive(row, { khac: rollItem, bao: rollTreasure }[item]?.() ?? item, now);
       return { loot: [loot], grant: loot.grant };
     },
     gear: (row) => ({ gear: findGear(row, config.journey.grades) }),

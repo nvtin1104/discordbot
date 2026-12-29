@@ -10,15 +10,20 @@ import {
   PATHS,
   REALMS,
   rootSpeed,
+  STAGES,
   STATS,
   TIERS,
   activeBuffs,
+  costRate,
+  foundationsOf,
+  pathsFrom,
+  progressOf,
   realmCost,
   realmName,
   rootLabel,
   speed,
-  tierFromQi,
 } from '../realms.js';
+import { powerLabel, powerText } from '../powers.js';
 import { RECIPES } from '../roots.js';
 import { skillLabel } from '../skills.js';
 import { TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
@@ -34,6 +39,10 @@ const percent = (value) => `${Math.round(value * 100)}%`;
 const joinedAt = (member) => Date.parse(member.joined_at) || null;
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
 
+/** Xếp nút thành các hàng, Discord cho tối đa 5 nút mỗi hàng. */
+const buttonRows = (buttons) =>
+  Array.from({ length: Math.ceil(buttons.length / 5) }, (_, index) => row(...buttons.slice(index * 5, index * 5 + 5)));
+
 function progressText(progress) {
   const { tier, current, needed, full, extra } = progress;
   if (full) return `${progressBar(1)}\nĐã viên mãn, tích trữ thêm **${number(extra)}** linh khí cho cảnh giới sau`;
@@ -44,6 +53,7 @@ function progressText(progress) {
 /** Tên phần thưởng của một cơ duyên. */
 const prize = ({ item, points }) => (item ? `1 ${itemLabel(item)}` : `${number(points)} linh thạch`);
 
+const potentials = Object.values(PATHS).flatMap((table) => Object.values(table).map(({ potential }) => potential));
 const mention = (id) => `<@${id}>`;
 const EVENT_TEXT = {
   drop: { title: '🌠 Cơ duyên', action: 'Tham gia', style: 'success' },
@@ -234,14 +244,15 @@ export function createCultivation({ store, api, syncRoles, channels }) {
   function profileEmbed(guildId, user) {
     const person = store.getCultivator(guildId, user.id);
     const member = store.getMember(guildId, user.id);
-    const progress = tierFromQi(person.realm, person.qi);
+    const progress = progressOf(person);
     const now = Date.now();
-    const { hp, attack, defense, crit, haste } = fighter(person, now);
+    const { hp, attack, defense, crit, haste, energy, dodge, guard } = fighter(person, now);
     const debuffs = [
       ...(person.debuff_speed > now ? [`${WOES.tau_hoa}: -${percent(1 - config.woe.speed)} tốc độ, hết ${time(person.debuff_speed)}`] : []),
       ...(person.debuff_combat > now ? [`${WOES.tam_ma}: -${percent(1 - config.woe.combat)} công và thủ, hết ${time(person.debuff_combat)}`] : []),
     ];
-    const paths = Object.entries(PATHS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[`dao_${key}`]}**`);
+    const foundations = foundationsOf(person).map(({ name, emoji }) => `${emoji} ${name}`);
+    const gains = `+${person.dao_speed}% tốc độ, +${person.dao_hp}% HP, +${person.dao_attack}% công, +${person.dao_defense}% thủ`;
     const will = willOf(person, now);
     const boost = store.getBoost(guildId, now);
     const { level } = store.getWorld(guildId);
@@ -268,11 +279,12 @@ export function createCultivation({ store, api, syncRoles, channels }) {
         { name: 'Tỉ thí', value: `${number(person.pk_wins)} thắng, ${number(person.pk_losses)} thua`, inline: true },
         {
           name: 'Chiến đấu',
-          value: `❤️ HP: **${number(hp)}**\n⚔️ Công: **${number(attack)}**\n🛡️ Thủ: **${number(defense)}**\n💥 Chí mạng: **${percent(crit)}**\n💨 Tốc đánh: **${number(Math.round(haste))}**`,
+          value: `❤️ HP: **${number(hp)}**\n⚔️ Công: **${number(attack)}**\n🛡️ Thủ: **${number(defense)}**\n💥 Chí mạng: **${percent(crit)}**\n💨 Tốc đánh: **${number(Math.round(haste))}**\n🔹 Linh lực: **${number(energy)}**\n🍃 Né đòn: **${percent(dodge)}**\n🧱 Giảm thương: **${percent(guard)}**`,
           inline: true,
         },
         { name: 'Chỉ số', value: stats.join('\n'), inline: true },
-        { name: 'Số lần đột phá', value: paths.join('\n'), inline: true },
+        { name: 'Căn cơ', value: [...(foundations.length ? foundations : ['Chưa Trúc Cơ']), gains].join('\n'), inline: true },
+        ...(person.powers.length ? [{ name: 'Thần thông', value: person.powers.map(powerLabel).join('\n') }] : []),
         ...(boost ? [{ name: 'Sự kiện', value: `🎊 Linh khí ${times(boost.rate)}, hết ${time(boost.ends_at)}` }] : []),
         ...(buffs.length ? [{ name: 'Đan đang có tác dụng', value: buffs.join('\n') }] : []),
         ...(debuffs.length ? [{ name: 'Trạng thái xấu', value: debuffs.join('\n') }] : []),
@@ -283,11 +295,12 @@ export function createCultivation({ store, api, syncRoles, channels }) {
   function statsView(guildId, userId) {
     const person = store.getCultivator(guildId, userId);
     const { speed: perSpeed, luckChance, luckFind, guard } = config.stats;
-    const { stat, luckCrit } = config.combat;
+    const { stat, luckCrit, energyStat, dodgeStat, guardStat } = config.combat;
+    const fine = (value) => `${(value * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
     const effects = {
-      ngo_tinh: `+${percent(person.ngo_tinh * perSpeed)} linh khí, +${percent(person.ngo_tinh * stat)} công`,
-      can_cot: `+${percent(person.can_cot * perSpeed)} linh khí, +${percent(person.can_cot * stat)} thủ`,
-      khi_van: `+${percent(person.khi_van * luckFind)} gặp cơ duyên, +${percent(person.khi_van * luckChance)} đột phá, +${percent(person.khi_van * luckCrit)} chí mạng`,
+      ngo_tinh: `+${percent(person.ngo_tinh * perSpeed)} linh khí, +${percent(person.ngo_tinh * stat)} công, +${percent(person.ngo_tinh * energyStat)} linh lực`,
+      can_cot: `+${percent(person.can_cot * perSpeed)} linh khí, +${percent(person.can_cot * stat)} thủ, +${fine(person.can_cot * guardStat)} giảm thương`,
+      khi_van: `+${percent(person.khi_van * luckFind)} gặp cơ duyên, +${percent(person.khi_van * luckChance)} đột phá, +${percent(person.khi_van * luckCrit)} chí mạng, +${fine(person.khi_van * dodgeStat)} né đòn`,
       the_phach: `+${percent(person.the_phach * stat)} HP, -${percent(Math.min(person.the_phach * guard, config.stats.maxGuard))} linh khí mất`,
     };
     return {
@@ -302,7 +315,9 @@ export function createCultivation({ store, api, syncRoles, channels }) {
             ...Object.entries(STATS).map(
               ([key, { name, emoji, note }]) => `${emoji} **${name} ${person[key]}**: ${note} (${effects[key]})`,
             ),
-            `\nĐiểm tiềm năng còn lại: **${person.potential}**. Mỗi lần đột phá được thêm ${PATHS.nhan.potential}-${PATHS.thien.potential} điểm tùy cấp.`,
+            `\nĐiểm tiềm năng còn lại: **${person.potential}**. Mỗi lần đột phá được thêm ${Math.min(...potentials)}-${Math.max(...potentials)} điểm tùy cấp.`,
+            `\n__Thần thông__ (mỗi lần đột phá lĩnh ngộ một môn)`,
+            ...(person.powers.length ? person.powers.map((power) => `${powerLabel(power)}, ${powerText(power)}`) : ['Chưa có']),
           ].join('\n'),
         },
       ],
@@ -327,6 +342,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
     }
     const mark = (done) => (done ? '✅' : '❌');
     const { need, has } = needs;
+    const graded = REALMS[person.realm + 1].paths;
     const line = (key, label) =>
       `${mark(has[key] >= need[key])} ${label}: **${number(Math.min(has[key], need[key]))}/${number(need[key])}**`;
     lines.push(
@@ -342,16 +358,23 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       line('minutes', '🎧 Phút treo voice'),
       line('talk', '🎙️ Phút mở mic nói chuyện, có từ 2 người'),
       line('live', '📺 Phút live stream hoặc bật camera trong voice'),
-      '\n__Chọn cấp đột phá__',
+      graded ? '\n__Chọn phẩm cấp__ (phẩm cao cộng nhiều chỉ số hơn, nhưng mọi tầng về sau tốn thêm linh khí)' : '\n__Đột phá__',
     );
-    for (const [key, path] of Object.entries(PATHS)) {
-      const { qi, activities, chance } = needs.paths[key];
+    const table = pathsFrom(person.realm);
+    for (const [key, path] of Object.entries(table)) {
+      const { qi, activities, chance, items, gain } = needs.paths[key];
+      const extra = items.map(({ item, count, has: owned }) => `${mark(owned >= count)} ${itemLabel(item)} ${Math.min(owned, count)}/${count}`);
       lines.push(
-        `${path.emoji} **${path.name}**: ${mark(person.qi >= qi)} ${number(qi)} linh khí, ${mark(needs.activities >= activities)} ${activities} hoạt động, tỉ lệ **${percent(chance)}**`,
-        `  Vĩnh viễn: +${path.speed}% tốc độ, +${path.hp}% HP, +${path.attack}% công, +${path.defense}% thủ, ${path.potential} tiềm năng`,
+        `${path.emoji} **${path.label}**: ${[`${mark(person.qi >= qi)} ${number(qi)} linh khí`, `${mark(needs.activities >= activities)} ${activities} hoạt động`, ...extra].join(', ')}, tỉ lệ **${percent(chance)}**`,
+        `-# +${gain.speed}% tốc độ, +${gain.hp}% HP, +${gain.attack}% công, +${gain.defense}% thủ, ${path.potential} tiềm năng${path.cost ? `, về sau +${percent(path.cost)} linh khí mỗi tầng` : ''}`,
       );
     }
-    lines.push(`\n💥 Thất bại: mất **${number(needs.loss)}** linh khí và viên đan, không tụt cảnh giới`);
+    lines.push(
+      graded
+        ? '\n🔯 Thành công thì lĩnh ngộ một thần thông ngẫu nhiên, phẩm cấp càng cao càng dễ ra phẩm giai cao.'
+        : `\n🔯 Thành công thì lĩnh ngộ một thần thông ngẫu nhiên, theo cảnh giới và chuyên tâm (hiện **${percent(needs.focus)}**: cấp công pháp chủ tu và ${config.power.focusDays} ngày không đổi công pháp).`,
+      `💥 Thất bại: mất **${number(needs.loss)}** linh khí và đan dược, giữ thiên tài địa bảo, không tụt cảnh giới`,
+    );
     if (needs.waiting) lines.push(`⏳ Đang dưỡng thương, thử lại được ${time(person.retry_at)}`);
     if (person.boost) lines.push(`${itemLabel('pha_chuong')} đang có tác dụng`);
     if (person.guard) lines.push(`${itemLabel('ho_mach')} đang có tác dụng`);
@@ -359,13 +382,11 @@ export function createCultivation({ store, api, syncRoles, channels }) {
       embeds: [
         { color: COLOR, title: `⚡ Đột phá ${REALMS[person.realm + 1].name}`, description: lines.join('\n') },
       ],
-      components: [
-        row(
-          ...Object.entries(PATHS).map(([key, { name }]) =>
-            button(`dotpha:go:${key}`, name, key === 'thien' ? 'danger' : 'primary', !needs.paths[key].ready),
-          ),
+      components: buttonRows(
+        Object.entries(table).map(([key, { label, activities }]) =>
+          button(`dotpha:go:${key}`, label, activities ? 'danger' : 'primary', !needs.paths[key].ready),
         ),
-      ],
+      ),
     };
   }
 
@@ -491,7 +512,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
         ? store.topPoints(guildId).map((item) => [item.user_id, `${number(item.points)} linh thạch`])
         : store.topCultivators(guildId).map((item) => [
             item.user_id,
-            realmName(item.realm, tierFromQi(item.realm, item.qi)),
+            realmName(item.realm, progressOf(item)),
           ]);
       const lines = entries.map(([id, value], i) => `${MEDALS[i] ?? `**${i + 1}.**`} <@${id}>: ${value}`);
       await api.reply(interaction, {
@@ -506,18 +527,19 @@ export function createCultivation({ store, api, syncRoles, channels }) {
     },
 
     async realms(interaction) {
-      const { realm: current } = store.getCultivator(interaction.guild_id, interaction.member.user.id);
-      const lines = REALMS.map(({ name, world, pill }, realm) => {
+      const person = store.getCultivator(interaction.guild_id, interaction.member.user.id);
+      const { realm: current } = person;
+      const lines = REALMS.map(({ name, world, pill, stats }, realm) => {
         const header = REALMS[realm - 1]?.world === world ? '' : `\n__${world}__\n`;
         const mark = realm === current ? '👉 ' : '';
-        return `${header}${mark}**${name}**: ${number(realmCost(realm))} linh khí${pill ? `, cần ${itemLabel(pill)}` : ''}`;
+        return `${header}${mark}**${name}**: ${number(realmCost(realm, costRate(person)))} linh khí${pill ? `, cần ${itemLabel(pill)}` : ''}. Cơ bản ${number(stats.hp)} HP, ${number(stats.attack)} công, ${number(stats.defense)} thủ`;
       });
       await api.reply(interaction, {
         embeds: [
           {
             color: COLOR,
             title: '⛰️ Các cảnh giới',
-            description: `Mỗi cảnh giới có ${TIERS} tầng. Viên mãn tầng ${TIERS} rồi thì phải đột phá, linh khí dư vẫn được tích trữ.\n${lines.join('\n')}`,
+            description: `Mỗi cảnh giới có ${TIERS} tầng, mỗi tầng chia ${STAGES.join(', ')}. Trúc Cơ có ${Object.keys(PATHS.truc_co).length} loại, Kim Đan có ${Object.keys(PATHS.kim_dan).length} phẩm, cộng dồn cho mọi cảnh giới sau. Viên mãn tầng ${TIERS} rồi thì phải đột phá, linh khí dư vẫn được tích trữ.\n${lines.join('\n')}`,
           },
         ],
         flags: EPHEMERAL,
@@ -553,8 +575,9 @@ export function createCultivation({ store, api, syncRoles, channels }) {
         return;
       }
       const success = result.status === 'success';
+      const by = result.graded ? `, thành tựu **${result.path.name}**` : '';
       const note = success
-        ? `🎉 Thành công! Bạn đã bước vào **${REALMS[result.realm].name}** bằng **${PATHS[path].name}**, nhận **${number(result.reward)} linh thạch** và ${PATHS[path].potential} điểm tiềm năng (cộng ở \`/hoso\`).`
+        ? `🎉 Thành công! Bạn đã bước vào **${REALMS[result.realm].name}**${by}, nhận **${number(result.reward)} linh thạch** và ${result.path.potential} điểm tiềm năng (cộng ở \`/hoso\`).\n🔯 Lĩnh ngộ thần thông **${powerLabel(result.power)}**, ${powerText(result.power)}.`
         : `💥 Thất bại, mất **${number(result.lost)}** linh khí. Tỉ lệ lần sau: **${percent(result.chance)}**.`;
       try {
         await api.update(interaction, breakthroughView(guildId, member, now, note));
@@ -564,7 +587,7 @@ export function createCultivation({ store, api, syncRoles, channels }) {
           guildId,
           userId,
           success
-            ? `⚡🎉 Thiên địa dị tượng! <@${userId}> đột phá thành công bằng **${PATHS[path].name}**, bước vào **${realmName(result.realm, result.progress)}**!`
+            ? `⚡🎉 Thiên địa dị tượng! <@${userId}> đột phá thành công, bước vào **${realmName(result.realm, result.progress)}**${by} và lĩnh ngộ thần thông **${powerLabel(result.power)}**!`
             : `⚡💥 <@${userId}> đột phá **${REALMS[result.realm + 1].name}** thất bại, cần dưỡng thương một thời gian.`,
           channelId,
         );

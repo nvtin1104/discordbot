@@ -4,6 +4,7 @@
     "settings.pillsPerDay": "Số đan tăng linh khí dùng được mỗi ngày",
     "settings.maxBuffMs": "Đan tăng tốc nối tiếp được tối đa bao lâu, mili giây (12 giờ)",
     "items": "price: giá bán trong cửa hàng. sell: giá thu mua. find: trọng số khi nhặt được. size: kích thước trong túi, mặc định 1. use: tác dụng khi dùng; đan không có use thì tự dùng khi đột phá. auto: tự dùng ngay khi nhận (Thanh Tâm Đan chỉ tự dùng khi có trạng thái xấu)",
+    "items.hoi_linh": "energy: linh lực hồi lại trong trận",
     "items.pha_chuong": "chance: cộng vào tỉ lệ đột phá lần tới",
     "items.ho_mach": "keep: phần linh khí vẫn mất khi đột phá thất bại",
     "items.phu_thuong": "Ba loại đan dụ yêu giữ khóa phu_ từ khi còn là bùa săn yêu"
@@ -20,6 +21,7 @@
     "do_kiep": { "name": "Độ Kiếp Đan", "emoji": "⚡", "price": 12000, "note": "Cần để lên Độ Kiếp" },
     "phi_thang": { "name": "Phi Thăng Đan", "emoji": "🌟", "price": 20000, "note": "Cần để lên Chân Tiên" },
     "tien_dan": { "name": "Cửu Chuyển Tiên Đan", "emoji": "🌈", "price": 30000, "note": "Cần để lên Kim Tiên, Đại La, Đạo Tổ" },
+    "ngung_nguyen": { "name": "Ngưng Nguyên Đan", "emoji": "🏵️", "price": 1500, "note": "Đan phụ cho Thiên đạo Trúc Cơ và Kim Đan từ phẩm 3" },
     "tu_linh": {
       "name": "Tụ Linh Đan",
       "emoji": "🌀",
@@ -101,6 +103,7 @@
     "phu_tinhanh": { "name": "Tinh Anh Dụ Đan", "emoji": "🍢", "price": 120, "note": "Lắp ở /trangbi, dụ yêu thú tinh anh khi lịch luyện" },
     "phu_boss": { "name": "Yêu Vương Dụ Đan", "emoji": "👹", "price": 300, "note": "Lắp ở /trangbi, dụ Yêu Vương khi lịch luyện" },
     "hoi_luc": { "name": "Hồi Lực Đan", "emoji": "🧋", "price": 250, "use": { "will": 50 }, "note": "+50 nghị lực để lịch luyện" },
+    "hoi_linh": { "name": "Hồi Linh Đan", "emoji": "🔹", "price": 60, "energy": 60, "note": "Để trong túi, tự dùng trong trận khi cạn linh lực, +60 linh lực" },
     "huyen_thiet": { "name": "Huyền Thiết", "emoji": "🪨", "sell": 60, "note": "Nhặt khi lịch luyện, dùng nâng cấp trang bị và ô" },
     "linh_chau": { "name": "Linh Khí Châu", "emoji": "🫧", "find": 12, "auto": true, "use": { "qi": 30000 }, "note": "Tự hấp thu ngay, +30.000 linh khí" },
     "bi_tich": { "name": "Bí Tịch", "emoji": "📖", "find": 4, "auto": true, "use": { "book": true }, "note": "Tự lĩnh ngộ một công pháp ngẫu nhiên" },
@@ -118,6 +121,9 @@
     "hon_nguyen_dich": { "name": "Hỗn Nguyên Linh Dịch", "emoji": "🧪", "size": 2, "sell": 200, "find": 3, "note": "Dị vật, dùng để đổi một hệ linh căn" },
     "ngu_sac_thach": { "name": "Ngũ Sắc Thạch", "emoji": "🪩", "size": 2, "sell": 250, "find": 2, "note": "Dị vật, dùng để bổ sung một hệ linh căn" },
     "linh_thao": { "name": "Linh Thảo", "emoji": "🌿", "sell": 80, "find": 40, "note": "Nhặt được, bán lấy linh thạch" },
-    "yeu_dan": { "name": "Yêu Đan", "emoji": "🔮", "sell": 300, "find": 13, "note": "Rơi khi hạ yêu thú, cần để đột phá, bán được linh thạch" }
+    "yeu_dan": { "name": "Yêu Đan", "emoji": "🔮", "sell": 300, "find": 13, "note": "Rơi khi hạ yêu thú, cần để đột phá, bán được linh thạch" },
+    "dia_mach": { "name": "Địa Mạch Linh Nhũ", "emoji": "🏺", "sell": 100, "find": 12, "note": "Thiên tài địa bảo, cần cho phẩm cao của Trúc Cơ và Kim Đan" },
+    "thien_tinh": { "name": "Thiên Tinh Thạch", "emoji": "💠", "sell": 250, "find": 6, "note": "Thiên tài địa bảo, cần cho Thiên đạo Trúc Cơ và Kim Đan từ phẩm 5" },
+    "cuu_khieu": { "name": "Cửu Khiếu Kim Liên", "emoji": "🪷", "sell": 300, "find": 5, "note": "Thiên tài địa bảo, cần cho Kim Đan từ phẩm 7" }
   }
 }

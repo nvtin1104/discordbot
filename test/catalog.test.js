@@ -9,7 +9,8 @@ import { GEAR_GRADES, LURES, SLOTS, STARTER, capacityOf, gearCost, pieceBonus, p
 import { ITEMS, isItem } from '../src/items.js';
 import { fleeChance, willOf } from '../src/journeyStore.js';
 import { PHYSIQUES, luckOf, physiqueBonus } from '../src/physiques.js';
-import { PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, breakthroughLoss, quest, realmCost, speed, tierCost } from '../src/realms.js';
+import { PATHS, REALMS, ROOTS, ROOT_GRADES, STAGES, breakthroughChance, breakthroughLoss, costRate, pathGain, quest, realmCost, speed, tierCost } from '../src/realms.js';
+import { POWERS, POWER_RANKS, POWER_TYPES, focusOf, powerBonus, powerText } from '../src/powers.js';
 import { RECIPES } from '../src/roots.js';
 import { SKILLS, SKILL_TYPES, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
 import { WORLD_LEVELS } from '../src/world.js';
@@ -73,6 +74,28 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
   assert.equal(files['chien-dau'].monsters.length, REALMS.length);
   assert.equal(config.breakthrough.days.length, REALMS.length - 1);
   assert.equal(config.breakthrough.activities.length, REALMS.length - 1);
+  assert.equal(STAGES.length, 4);
+  assert.deepEqual([Object.keys(PATHS.truc_co).length, Object.keys(PATHS.kim_dan).length], [3, 9]);
+  assert.deepEqual(REALMS.map(({ paths }) => paths ?? null).filter(Boolean), ['truc_co', 'kim_dan']);
+  for (const [name, table] of Object.entries(PATHS)) {
+    const grades = Object.values(table);
+    for (const [index, { items, ...path }] of grades.entries()) {
+      for (const item of Object.keys(items)) assert.ok(isItem(item), `${name}: ${item}`);
+      if (!index) continue;
+      for (const key of ['qi', 'cost', 'speed', 'hp', 'attack', 'defense', 'carry']) assert.ok(path[key] > grades[index - 1][key], `${name} ${key}`);
+      assert.ok(path.chance < grades[index - 1].chance, name);
+    }
+  }
+  for (const item of config.breakthrough.lostItems) assert.ok(isItem(item), item);
+  for (const item of Object.keys(config.journey.treasures)) assert.ok(isItem(item), item);
+  for (const [index, { stats }] of REALMS.entries()) if (index) assert.ok(stats.hp > REALMS[index - 1].stats.hp);
+  assert.ok(Object.keys(POWERS).length >= REALMS.length - 1); // đủ để không trùng
+  for (const [key, { type, bonus, effect }] of Object.entries(POWERS)) {
+    known(type, POWER_TYPES, key);
+    assert.ok(type === 'buff' ? bonus && !effect : effect && !bonus, key);
+    assert.doesNotMatch(powerText({ key, rank: 0 }), /undefined|NaN/);
+  }
+  assert.ok(ITEMS.hoi_linh.energy >= Math.max(...Object.values(SKILL_TYPES).map(({ cost }) => cost ?? 0))); // một viên luôn đủ tung kỹ năng
   assert.equal(ROOTS.length, Object.keys(ELEMENTS).length);
 });
 
@@ -92,18 +115,19 @@ test('công thức: khớp với mã', () => {
   };
 
   const row = person({
-    realm: 2, qi: tierCost(2, 1) + tierCost(2, 2), root: 3, root_grade: 1, elements: 0b11000, physique: 'hoa_thanh', technique: 'hoa_1',
+    realm: 2, qi: tierCost(2, 1, 1.05) + tierCost(2, 2, 1.05), root: 3, root_grade: 1, elements: 0b11000, physique: 'hoa_thanh', technique: 'hoa_1',
     technique_exp: expOf(4), ngo_tinh: 3, can_cot: 4, khi_van: 5, the_phach: 6, dao_speed: 12, dao_hp: 25, dao_attack: 15, dao_defense: 7,
-    fails: 2, boost: 0, guard: 0, debuff_speed: 0, debuff_combat: 0, passives: [], skills: [],
+    fails: 2, boost: 0, guard: 0, debuff_speed: 0, debuff_combat: 0, passives: [], skills: [], technique_at: 0,
+    truc_co: 2, kim_dan: 0, powers: [{ key: 'thon_linh', rank: 1, realm: 1 }, { key: 'kim_cuong', rank: 2, realm: 2 }],
   });
   const technique = bonusOf('hoa_1', row.elements, row.technique_exp);
   const physique = physiqueBonus(row);
 
   // Tu luyện
-  same('tuLuyen.linhKhiTang', { canhGioi: 3, tang: 5 }, tierCost(3, 5));
+  same('tuLuyen.linhKhiTang', { canhGioi: 3, tang: 5, canCo: 1.4 }, tierCost(3, 5, 1.4));
   const pace = {
     canhGioi: 2, linhCan: ROOTS[3].speed, phamLinhCan: ROOT_GRADES[1].speed, daoTam: 12,
-    congPhap: technique.speed, theChat: physique.speed, chiSo: 3, dan: 0, tauHoa: 1,
+    congPhap: technique.speed, theChat: physique.speed, thanThong: powerBonus(row, 'speed'), chiSo: 3, dan: 0, tauHoa: 1,
   };
   same('tuLuyen.tocDo', pace, speed(row, NOW, 'chat'));
   same(
@@ -113,14 +137,21 @@ test('công thức: khớp với mã', () => {
   );
 
   // Đột phá
-  const chance = { canhGioi: 2, capDotPha: PATHS.dia.chance, thatBai: 2, khiVan: 5, phaChuong: 0 };
-  same('dotPha.tiLe', chance, breakthroughChance(row, 'dia'));
-  same('dotPha.tiLe', { ...chance, phaChuong: ITEMS.pha_chuong.chance }, breakthroughChance({ ...row, boost: 1 }, 'dia'));
-  const loss = { linhKhiCanhGioi: realmCost(2), thePhach: 6, hoMach: 1 };
+  const chance = { canhGioi: 2, capDotPha: PATHS.thuong.thuong.chance, thatBai: 2, khiVan: 5, phaChuong: 0 };
+  same('dotPha.tiLe', chance, breakthroughChance(row, 'thuong'));
+  same('dotPha.tiLe', { ...chance, phaChuong: ITEMS.pha_chuong.chance }, breakthroughChance({ ...row, boost: 1 }, 'thuong'));
+  const loss = { linhKhiCanhGioi: realmCost(2, costRate(row)), thePhach: 6, hoMach: 1 };
   same('dotPha.linhKhiMat', loss, breakthroughLoss(row));
   same('dotPha.linhKhiMat', { ...loss, hoMach: ITEMS.ho_mach.keep }, breakthroughLoss({ ...row, guard: 1 }));
   const { messages, messagesStep } = config.breakthrough;
   same('dotPha.yeuCau', { goc: messages, canhGioi: 2, buoc: messagesStep }, quest(2).messages);
+
+  // Thần thông
+  assert.equal(costRate(row), 1 + PATHS.truc_co.dia.cost);
+  same('thanThong.thuongDotPha', { goc: PATHS.thuong.thuong.hp, carryTrucCo: 0.2, carryKimDan: 1 }, pathGain({ ...row, kim_dan: 9 }, 'thuong').hp);
+  same('thanThong.chuyenTam', { cap: 4, ngay: 12 }, focusOf(row, NOW, NOW - 12 * 86_400_000));
+  same('thanThong.chuyenTam', { cap: 4, ngay: 3 }, focusOf({ ...row, technique_at: NOW - 3 * 86_400_000 + config.technique.switchMs }, NOW, 1));
+  same('thanThong.tacDung', { goc: POWERS.kim_cuong.bonus.hp, rate: POWER_RANKS[2].rate }, powerBonus(row, 'hp'));
 
   // Công pháp, kỹ năng, thể chất
   same('congPhap.thuanThuc', { cap: 4 }, expOf(4));
@@ -137,26 +168,30 @@ test('công thức: khớp với mã', () => {
 
   // Chiến đấu
   const worn = (key) => row.gear.reduce((sum, item) => sum + (pieceBonus(row, item)[key] ?? 0), 0);
-  const heSoCanhGioi = calc('chienDau.heSoCanhGioi', { canhGioi: 2, tang: 3 });
+  const heSoCanhGioi = calc('chienDau.heSoCanhGioi', { tang: 3, ky: 0 });
+  const { stats } = REALMS[2];
   checked.add('chienDau.heSoCanhGioi');
   const me = fighter(row, NOW);
   const stat = { heSoCanhGioi, tamMa: 1 };
-  same('chienDau.chiSo', { ...stat, goc: config.combat.hp, diem: 6, congThem: 25 + technique.hp + physique.hp + worn('hp') }, me.hp);
-  const attack = { ...stat, goc: config.combat.attack, diem: 3, congThem: 15 + technique.attack + physique.attack + worn('attack') };
+  same('chienDau.chiSo', { ...stat, goc: stats.hp, diem: 6, congThem: 25 + technique.hp + physique.hp + powerBonus(row, 'hp') + worn('hp') }, me.hp);
+  const attack = { ...stat, goc: stats.attack, diem: 3, congThem: 15 + technique.attack + physique.attack + worn('attack') };
   same('chienDau.chiSo', attack, me.attack);
   same('chienDau.chiSo', { ...attack, tamMa: config.woe.combat }, fighter({ ...row, debuff_combat: NOW + 1 }, NOW).attack);
   same('chienDau.chiMang', { khiVan: 5, congThem: physique.crit }, me.crit);
   same('chienDau.tocDanh', { congThem: physique.haste + worn('haste') }, me.haste);
+  same('chienDau.linhLuc', { canhGioi: 2, ngoTinh: 3, congThem: technique.energy }, me.energy);
+  same('chienDau.neDon', { khiVan: 5, congThem: technique.dodge + worn('dodge') }, me.dodge);
+  same('chienDau.giamThuong', { canCot: 4, congThem: technique.guard + worn('guard') }, me.guard);
   same('chienDau.chienLuc', { cong: me.attack, thu: me.defense, hp: me.hp, tocDanh: me.haste }, powerOf(me));
   const beast = config.journey.kinds.tinhanh;
-  same('chienDau.yeuThu', { goc: config.combat.attack, heSoCanhGioi, power: beast.power }, monster(row, 'tinhanh', () => 0).attack);
+  same('chienDau.yeuThu', { goc: stats.attack, heSoCanhGioi, power: beast.power }, monster(row, 'tinhanh', () => 0).attack);
   // Người đầu dùng kỹ năng khắc hệ, người sau chỉ đánh thường. random 0,5 thì không dao động và không chí mạng.
   const first = { hp: 9999, attack: 100, defense: 40, crit: 0, haste: 200, element: 'hoa', skills: [{ name: 'A', cooldown: 1, power: 1.4, pierce: 0.4 }] };
-  const second = { hp: 9999, attack: 90, defense: 55, crit: 1, element: 'kim' };
+  const second = { hp: 9999, attack: 90, defense: 55, crit: 1, guard: 0.2, element: 'kim' };
   const { log } = fight(first, second, () => 0.5);
-  const hit = { cong: 100, thu: 55, daoDong: 1, chiMang: 1, kyNang: 1.4, khacHe: config.combat.counter, xuyenThu: 0.4 };
+  const hit = { cong: 100, thu: 55, daoDong: 1, chiMang: 1, kyNang: 1.4, khacHe: config.combat.counter, xuyenThu: 0.4, giamThuong: 0.2 };
   same('chienDau.satThuong', hit, log.find(({ side }) => side === 0).damage);
-  const back = { cong: 90, thu: 40, daoDong: 1, chiMang: config.combat.critDamage, kyNang: 1, khacHe: 1, xuyenThu: 0 };
+  const back = { cong: 90, thu: 40, daoDong: 1, chiMang: config.combat.critDamage, kyNang: 1, khacHe: 1, xuyenThu: 0, giamThuong: 0 };
   same('chienDau.satThuong', back, log.find(({ side }) => side === 1).damage);
 
   // Trang bị

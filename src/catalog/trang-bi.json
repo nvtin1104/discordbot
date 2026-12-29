@@ -21,7 +21,7 @@
       "name": "Y phục",
       "emoji": "🥋",
       "size": 5,
-      "bonus": { "defense": 3, "hp": 3 },
+      "bonus": { "defense": 3, "hp": 3, "guard": 0.6 },
       "names": ["Vải Thô Y", "Thanh Vân Bào", "Huyền Giáp Y", "Địa Long Giáp", "Cửu Thiên Tiên Y"]
     },
     "mu": {
@@ -35,7 +35,7 @@
       "name": "Giày",
       "emoji": "👟",
       "size": 3,
-      "bonus": { "haste": 1.5 },
+      "bonus": { "haste": 1.5, "dodge": 0.6 },
       "names": ["Giày Cỏ", "Khinh Vân Hài", "Truy Phong Hài", "Đạp Địa Ngoa", "Lăng Thiên Ngoa"]
     },
     "nhan": {

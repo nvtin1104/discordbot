@@ -1,9 +1,10 @@
 {
   "moTa": "Cảnh giới, tầng và đột phá.",
   "chuThich": {
-    "realms": "Từ thấp đến cao. pill: đan bắt buộc để đột phá LÊN cảnh giới đó",
+    "realms": "Từ thấp đến cao. pill: đan bắt buộc để đột phá LÊN cảnh giới đó. stats: chỉ số cơ bản ở tầng 1. paths: bảng phẩm cấp khi đột phá lên cảnh giới đó, không ghi thì là thuong",
     "tiers": "Số tầng mỗi cảnh giới",
-    "paths": "Cấp đột phá. qi: linh khí tiêu hao so với yêu cầu gốc. activities: số loại hoạt động phải làm thêm. chance: cộng vào tỉ lệ thành công. Còn lại là thưởng vĩnh viễn, speed, hp, attack, defense tính theo %",
+    "stages": "Các kỳ trong mỗi tầng, chia đều linh khí của tầng",
+    "paths": "Chỉ Trúc Cơ (3 loại) và Kim Đan (9 phẩm, 1-3 Nhân, 4-6 Địa, 7-9 Thiên) chia phẩm cấp. Thứ tự từ thấp đến cao được lưu trong dữ liệu, không được đổi. qi: linh khí tiêu hao so với cả cảnh giới. cost: phần linh khí mọi tầng về sau cần thêm. activities: số loại hoạt động phải làm thêm. chance: cộng vào tỉ lệ thành công. items: thiên tài địa bảo và đan cần thêm ngoài đan của cảnh giới. fortune: tỉ lệ gặp cơ duyên thể chất, linh căn. speed, hp, attack, defense: % thưởng vĩnh viễn. carry: phần thưởng thêm cho mọi lần đột phá thường về sau",
     "settings.baseQi": "Linh khí của Luyện Khí tầng 1",
     "settings.oldQiRate": "Dữ liệu có từ trước khi tăng độ khó được nhân linh khí một lần theo hệ số này. Đừng đổi khi chỉnh baseQi",
     "settings.growth": "Mỗi cảnh giới cần gấp bao nhiêu lần cảnh giới trước",
@@ -12,6 +13,7 @@
     "settings.tierPoints": "Linh thạch mỗi tầng, nhân với thứ tự cảnh giới",
     "settings.announceTiers": "Các tầng được báo ra kênh",
     "breakthrough": "Hoạt động tính từ lúc viên mãn; điểm săn yêu và tỉ thí tính từ lúc vào cảnh giới. Tên có Step là phần cộng thêm cho mỗi cảnh giới",
+    "breakthrough.lostItems": "Đan bị mất cùng đan của cảnh giới khi thất bại, thiên tài địa bảo thì giữ lại",
     "breakthrough.minutes": "Phút treo voice",
     "breakthrough.talk": "Phút mở mic trong voice có từ 2 người",
     "breakthrough.live": "Phút Go Live hoặc bật camera",
@@ -27,36 +29,41 @@
     "breakthrough.points": "Linh thạch thưởng, nhân với thứ tự cảnh giới mới"
   },
   "realms": [
-    { "name": "Luyện Khí", "world": "Nhân giới" },
-    { "name": "Trúc Cơ", "world": "Nhân giới", "pill": "truc_co" },
-    { "name": "Kim Đan", "world": "Nhân giới", "pill": "ket_dan" },
-    { "name": "Nguyên Anh", "world": "Nhân giới", "pill": "ket_anh" },
-    { "name": "Hóa Thần", "world": "Nhân giới", "pill": "hoa_than" },
-    { "name": "Luyện Hư", "world": "Linh giới", "pill": "pha_hu" },
-    { "name": "Hợp Thể", "world": "Linh giới", "pill": "hop_the" },
-    { "name": "Đại Thừa", "world": "Linh giới", "pill": "dai_thua" },
-    { "name": "Độ Kiếp", "world": "Linh giới", "pill": "do_kiep" },
-    { "name": "Chân Tiên", "world": "Tiên giới", "pill": "phi_thang" },
-    { "name": "Kim Tiên", "world": "Tiên giới", "pill": "tien_dan" },
-    { "name": "Đại La", "world": "Tiên giới", "pill": "tien_dan" },
-    { "name": "Đạo Tổ", "world": "Tiên giới", "pill": "tien_dan" }
+    { "name": "Luyện Khí", "world": "Nhân giới", "stats": { "hp": 500, "attack": 60, "defense": 40 } },
+    { "name": "Trúc Cơ", "world": "Nhân giới", "pill": "truc_co", "paths": "truc_co", "stats": { "hp": 750, "attack": 90, "defense": 60 } },
+    { "name": "Kim Đan", "world": "Nhân giới", "pill": "ket_dan", "paths": "kim_dan", "stats": { "hp": 1125, "attack": 135, "defense": 90 } },
+    { "name": "Nguyên Anh", "world": "Nhân giới", "pill": "ket_anh", "stats": { "hp": 1688, "attack": 203, "defense": 135 } },
+    { "name": "Hóa Thần", "world": "Nhân giới", "pill": "hoa_than", "stats": { "hp": 2531, "attack": 304, "defense": 203 } },
+    { "name": "Luyện Hư", "world": "Linh giới", "pill": "pha_hu", "stats": { "hp": 3797, "attack": 456, "defense": 304 } },
+    { "name": "Hợp Thể", "world": "Linh giới", "pill": "hop_the", "stats": { "hp": 5695, "attack": 683, "defense": 456 } },
+    { "name": "Đại Thừa", "world": "Linh giới", "pill": "dai_thua", "stats": { "hp": 8543, "attack": 1025, "defense": 683 } },
+    { "name": "Độ Kiếp", "world": "Linh giới", "pill": "do_kiep", "stats": { "hp": 12814, "attack": 1538, "defense": 1025 } },
+    { "name": "Chân Tiên", "world": "Tiên giới", "pill": "phi_thang", "stats": { "hp": 19222, "attack": 2307, "defense": 1538 } },
+    { "name": "Kim Tiên", "world": "Tiên giới", "pill": "tien_dan", "stats": { "hp": 28833, "attack": 3460, "defense": 2307 } },
+    { "name": "Đại La", "world": "Tiên giới", "pill": "tien_dan", "stats": { "hp": 43249, "attack": 5190, "defense": 3460 } },
+    { "name": "Đạo Tổ", "world": "Tiên giới", "pill": "tien_dan", "stats": { "hp": 64873, "attack": 7785, "defense": 5190 } }
   ],
   "tiers": 12,
-  "stages": ["sơ kỳ", "trung kỳ", "hậu kỳ", "đỉnh phong"],
+  "stages": ["sơ kỳ", "trung kỳ", "hậu kỳ", "viên mãn"],
   "paths": {
-    "nhan": { "name": "Nhân đạo", "emoji": "🌱", "qi": 1, "activities": 0, "chance": 0, "potential": 3, "speed": 0, "hp": 5, "attack": 3, "defense": 3 },
-    "dia": { "name": "Địa đạo", "emoji": "⛰️", "qi": 1.5, "activities": 0, "chance": -0.1, "potential": 5, "speed": 5, "hp": 12, "attack": 8, "defense": 8 },
-    "thien": {
-      "name": "Thiên đạo",
-      "emoji": "⚡",
-      "qi": 2.2,
-      "activities": 1,
-      "chance": -0.2,
-      "potential": 8,
-      "speed": 12,
-      "hp": 25,
-      "attack": 15,
-      "defense": 15
+    "truc_co": {
+      "nhan": { "name": "Nhân đạo Trúc Cơ", "label": "Nhân đạo", "emoji": "🌱", "qi": 1, "cost": 0, "activities": 0, "chance": 0, "potential": 3, "speed": 2, "hp": 5, "attack": 3, "defense": 3, "carry": 0, "fortune": 0, "items": {} },
+      "dia": { "name": "Địa đạo Trúc Cơ", "label": "Địa đạo", "emoji": "⛰️", "qi": 1.5, "cost": 0.05, "activities": 0, "chance": -0.1, "potential": 5, "speed": 5, "hp": 12, "attack": 8, "defense": 8, "carry": 0.2, "fortune": 0.1, "items": { "dia_mach": 1 } },
+      "thien": { "name": "Thiên đạo Trúc Cơ", "label": "Thiên đạo", "emoji": "⚡", "qi": 2.2, "cost": 0.12, "activities": 1, "chance": -0.2, "potential": 8, "speed": 12, "hp": 25, "attack": 15, "defense": 15, "carry": 0.5, "fortune": 0.2, "items": { "dia_mach": 2, "thien_tinh": 1, "ngung_nguyen": 1 } }
+    },
+    "kim_dan": {
+      "p1": { "name": "Kim Đan phẩm 1 (Nhân)", "label": "Phẩm 1", "emoji": "🌱", "qi": 1, "cost": 0, "activities": 0, "chance": 0, "potential": 3, "speed": 2, "hp": 6, "attack": 4, "defense": 4, "carry": 0, "fortune": 0, "items": {} },
+      "p2": { "name": "Kim Đan phẩm 2 (Nhân)", "label": "Phẩm 2", "emoji": "🌱", "qi": 1.15, "cost": 0.02, "activities": 0, "chance": -0.02, "potential": 3, "speed": 4, "hp": 9, "attack": 6, "defense": 6, "carry": 0.05, "fortune": 0, "items": { "dia_mach": 1 } },
+      "p3": { "name": "Kim Đan phẩm 3 (Nhân)", "label": "Phẩm 3", "emoji": "🌱", "qi": 1.3, "cost": 0.04, "activities": 0, "chance": -0.04, "potential": 4, "speed": 6, "hp": 12, "attack": 8, "defense": 8, "carry": 0.1, "fortune": 0, "items": { "dia_mach": 1, "ngung_nguyen": 1 } },
+      "p4": { "name": "Kim Đan phẩm 4 (Địa)", "label": "Phẩm 4", "emoji": "⛰️", "qi": 1.5, "cost": 0.07, "activities": 0, "chance": -0.07, "potential": 5, "speed": 9, "hp": 17, "attack": 11, "defense": 11, "carry": 0.2, "fortune": 0.05, "items": { "dia_mach": 2, "ngung_nguyen": 1 } },
+      "p5": { "name": "Kim Đan phẩm 5 (Địa)", "label": "Phẩm 5", "emoji": "⛰️", "qi": 1.7, "cost": 0.1, "activities": 0, "chance": -0.1, "potential": 5, "speed": 12, "hp": 22, "attack": 14, "defense": 14, "carry": 0.3, "fortune": 0.08, "items": { "dia_mach": 2, "thien_tinh": 1, "ngung_nguyen": 1 } },
+      "p6": { "name": "Kim Đan phẩm 6 (Địa)", "label": "Phẩm 6", "emoji": "⛰️", "qi": 1.95, "cost": 0.14, "activities": 0, "chance": -0.13, "potential": 6, "speed": 15, "hp": 28, "attack": 18, "defense": 18, "carry": 0.4, "fortune": 0.1, "items": { "dia_mach": 3, "thien_tinh": 1, "ngung_nguyen": 2 } },
+      "p7": { "name": "Kim Đan phẩm 7 (Thiên)", "label": "Phẩm 7", "emoji": "⚡", "qi": 2.25, "cost": 0.18, "activities": 1, "chance": -0.17, "potential": 7, "speed": 19, "hp": 36, "attack": 23, "defense": 23, "carry": 0.55, "fortune": 0.15, "items": { "dia_mach": 3, "thien_tinh": 1, "cuu_khieu": 1, "ngung_nguyen": 2 } },
+      "p8": { "name": "Kim Đan phẩm 8 (Thiên)", "label": "Phẩm 8", "emoji": "⚡", "qi": 2.6, "cost": 0.23, "activities": 1, "chance": -0.21, "potential": 8, "speed": 24, "hp": 46, "attack": 29, "defense": 29, "carry": 0.75, "fortune": 0.2, "items": { "dia_mach": 3, "thien_tinh": 2, "cuu_khieu": 1, "ngung_nguyen": 3 } },
+      "p9": { "name": "Kim Đan phẩm 9 (Thiên)", "label": "Phẩm 9", "emoji": "⚡", "qi": 3, "cost": 0.3, "activities": 1, "chance": -0.25, "potential": 10, "speed": 30, "hp": 60, "attack": 36, "defense": 36, "carry": 1, "fortune": 0.25, "items": { "dia_mach": 4, "thien_tinh": 2, "cuu_khieu": 2, "ngung_nguyen": 3 } }
+    },
+    "thuong": {
+      "thuong": { "name": "Đột phá", "label": "Đột phá", "emoji": "✨", "qi": 1, "cost": 0, "activities": 0, "chance": 0, "potential": 4, "speed": 3, "hp": 8, "attack": 5, "defense": 5, "carry": 0, "fortune": 0.05, "items": {} }
     }
   },
   "settings": {
@@ -69,6 +76,7 @@
     "announceTiers": [4, 7, 10]
   },
   "breakthrough": {
+    "lostItems": ["ngung_nguyen"],
     "messages": 100,
     "messagesStep": 50,
     "minutes": 240,

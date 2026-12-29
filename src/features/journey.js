@@ -55,7 +55,7 @@ export function createJourney({ store, api, report }) {
   }
 
   /** Kết quả một trận đánh. */
-  function battleLines({ me, enemy, left, rounds, win, points, grant, loot, gear, kills, dead, saved, broken = [] }) {
+  function battleLines({ me, enemy, left, rounds, win, points, grant, loot, gear, kills, dead, saved, used, broken = [] }) {
     const lines = [
       `**${enemy.name}** (${power(enemy)})`,
       `\nBạn: ${healthBar(left[0], me.hp)}`,
@@ -79,6 +79,7 @@ export function createJourney({ store, api, report }) {
         `😵 Bạn thua và bị thương, mất thêm ${config.journey.lostWill} nghị lực, trang bị mòn đi.`,
       );
     }
+    if (used) lines.push(`${itemLabel('hoi_linh')} đã tự dùng **${used}** viên khi cạn linh lực.`);
     if (broken.length) lines.push(`🔧 Đã hỏng: ${broken.join(', ')}. Sửa ở \`/trangbi\`.`);
     return lines;
   }

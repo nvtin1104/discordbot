@@ -1,5 +1,6 @@
 import realms from './catalog/canh-gioi.json' with { type: 'json' };
 import battle from './catalog/chien-dau.json' with { type: 'json' };
+import powers from './catalog/than-thong.json' with { type: 'json' };
 import techniques from './catalog/cong-phap.json' with { type: 'json' };
 import skills from './catalog/ky-nang.json' with { type: 'json' };
 import fortunes from './catalog/ky-ngo.json' with { type: 'json' };
@@ -35,6 +36,7 @@ export const config = {
   combat: battle.settings,
   technique: techniques.settings,
   skill: skills.settings,
+  power: powers.settings,
   root: roots.settings,
   physique: physiques.settings,
   fortune: fortunes.fortune,

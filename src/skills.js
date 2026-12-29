@@ -2,7 +2,7 @@ import catalog from './catalog/ky-nang.json' with { type: 'json' };
 import { config } from './config.js';
 import { ELEMENTS, TECHNIQUES, levelOf } from './techniques.js';
 
-/** Loại kỹ năng. `cooldown` là số lượt của mình giữa hai lần tung. Bị động có tác dụng ngay khi học, không chiếm ô. */
+/** Loại kỹ năng. `cooldown` là số lượt của mình giữa hai lần tung, `cost` là linh lực mỗi lần tung. Bị động có tác dụng ngay khi học, không chiếm ô. */
 export const SKILL_TYPES = catalog.types;
 /**
  * Mọi kỹ năng. Khóa được lưu trong cơ sở dữ liệu, không được đổi. `power` nhân sát thương của đòn đó.
@@ -47,6 +47,7 @@ export function skillAt(key, level) {
   return {
     name: base.name,
     cooldown: SKILL_TYPES[base.type].cooldown,
+    cost: SKILL_TYPES[base.type].cost,
     ...Object.fromEntries(SCALED.filter((name) => base[name]).map((name) => [name, base[name] * rate])),
   };
 }
@@ -57,7 +58,7 @@ export function skillText(key, level = 1) {
   if (isPassive(key)) {
     return Object.entries(SKILLS[key].bonus).map(([name, value]) => `+${value}% ${BONUS[name]}`).join(', ');
   }
-  const { power, pierce, heal, shield, slow, burn, cooldown } = skillAt(key, level);
+  const { power, pierce, heal, shield, slow, burn, cooldown, cost } = skillAt(key, level);
   return [
     `sát thương ×${power.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}`,
     pierce && `bỏ qua ${percent(pierce)} thủ`,
@@ -65,6 +66,7 @@ export function skillText(key, level = 1) {
     shield && `khiên ${percent(shield)} HP`,
     slow && `giảm ${percent(slow)} tốc đánh địch`,
     burn && `đốt ${percent(burn)} công mỗi lượt`,
+    `tốn ${cost} linh lực`,
     `hồi chiêu ${cooldown} lượt`,
   ].filter(Boolean).join(', ');
 }

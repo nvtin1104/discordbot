@@ -10,7 +10,7 @@ export const elementsOf = (elements) => Object.keys(ELEMENTS).filter((_, index) 
 export const GRADES = catalog.grades;
 /** Tác dụng gốc theo hệ, tính bằng %. */
 const BASE = catalog.base;
-const EFFECTS = ['speed', 'attack', 'defense', 'hp'];
+const EFFECTS = ['speed', 'attack', 'defense', 'hp', 'energy', 'dodge', 'guard'];
 export const DEFAULT_TECHNIQUE = catalog.defaultTechnique;
 
 /** Mọi công pháp. `skill` là kỹ năng học kèm, xem skills.js. Khóa được lưu trong cơ sở dữ liệu, không được đổi. */
@@ -40,7 +40,7 @@ export function fitOf(key, elements) {
   return 1 + (keys.length - size) * config.technique.pureBonus;
 }
 
-/** Tác dụng (%) của một công pháp với linh căn và thuần thục cho trước: { speed, attack, defense, hp }. */
+/** Tác dụng (%) của một công pháp với linh căn và thuần thục cho trước, theo các khóa trong EFFECTS. */
 export function bonusOf(key, elements, exp) {
   const { element, grade } = TECHNIQUES[key];
   const rate =

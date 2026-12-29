@@ -47,7 +47,7 @@ export function createFortune({ store, api, sendNear }) {
             `Thể chất: ${physiqueLine(person)}`,
             `Linh căn: ${rootLine(person)}`,
             '\nThể chất theo hệ mạnh ×1,3 khi trùng hệ với cả linh căn và công pháp, ×0,7 khi không trùng thứ nào.',
-            'Thể chất và linh căn mới đến từ cơ duyên, bí cảnh, đột phá bằng Địa đạo hoặc Thiên đạo.',
+            'Thể chất và linh căn mới đến từ cơ duyên, bí cảnh, đột phá, căn cơ càng cao càng dễ gặp.',
           ].join('\n'),
         },
         ...offers.map((offer, index) => ({

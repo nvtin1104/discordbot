@@ -76,7 +76,7 @@ Cập nhật sau khi dùng thử, thay cho cách bốc ngẫu nhiên ban đầu:
 |---|---|
 | Mỗi lần gặp cơ duyên riêng khi chat hoặc voice | 4% |
 | Mỗi người qua bí cảnh | 5% |
-| Đột phá bằng Địa đạo / Thiên đạo | 10% / 20% |
+| Đột phá | 0–25% theo phẩm cấp (`fortune` ở canh-gioi.json) |
 
 - Trúng thì một nửa là thể chất, một nửa là linh căn.
 - Phẩm thể chất: Linh 80%, Thánh 18,5%, Thần 1,5%.
@@ -122,7 +122,7 @@ Số khởi điểm của kỹ năng chính, đã mô phỏng (mục 6):
 |---|---|---|
 | Kim | ×1,4 | Bỏ qua 40% thủ |
 | Mộc | ×1,1 | Hồi 4% HP tối đa |
-| Thủy | ×1,35 | Giảm 10% tốc đánh đối thủ trong 2 lượt |
+| Thủy | ×1,4 | Giảm 10% tốc đánh đối thủ trong 2 lượt |
 | Hỏa | ×1,1 | Đốt 14% công mỗi lượt, 3 lượt |
 | Thổ | ×1,1 | Khiên 4,5% HP tối đa |
 | Vô hệ | ×1,6 | Không |

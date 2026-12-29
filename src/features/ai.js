@@ -2,10 +2,10 @@ import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { GEAR_GRADES, SLOTS } from '../gear.js';
 import { ITEMS } from '../items.js';
-import { PATHS, REALMS, ROOT_GRADES, STATS, TIERS, quest, realmName, rootLabel, tierFromQi } from '../realms.js';
+import { PATHS, REALMS, ROOT_GRADES, STATS, STAGES, TIERS, progressOf, quest, realmName, rootLabel } from '../realms.js';
 import { physiqueLabel } from '../physiques.js';
 import { RECIPES } from '../roots.js';
-import { SKILLS } from '../skills.js';
+import { SKILLS, SKILL_TYPES } from '../skills.js';
 import { TECHNIQUES, levelOf } from '../techniques.js';
 import { WORLD_LEVELS } from '../world.js';
 import { button, row } from './api.js';
@@ -88,13 +88,16 @@ function rules() {
   });
   const goods = Object.values(ITEMS).filter(({ price, use }) => price && use);
   return [
-    `Mỗi cảnh giới có ${TIERS} tầng. Viên mãn tầng ${TIERS} rồi mới được /dotpha, cần đủ mọi điều kiện sau (giá đan tính bằng linh thạch, mua ở /cuahang). Để lên:`,
+    `Mỗi cảnh giới có ${TIERS} tầng, mỗi tầng chia ${STAGES.join(', ')}. Viên mãn tầng ${TIERS} rồi mới được /dotpha, cần đủ mọi điều kiện sau (giá đan tính bằng linh thạch, mua ở /cuahang). Để lên:`,
     ...needs,
     'Hoạt động chỉ tính từ lúc viên mãn. Điểm săn yêu và tỉ thí tính từ lúc vào cảnh giới.',
-    `Cấp đột phá: ${Object.values(PATHS)
-      .map(({ name, qi, activities }) => `${name} cần ×${qi} linh khí${activities ? ` và thêm ${activities} hoạt động` : ''}`)
-      .join('; ')}. Cấp cao khó hơn nhưng thưởng vĩnh viễn nhiều hơn.`,
-    `Đột phá thất bại mất ${b.loss * 100}% linh khí của cảnh giới và viên đan, không tụt cảnh giới, chờ ${durationText(b.waitMs)}.`,
+    `Chỉ Trúc Cơ và Kim Đan chia phẩm cấp, tự chọn ở /dotpha khi đủ điều kiện: ${[PATHS.truc_co, PATHS.kim_dan]
+      .flatMap((table) => Object.values(table))
+      .map(({ name, qi, activities, items }) => `${name} cần ${[`×${qi} linh khí`, ...Object.entries(items).map(([item, count]) => `${count} ${ITEMS[item].name}`), ...(activities ? [`thêm ${activities} hoạt động`] : [])].join(', ')}`)
+      .join('; ')}. Phẩm cao khó hơn, mọi tầng về sau tốn thêm linh khí, nhưng cộng chỉ số và tốc độ nhiều hơn, kể cả cho các lần đột phá sau.`,
+    `Thiên tài địa bảo (${Object.keys(journey.treasures).map((item) => ITEMS[item].name).join(', ')}) rơi khi lịch luyện, hạ yêu thú tinh anh hoặc Yêu Vương, gặp cơ duyên và bí cảnh. ${ITEMS.ngung_nguyen.name} mua ở /cuahang.`,
+    `Mỗi lần đột phá thành công lĩnh ngộ một thần thông ngẫu nhiên, loại bị động hoặc tăng chỉ số, xem ở /hoso. Trúc Cơ và Kim Đan phẩm càng cao thì thần thông càng mạnh; cảnh giới khác thì theo cảnh giới và chuyên tâm (cấp công pháp chủ tu, thời gian không đổi công pháp).`,
+    `Đột phá thất bại mất ${b.loss * 100}% linh khí của cảnh giới và đan dược, giữ thiên tài địa bảo, không tụt cảnh giới, chờ ${durationText(b.waitMs)}.`,
     `Linh khí: nhắn tin ${message.minQi}-${message.maxQi} (mỗi phút 1 lần), voice ${voice.qiPerMinute} mỗi phút (một mình hoặc tắt tiếng thì một nửa), điểm danh ${attendance.qi}. Nhân với tốc độ tu luyện.`,
     `Cấp thế giới (/thegioi): linh khí ai nhận được cũng góp cho thế giới, đủ mốc thì lên cấp, cả máy chủ được thêm linh khí và người hoạt động trong ${durationText(config.worldLevel.activeMs)} gần nhất được thưởng linh thạch, vật phẩm. Các cấp: ${WORLD_LEVELS.map(({ name, qi, speed }, index) => `${index + 1}. ${name} (${number(qi)} linh khí, +${speed}%)`).join('; ')}.`,
     `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. /pk mỗi cặp tính 1 trận mỗi ngày.`,
@@ -103,8 +106,9 @@ function rules() {
     `Sự kiện nhóm tự hiện khi có người chat, bấm nút để tham gia, hết giờ thì chia thưởng: cơ duyên (${durationText(drop.openMs)}) chia theo khí vận, vật phẩm thì bốc thăm một người; bí cảnh (${durationText(secretRealm.openMs)}) chia theo chiến lực, càng đông càng dễ; yêu thú tập kích (${durationText(raid.openMs)}) thắng thì chia thưởng, thua hoặc không ai đánh thì mất linh khí.`,
     `Kiếp nạn ngẫu nhiên khi chat hoặc treo voice: tẩu hỏa nhập ma (mất linh khí, giảm tốc độ), tâm ma (giảm công thủ), yêu thú đánh lén. Có thể tụt tầng, không tụt cảnh giới, mất tối đa ${woe.maxLostShare * 100}% linh khí cảnh giới mỗi ngày. ${ITEMS.ho_than.name} (${ITEMS.ho_than.price}) trong túi tự chặn một lần.`,
     `Công pháp (/congphap): ai cũng có ${TECHNIQUES.dan_khi.name}. Có phẩm Hoàng, Huyền, Địa, Thiên và hệ Kim, Mộc, Thủy, Hỏa, Thổ; hợp hệ linh căn thì mạnh hơn, không hợp chỉ được một nửa. Hoàng phẩm mua ${technique.price} linh thạch, phẩm cao học từ Bí Tịch rơi ra ở cơ duyên và bí cảnh. Mỗi lúc chỉ chủ tu một công pháp, đổi lại phải chờ ${durationText(technique.switchMs)}; học công pháp cùng hệ được kế thừa một nửa thuần thục.`,
+    `Linh lực: trong mọi trận đấu, tung kỹ năng tốn linh lực (${Object.values(SKILL_TYPES).filter(({ cost }) => cost).map(({ name, cost }) => `${name} ${cost}`).join(', ')}), mỗi lượt hồi ${config.combat.regen * 100}%. Cạn thì tự dùng ${ITEMS.hoi_linh.name} trong túi (${ITEMS.hoi_linh.price} linh thạch, tối đa ${config.combat.maxPills} viên mỗi trận), hết đan thì chỉ đánh thường. Ngộ tính, công pháp và thần thông tăng linh lực. Né đòn (khí vận, công pháp, giày) tránh hẳn một đòn; giảm thương (căn cốt, công pháp, y phục) bớt sát thương phải chịu.`,
     `Kỹ năng (/kynang): lắp tối đa ${skill.slotLevels.length} ô, mở ở cấp công pháp ${skill.slotLevels.join(', ')}. Phải cùng hệ với công pháp chủ tu hoặc vô hệ. Kim xuyên thủ, Mộc hồi máu, Thủy làm chậm, Hỏa thiêu đốt, Thổ tạo khiên. Kỹ năng chính (${skill.prices.main}) và bị động (${skill.prices.passive}) mua bằng linh thạch, kỹ năng phụ và tuyệt kỹ học từ Ngọc Giản.`,
-    `Thể chất: ai cũng bắt đầu bằng Phàm Thể. Cơ duyên khi chat, bí cảnh, đột phá Địa đạo hoặc Thiên đạo có thể cho đổi thể chất (Linh, Thánh, Thần phẩm) hoặc linh căn, được chọn dung hợp hay từ bỏ trong ${durationText(fortune.openMs)}, xem ở /hoso. Có thể chất tăng tốc đánh, chiến đấu, tu luyện hoặc cơ duyên. Trùng hệ với linh căn và công pháp thì cộng hưởng mạnh hơn. `,
+    `Thể chất: ai cũng bắt đầu bằng Phàm Thể. Cơ duyên khi chat, bí cảnh hoặc đột phá có thể cho đổi thể chất (Linh, Thánh, Thần phẩm) hoặc linh căn, được chọn dung hợp hay từ bỏ trong ${durationText(fortune.openMs)}, xem ở /hoso. Có thể chất tăng tốc đánh, chiến đấu, tu luyện hoặc cơ duyên. Trùng hệ với linh căn và công pháp thì cộng hưởng mạnh hơn. `,
     `Linh căn (/linhcan): ai cũng bắt đầu bằng Tứ linh căn sơ cấp với 4 hệ ngẫu nhiên. Càng ít hệ tu càng nhanh, phẩm cấp ${ROOT_GRADES.map(({ name, speed }) => `${name} ×${speed}`).join(', ')}. Không mua được, chỉ đổi nhờ cơ duyên hoặc phương thuốc: ${Object.values(RECIPES).map(({ name, item, note }) => `${name} (${note}, cần ${ITEMS[item].name})`).join('; ')}. Phương thuốc học từ Đan Phương; Đan Phương và dị vật rơi ở cơ duyên, bí cảnh, Yêu Vương.`,
     `Đan khác: ${goods.map(({ name, price, note }) => `${name} (${price}): ${note}`).join('; ')}.`,
     `Lệnh: ${commandData.map(({ name, description }) => `/${name}: ${description}`).join('; ')}; /xidach: Chơi xì dách với nhà cái.`,
@@ -138,7 +142,7 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
       `Thế giới: cấp ${world.level} ${WORLD_LEVELS[world.level - 1].name}, đã có ${number(world.qi)} linh khí.`,
       `Sự kiện đang chạy: ${boost ? `linh khí ×${boost.rate}, còn ${durationText(boost.ends_at - now)}` : 'không có'}.`,
       `Dự đoán chưa có kết quả: ${pending.map(({ question, options, status }) => `${oneLine(question, 200)} [${options.map((name) => oneLine(name, 80)).join(' / ')}] (${status === 'open' ? 'đang mở' : 'đã đóng'})`).join('; ') || 'không có'}.`,
-      `Top cảnh giới: ${cultivators.map((item, i) => `${i + 1}. <@${item.user_id}> ${realmName(item.realm, tierFromQi(item.realm, item.qi))}`).join('; ') || 'chưa có'}.`,
+      `Top cảnh giới: ${cultivators.map((item, i) => `${i + 1}. <@${item.user_id}> ${realmName(item.realm, progressOf(item))}`).join('; ') || 'chưa có'}.`,
       `Top linh thạch: ${rich.map((item, i) => `${i + 1}. <@${item.user_id}> ${number(item.points)}`).join('; ') || 'chưa có'}.`,
     ].join('\n');
   }

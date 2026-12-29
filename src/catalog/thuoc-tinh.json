@@ -18,9 +18,9 @@
     "tho": { "name": "Thổ", "emoji": "🪨", "beats": "thuy" }
   },
   "stats": {
-    "ngo_tinh": { "name": "Ngộ tính", "emoji": "🧠", "note": "linh khí khi nhắn tin, công" },
-    "can_cot": { "name": "Căn cốt", "emoji": "🦴", "note": "linh khí khi treo voice, thủ" },
-    "khi_van": { "name": "Khí vận", "emoji": "🍀", "note": "cơ duyên, tỉ lệ đột phá, chí mạng" },
+    "ngo_tinh": { "name": "Ngộ tính", "emoji": "🧠", "note": "linh khí khi nhắn tin, công, linh lực" },
+    "can_cot": { "name": "Căn cốt", "emoji": "🦴", "note": "linh khí khi treo voice, thủ, giảm thương" },
+    "khi_van": { "name": "Khí vận", "emoji": "🍀", "note": "cơ duyên, tỉ lệ đột phá, chí mạng, né đòn" },
     "the_phach": { "name": "Thể phách", "emoji": "💪", "note": "HP, giảm linh khí mất khi đột phá thất bại" }
   },
   "settings": { "speed": 0.05, "luckChance": 0.01, "luckFind": 0.05, "guard": 0.03, "maxGuard": 0.8 }

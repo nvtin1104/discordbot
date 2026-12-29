@@ -19,6 +19,7 @@ export type ImportData = {
 	recipes?: Array<Row>;
 	gear?: Array<Row>;
 	encounters?: Array<Row>;
+	powers?: Array<Row>;
 };
 
 const COLUMNS = {
@@ -88,7 +89,10 @@ const COLUMNS = {
 		"pity",
 		"technique_at",
 		"root_grade",
+		"truc_co",
+		"kim_dan",
 	],
+	powers: ["guild_id", "user_id", "realm", "power", "grade"],
 	inventory: ["guild_id", "user_id", "item", "count"],
 	realm_roles: ["guild_id", "realm", "role_id"],
 	techniques: ["guild_id", "user_id", "technique", "exp"],
@@ -115,6 +119,7 @@ const TABLES = [
 	"recipes",
 	"gear",
 	"encounters",
+	"powers",
 ] as const;
 
 /** Đổi người chơi trong file cũ sang luật mới, như khi nâng cấp tại chỗ. */
