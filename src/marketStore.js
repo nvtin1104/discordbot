@@ -2,6 +2,7 @@ import { rarityOf } from './alchemy.js';
 import { config } from './config.js';
 import { blueprintPrice, isBlueprint } from './forge.js';
 import { sizeOf } from './gear.js';
+import { willingPrice } from './personality.js';
 import { priceFor } from './renown.js';
 import { ITEMS } from './items.js';
 import { AUCTION, MERCHANT, goodsLabel, minBid } from './market.js';
@@ -33,12 +34,19 @@ const SCHEMA = `
   );
 `;
 
+/** Cột thêm sau khi bảng đã chạy thật. worth: giá trị món hàng. seen: tính cách đã quyết xong. auto: người dẫn đầu do tính cách tự trả. */
+const ADDED_COLUMNS = { deals: ['worth', 'seen'], auctions: ['worth', 'auto'] };
+
 /** Giá thương nhân bán cho một người: giảm theo danh vọng nhưng không thấp hơn giá thu mua, để không mua đi bán lại có lời. */
 export const dealPrice = (row, { item, count }, price) => Math.max(priceFor(row, price), (ITEMS[item]?.sell ?? 0) * count);
 
 /** Thương nhân lang thang và đấu giá, gặp khi lịch luyện. Nhận các hàm chung từ cultivationStore.js. */
-export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint }) {
+export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint, update, resetDay, activePeople }) {
   db.exec(SCHEMA);
+  for (const [table, names] of Object.entries(ADDED_COLUMNS)) {
+    const existing = sql(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
+    for (const name of names) if (!existing.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+  }
 
   /** Bốc một lô hàng. `rarities`: độ hiếm của đan phương, có thì khí phổ cũng là bản vẽ độc bản. */
   function roll(goods, rarities) {
@@ -64,8 +72,8 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
     const { worth, ...goods } = roll(MERCHANT);
     const deal = { id: crypto.randomUUID(), ...goods, price: dealPrice(row, goods, Math.round(worth * (minRate + random() * (maxRate - minRate)))), expires_at: now + dealMs };
     sql('DELETE FROM deals WHERE expires_at <= ?').run(now);
-    sql('INSERT INTO deals (id, guild_id, user_id, item, count, formula, price, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-      deal.id, row.guild_id, row.user_id, deal.item, deal.count, deal.formula, deal.price, deal.expires_at,
+    sql('INSERT INTO deals (id, guild_id, user_id, item, count, formula, price, expires_at, worth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      deal.id, row.guild_id, row.user_id, deal.item, deal.count, deal.formula, deal.price, deal.expires_at, worth,
     );
     return deal;
   }
@@ -76,11 +84,41 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
     const { auctionMs, startRate, rare } = config.trade;
     const { worth, ...goods } = roll(AUCTION, rare);
     const auction = { id: crypto.randomUUID(), ...goods, price: Math.round(worth * startRate), bidder: null, expires_at: now + auctionMs };
-    sql('INSERT INTO auctions (id, guild_id, user_id, item, count, formula, price, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-      auction.id, row.guild_id, row.user_id, auction.item, auction.count, auction.formula, auction.price, auction.expires_at,
+    sql('INSERT INTO auctions (id, guild_id, user_id, item, count, formula, price, expires_at, worth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      auction.id, row.guild_id, row.user_id, auction.item, auction.count, auction.formula, auction.price, auction.expires_at, worth,
     );
     return auction;
   }
+
+  /** Giao dịch với thương nhân, xem buyDeal. */
+  function purchase(row, deal) {
+    if (!deal.formula && gear.freeSpace(row) < sizeOf(deal.item) * deal.count) return { status: 'full', deal };
+    if (!takePoints(row.guild_id, row.user_id, deal.price, `Mua ${goodsLabel(deal)} của thương nhân`)) return { status: 'poor', deal };
+    sql('DELETE FROM deals WHERE id = ?').run(deal.id);
+    return { status: 'ok', deal, learned: deliver(row, deal) };
+  }
+
+  /** Trả giá, xem bid. `auto`: do tính cách tự trả, bị vượt giá thì được trả lại cả hạn mức tự tiêu. */
+  function raise(auction, userId, amount, now, auto) {
+    const { id, guild_id: guildId } = auction;
+    if (!takePoints(guildId, userId, amount, `Trả giá ${goodsLabel(auction)}`)) return { status: 'poor', auction };
+    if (auction.bidder) {
+      addPoints(guildId, auction.bidder, auction.price, `Bị vượt giá ${goodsLabel(auction)}`);
+      if (auction.auto) sql('UPDATE cultivators SET auto_budget = auto_budget + ? WHERE guild_id = ? AND user_id = ?').run(auction.price, guildId, auction.bidder);
+    }
+    const next = { price: amount, bidder: userId, auto: Number(auto), expires_at: Math.max(auction.expires_at, now + config.trade.lateMs) };
+    sql('UPDATE auctions SET price = ?, bidder = ?, auto = ?, expires_at = ? WHERE id = ?').run(next.price, next.bidder, next.auto, next.expires_at, id);
+    return { status: 'ok', auction: { ...auction, ...next } };
+  }
+
+  /** Số linh thạch cao nhất người này tự bỏ ra cho một món: theo tính cách, trong hạn mức hôm nay và số đang có. */
+  function autoLimit(row, goods, now) {
+    if (row.trade_off || !row.tinh_cach || !goods.worth) return 0;
+    resetDay(row, now);
+    const points = sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(row.guild_id, row.user_id)?.points ?? 0;
+    return Math.min(willingPrice(row, goods), row.auto_budget, points);
+  }
+  const spend = (row, amount) => update(row, { auto_budget: row.auto_budget - amount });
 
   return {
     meet,
@@ -93,12 +131,46 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
           const deal = sql('SELECT * FROM deals WHERE id = ? AND guild_id = ? AND user_id = ? AND expires_at > ?').get(id, guildId, userId, now);
           if (!deal) return { status: 'none' };
           ensure(guildId, userId);
-          const row = read(guildId, userId);
-          if (!deal.formula && gear.freeSpace(row) < sizeOf(deal.item) * deal.count) return { status: 'full', deal };
-          if (!takePoints(guildId, userId, deal.price, `Mua ${goodsLabel(deal)} của thương nhân`)) return { status: 'poor', deal };
-          sql('DELETE FROM deals WHERE id = ?').run(id);
-          return { status: 'ok', deal, learned: deliver(row, deal) };
+          return purchase(read(guildId, userId), deal);
         }),
+
+      /** Thương nhân sắp đi mà chủ nhân chưa quyết: tính cách tự quyết, mỗi món một lần. Trả về [{ deal, learned }] đã mua. */
+      autoDeals: (now) =>
+        transaction(() =>
+          sql('UPDATE deals SET seen = 1 WHERE seen = 0 AND expires_at > ? AND expires_at <= ? RETURNING *')
+            .all(now, now + config.personality.trade.dealMs)
+            .flatMap((deal) => {
+              ensure(deal.guild_id, deal.user_id);
+              const row = read(deal.guild_id, deal.user_id);
+              if (deal.price > autoLimit(row, deal, now)) return [];
+              const result = purchase(row, deal);
+              if (result.status !== 'ok') return [];
+              spend(row, deal.price);
+              return [result];
+            }),
+        ),
+
+      /** Cuối phiên đấu giá: người chịu trả cao nhất tự trả, vừa đủ hơn người chịu trả thứ nhì. Trả về các phiên vừa đổi giá. */
+      autoBids: (now) =>
+        transaction(() =>
+          sql('SELECT * FROM auctions WHERE expires_at > ? AND expires_at <= ?')
+            .all(now, now + config.personality.trade.auctionMs)
+            .flatMap((auction) => {
+              const least = minBid(auction);
+              const people = activePeople(auction.guild_id, now, config.personality.trade.activeMs)
+                .filter((row) => row.user_id !== auction.bidder)
+                .map((row) => ({ row, limit: autoLimit(row, auction, now) }))
+                .filter(({ limit }) => limit >= least)
+                .sort((a, b) => b.limit - a.limit);
+              if (!people.length) return [];
+              const [{ row, limit }, second] = people;
+              const amount = Math.min(limit, Math.max(least, second?.limit ?? 0));
+              const result = raise(auction, row.user_id, amount, now, true);
+              if (result.status !== 'ok') return [];
+              spend(row, amount);
+              return [result.auction];
+            }),
+        ),
 
       /** Nhớ tin nhắn của phiên đấu giá để sửa khi kết thúc. */
       postAuction: (id, channelId, messageId) =>
@@ -115,11 +187,7 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
           if (auction.bidder === userId) return { status: 'leading', auction };
           if (!Number.isSafeInteger(amount) || amount < minBid(auction)) return { status: 'low', auction };
           ensure(guildId, userId);
-          if (!takePoints(guildId, userId, amount, `Trả giá ${goodsLabel(auction)}`)) return { status: 'poor', auction };
-          if (auction.bidder) addPoints(guildId, auction.bidder, auction.price, `Bị vượt giá ${goodsLabel(auction)}`);
-          const next = { price: amount, bidder: userId, expires_at: Math.max(auction.expires_at, now + config.trade.lateMs) };
-          sql('UPDATE auctions SET price = ?, bidder = ?, expires_at = ? WHERE id = ?').run(next.price, next.bidder, next.expires_at, id);
-          return { status: 'ok', auction: { ...auction, ...next } };
+          return raise(auction, userId, amount, now, false);
         }),
 
       /** Chốt các phiên hết giờ, giao hàng cho người thắng kể cả khi túi đầy. Trả về [{ auction, learned }]. */

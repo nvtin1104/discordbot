@@ -9,6 +9,7 @@ import forge from './catalog/luyen-khi.json' with { type: 'json' };
 import trade from './catalog/giao-dich.json' with { type: 'json' };
 import renown from './catalog/danh-vong.json' with { type: 'json' };
 import journey from './catalog/lich-luyen.json' with { type: 'json' };
+import personality from './catalog/tinh-cach.json' with { type: 'json' };
 import roots from './catalog/linh-can.json' with { type: 'json' };
 import physiques from './catalog/the-chat.json' with { type: 'json' };
 import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
@@ -68,6 +69,7 @@ export const config = {
   trial: fortunes.trial,
   mentor: fortunes.mentor,
   masters: fortunes.masters,
+  personality: personality.settings,
   woe: fortunes.woe,
   // Sự kiện quản trị tạo qua AI: nhân linh khí cả máy chủ, hoặc mở ngay một sự kiện nhóm.
   event: { maxRate: 3, minMs: 10 * 60_000, maxMs: 24 * 3_600_000, maxPoints: 1000 },

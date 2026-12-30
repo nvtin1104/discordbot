@@ -33,6 +33,7 @@ const NOW = Date.parse('2026-01-01T05:00:00Z');
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const JOINED = NOW - 1000 * DAY;
+config.personality.enabled = false; // xúc xắc ở đây tính theo người trung tính, tính cách có test riêng
 
 /** Store với bộ sinh ngẫu nhiên điều khiển được. Mặc định 0,5: không nhặt được gì, đột phá đầu thành công. */
 function make({ autoCheckIn = false } = {}) {

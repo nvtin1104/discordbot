@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { LURES, SLOTS } from './gear.js';
 import { ITEMS, oreKey, oreWeights } from './items.js';
 import { luckOf } from './physiques.js';
+import { dread, outcomesFor } from './personality.js';
 import { luckRate } from './renown.js';
 import { WEAPON_ELEMENTS, WEAPON_TYPES, weaponKey } from './weapons.js';
 
@@ -38,10 +39,12 @@ export function createJourney(tools) {
   const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
 
-  /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. */
+  /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. Tính cách làm yêu thú trông yếu hơn hoặc mạnh hơn. */
   function promising(row, kind, now) {
     const average = () => 0.5;
-    return fight(battler(row, now), monster(row, kind, average), average).win;
+    const enemy = monster(row, kind, average);
+    const fear = dread(row);
+    return fight(battler(row, now), { ...enemy, hp: enemy.hp * fear, attack: enemy.attack * fear }, average).win;
   }
 
   const tire = (row, amount, now) => update(row, tired(row, amount, now));
@@ -143,7 +146,7 @@ export function createJourney(tools) {
     if (willOf(row, now).now < config.journey.cost) return null;
     tire(row, config.journey.cost, now);
     const lured = row.lure_count ? LURES[row.lure] : undefined;
-    const event = lured ? 'beast' : pick(Object.entries({ ...config.journey.outcomes, merchant: config.journey.outcomes.merchant * luckRate(row) }));
+    const event = lured ? 'beast' : pick(Object.entries(outcomesFor(row, { ...config.journey.outcomes, merchant: config.journey.outcomes.merchant * luckRate(row) })));
     if (lured) update(row, { lure_count: row.lure_count - 1, lure: row.lure_count > 1 ? row.lure : 0 });
     const kind = lured && Object.keys(config.journey.kinds).find((key) => config.journey.kinds[key].lure === lured);
     const result = events[event](row, now, kind);

@@ -2,6 +2,7 @@ import { config } from './config.js';
 import { enlightened } from './insight.js';
 import { tired, willOf } from './journeyStore.js';
 import { PHYSIQUES } from './physiques.js';
+import { legacyChoice } from './personality.js';
 import { priceFor } from './renown.js';
 import { EXOTICS, RECIPES, applyChange, costOf, fortuneChanges } from './roots.js';
 import {
@@ -463,16 +464,16 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
         });
       },
 
-      /** Tự nhận lựa chọn đầu của các truyền thừa hết giờ chọn: [{ guildId, userId, learned }]. */
+      /** Tự chọn theo tính cách trong các truyền thừa hết giờ chọn: [{ guildId, userId, learned }]. */
       settleLegacies: (now) =>
         transaction(() =>
           sql("DELETE FROM offers WHERE kind = 'legacy' AND expires_at <= ? RETURNING guild_id, user_id, value")
             .all(now)
-            .map(({ guild_id: guildId, user_id: userId, value }) => ({
-              guildId,
-              userId,
-              learned: learn(read(guildId, userId), JSON.parse(value)[0], now),
-            })),
+            .map(({ guild_id: guildId, user_id: userId, value }) => {
+              const row = read(guildId, userId);
+              const keys = JSON.parse(value);
+              return { guildId, userId, learned: learn(row, keys[legacyChoice(row, keys)], now) };
+            }),
         ),
     },
   };

@@ -1,0 +1,52 @@
+{
+  "moTa": "Tính cách: mỗi người và mỗi NPC có một tính cách chính và một tính cách phụ, quyết định các lựa chọn tự động.",
+  "chuThich": {
+    "traits": "Thứ tự được lưu trong dữ liệu, không được đổi, chỉ thêm vào cuối. courage: gan dạ, greed: tham lam, study: hiếu học, warmth: hòa nhã, caution: cẩn trọng, từ -2 đến 2, không ghi là 0",
+    "settings.enabled": "false thì không bốc tính cách, ai cũng trung tính",
+    "settings.secondShare": "Tính cách phụ được tính bấy nhiêu phần",
+    "settings.fightStep": "Mỗi điểm gan dạ trừ cẩn trọng làm người đó coi yêu thú yếu đi bấy nhiêu phần khi quyết định đánh hay chạy",
+    "settings.outcomes": "Trọng số chuyện gặp khi lịch luyện đổi bấy nhiêu phần cho mỗi điểm của từng nét",
+    "settings.minOutcome": "Trọng số sau khi đổi không thấp hơn bấy nhiêu phần ban đầu",
+    "settings.trade.share": "Phần linh thạch lúc đầu ngày được tự tiêu trong ngày",
+    "settings.trade.dealMs": "Tự quyết với thương nhân khi còn bấy nhiêu, mili giây (5 phút)",
+    "settings.trade.auctionMs": "Tự trả giá khi phiên còn bấy nhiêu, mili giây (3 phút)",
+    "settings.trade.activeMs": "Chỉ người hoạt động trong khoảng này mới tự trả giá, mili giây (1 ngày)",
+    "settings.trade.rate": "Trả tối đa bấy nhiêu phần giá trị món hàng, cộng thêm traits cho mỗi điểm của từng nét, study chỉ tính với đan phương và khí phổ. Không bao giờ quá maxRate"
+  },
+  "traits": {
+    "dung_manh": { "name": "Dũng mãnh", "emoji": "🔥", "courage": 2, "caution": -1, "note": "gặp yêu thú là muốn đánh" },
+    "can_trong": { "name": "Cẩn trọng", "emoji": "🐢", "courage": -1, "caution": 2, "note": "chắc thắng mới ra tay" },
+    "tham_tai": { "name": "Tham tài", "emoji": "💰", "greed": 2, "warmth": -1, "note": "thấy linh thạch là sáng mắt, mua gì cũng ép giá" },
+    "hao_sang": { "name": "Hào sảng", "emoji": "🍶", "greed": -1, "warmth": 2, "note": "tiêu tiền rộng rãi, dễ kết bạn" },
+    "hieu_hoc": { "name": "Hiếu học", "emoji": "📚", "study": 2, "note": "mê đan phương, khí phổ và công pháp" },
+    "co_doc": { "name": "Cô độc", "emoji": "🌙", "study": 1, "warmth": -2, "note": "thích đi một mình" },
+    "da_tinh": { "name": "Đa tình", "emoji": "🌸", "warmth": 2, "caution": -1, "note": "dễ gần, dễ mến" },
+    "chinh_truc": { "name": "Chính trực", "emoji": "⚖️", "courage": 1, "warmth": 1, "greed": -1, "note": "thấy chuyện bất bình là ra tay" },
+    "giao_hoat": { "name": "Giảo hoạt", "emoji": "🦊", "greed": 1, "warmth": -1, "caution": 1, "note": "tính toán thiệt hơn" },
+    "tieu_dao": { "name": "Tiêu dao", "emoji": "🍃", "greed": -1, "study": -1, "warmth": 1, "note": "tùy duyên, thích ngao du" }
+  },
+  "settings": {
+    "enabled": true,
+    "secondShare": 0.5,
+    "fightStep": 0.03,
+    "outcomes": {
+      "beast": { "courage": 0.12, "caution": -0.08 },
+      "ambush": { "caution": -0.12 },
+      "stones": { "greed": 0.15 },
+      "ore": { "greed": 0.08 },
+      "recipe": { "study": 0.15 },
+      "herb": { "caution": 0.08 },
+      "calm": { "greed": -0.1, "courage": -0.1 }
+    },
+    "minOutcome": 0.4,
+    "trade": {
+      "share": 0.2,
+      "dealMs": 300000,
+      "auctionMs": 180000,
+      "activeMs": 86400000,
+      "rate": 0.75,
+      "traits": { "greed": -0.05, "warmth": 0.02, "study": 0.06 },
+      "maxRate": 1
+    }
+  }
+}

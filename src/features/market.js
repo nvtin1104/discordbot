@@ -99,6 +99,15 @@ export function createMarket({ store, api, heaven }) {
 
     /** Báo kết quả các phiên vừa hết giờ. Lỗi của một phiên không ảnh hưởng phiên khác. */
     async tick(now) {
+      for (const { deal, learned } of store.autoDeals(now)) {
+        const { guild_id: guildId, user_id: userId, price } = deal;
+        await heaven.note(guildId, userId, `🛒 tự quyết mua ${learned ? learnedText(learned) : `**${goodsLabel(deal)}**`} của thương nhân với **${number(price)} linh thạch**`);
+      }
+      for (const auction of store.autoBids(now)) {
+        const { guild_id: guildId, channel_id: channelId, message_id: messageId, bidder, price } = auction;
+        heaven.record(guildId, bidder, `🔨 tự quyết trả **${number(price)}** cho ${goodsLabel(auction)}`);
+        if (channelId && messageId) await api.edit(channelId, messageId, auctionView(auction)).catch((error) => console.error('Không sửa được tin đấu giá:', error));
+      }
       for (const { auction, learned } of store.settleAuctions(now)) {
         const { guild_id: guildId, channel_id: channelId, message_id: messageId, bidder, price } = auction;
         const goods = `**${goodsLabel(auction)}**`;

@@ -10,6 +10,7 @@ import { createForge } from './forge.js';
 import { createFurnace } from './furnace.js';
 import { createGames } from './games.js';
 import { createMembers } from './members.js';
+import { createNature } from './nature.js';
 import { createOmens } from './omens.js';
 import { createPredictions } from './predictions.js';
 import { createRoots } from './roots.js';
@@ -48,6 +49,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const market = createMarket({ store, api, heaven });
   const cultivation = createCultivation({ store, api, syncRoles, channels, heaven, alchemy, market });
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
+  const nature = createNature({ store, api });
   const omens = createOmens({ store, channels, heaven });
   const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });
@@ -100,7 +102,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   };
 
   /** Các nút dưới /hoso, luôn mở thông tin của người bấm. */
-  const profilePages = { chiso: cultivation.stats, thechat: cultivation.fortunePage, linhcan: roots.open, canhgioi: cultivation.realms, lichsu: members.history };
+  const profilePages = { chiso: cultivation.stats, thechat: cultivation.fortunePage, linhcan: roots.open, canhgioi: cultivation.realms, tinhcach: nature.open, lichsu: members.history };
 
   /** Các nút và menu ai cũng dùng được, theo phần đầu của custom_id. */
   const components = {
@@ -113,6 +115,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     pk: (interaction, [, action, ...rest]) => combat.answer(interaction, action, ...rest),
     hoso: (interaction, [, page]) => profilePages[page](interaction),
     stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
+    tinhcach: (interaction, [, action, value]) => nature.act(interaction, action, value),
     drop: (interaction, [, , id]) => cultivation.joinEvent(interaction, id),
     offer: (interaction, [, action, id, index]) => cultivation.answerOffer(interaction, action, id, index),
     linhcan: (interaction, [, action, ...rest]) => roots.act(interaction, action, ...rest),

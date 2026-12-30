@@ -32,6 +32,7 @@ import {
   rootSize,
   speed,
 } from './realms.js';
+import { GENDERS, hasTraits, rollTraits } from './personality.js';
 import { POWERS, POWER_RANKS, focusOf, rankWeights } from './powers.js';
 import { luckRate, priceFor } from './renown.js';
 import { EXOTICS } from './roots.js';
@@ -143,6 +144,8 @@ const ADDED_COLUMNS = [
   'brew_off', 'brew_on',
   // Cấp ô đai lưng, ngọc bội. Trận bàn đang dùng (xem formation) và lúc hết tác dụng.
   'slot_dai', 'slot_ngoc', 'tran', 'tran_until',
+  // Tính cách chính, phụ và giới tính (xem personality.js), 0 là chưa có hoặc ẩn. Số linh thạch còn được tự tiêu hôm nay.
+  'tinh_cach', 'tinh_cach_phu', 'gioi_tinh', 'trade_off', 'songtu_off', 'auto_budget',
   // Số viên đã dùng cả đời của từng loại đan ngộ tính.
   ...INSIGHT_PILLS,
 ];
@@ -266,6 +269,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     }
     // Người chơi có từ trước cũng được bốc ở đây.
     if (!row.elements) update(row, { elements: rollElements(row.root) });
+    if (config.personality.enabled && !hasTraits(row)) update(row, rollTraits(random));
     adoptFoundations(row);
     talents.attach(row);
     attachPowers(row);
@@ -336,7 +340,10 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   function resetDay(row, now) {
     const day = vietnamDay(now);
-    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0, spars_today: 0 });
+    if (row.day === day) return;
+    const points = sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(row.guild_id, row.user_id)?.points ?? 0;
+    const budget = Math.floor(points * config.personality.trade.share);
+    update(row, { auto_budget: budget, day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0, spars_today: 0 });
   }
 
   const countItem = (guildId, userId, item) =>
@@ -623,7 +630,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   const market = createMarket({
     db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear,
     learn: alchemy.learn, rollFormula: alchemy.rollFormula,
-    learnBlueprint: forge.learn, rollBlueprint: forge.rollBlueprint,
+    learnBlueprint: forge.learn, rollBlueprint: forge.rollBlueprint, update, resetDay, activePeople,
   });
   const journey = createJourney({
     db, sql, transaction, ensure, addPoints, random, between, pick, read, update, takeItem,
@@ -689,6 +696,23 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           return result;
         });
       },
+
+      /** Người tu luyện để xem trang tính cách, hạn mức tự tiêu đã tính cho hôm nay. */
+      nature: (guildId, userId, now) =>
+        transaction(() => {
+          ensure(guildId, userId);
+          const row = read(guildId, userId);
+          resetDay(row, now);
+          return row;
+        }),
+      /** Đổi giới tính hoặc bật tắt một lựa chọn. False nếu giá trị không hợp lệ. */
+      setNature: (guildId, userId, column, value) =>
+        transaction(() => {
+          const limit = { gioi_tinh: GENDERS.length, trade_off: 2, songtu_off: 2 }[column];
+          if (!limit || !Number.isInteger(value) || value < 0 || value >= limit) return false;
+          update(read(guildId, userId), { [column]: value });
+          return true;
+        }),
 
       requirements: (guildId, userId, now, joinedAt) =>
         transaction(() => requirements(read(guildId, userId), now, joinedAt)),

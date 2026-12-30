@@ -28,6 +28,7 @@ import {
   rootLabel,
   speed,
 } from '../realms.js';
+import { natureText } from '../personality.js';
 import { powerLabel, powerText } from '../powers.js';
 import { mindText, renownText } from '../renown.js';
 import { RECIPES } from '../roots.js';
@@ -324,6 +325,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
         { name: 'Điểm tiềm năng', value: number(person.potential), inline: true },
         { name: 'Danh vọng', value: renownText(person), inline: true },
         { name: 'Tâm tính', value: mindText(person), inline: true },
+        { name: 'Tính cách', value: natureText(person), inline: true },
         { name: 'Tỉ thí', value: `${number(person.pk_wins)} thắng, ${number(person.pk_losses)} thua`, inline: true },
         {
           name: 'Chiến đấu',
@@ -533,6 +535,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
           row(
             button('hoso:chiso', 'Chỉ số của tôi'),
             button('hoso:thechat', 'Thể chất & linh căn'),
+            button('hoso:tinhcach', 'Tính cách & quan hệ'),
             button('hoso:canhgioi', 'Các cảnh giới', 'secondary'),
             button('hoso:lichsu', 'Lịch sử linh thạch', 'secondary'),
           ),
