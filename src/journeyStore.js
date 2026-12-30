@@ -35,7 +35,7 @@ export const fleeChance = (row, kind, now) => {
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
   const { transaction, ensure, addPoints, random, between, pick, read, update, takeItem } = tools;
-  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
 
   /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. */
@@ -108,6 +108,11 @@ export function createJourney(tools) {
       const item = pick(Object.entries(config.journey.items));
       const loot = receive(row, { khac: rollItem, bao: rollTreasure }[item]?.() ?? item, now);
       return { loot: [loot], grant: loot.grant };
+    },
+    /** Đan ngộ tính cực hiếm. Không còn viên nào dùng được thì chỉ dạo chơi. */
+    insight(row, now) {
+      const item = rollInsight(row);
+      return item ? { loot: [receive(row, item, now)] } : { event: 'calm', ...events.calm(row, now) };
     },
     herb: (row) => ({ herb: gather(row, config.journey.herbs) }),
     /** Mỏ khoáng: khoáng thạch để luyện khí, thỉnh thoảng có khí phổ tiền nhân để lại. */

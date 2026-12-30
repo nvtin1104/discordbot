@@ -87,7 +87,7 @@
   "dotPha": {
     "tiLe": {
       "ten": "Tỉ lệ đột phá thành công",
-      "congThuc": "min(max(max(chance - canhGioi * chanceStep, minChance) + capDotPha + thatBai * failBonus + khiVan * luckChance + phaChuong, 0.05), 1)",
+      "congThuc": "min(max(max(chance - canhGioi * chanceStep, minChance) + capDotPha + thatBai * failBonus + khiVan * luckChance + tamTinh / 100 + phaChuong, 0.05), 1)",
       "so": {
         "chance": "canh-gioi.breakthrough.chance",
         "chanceStep": "canh-gioi.breakthrough.chanceStep",
@@ -100,6 +100,7 @@
         "capDotPha": "chance của cấp đột phá (paths)",
         "thatBai": "Số lần thất bại liên tiếp",
         "khiVan": "Điểm khí vận",
+        "tamTinh": "chance của bậc tâm tính ở danh-vong.json",
         "phaChuong": "chance của Phá Chướng Đan nếu đã dùng, không thì 0"
       }
     },
@@ -148,6 +149,21 @@
     }
   },
   "danDuoc": {
+    "hapThu": {
+      "ten": "Phần tác dụng của đan chia phẩm theo cảnh giới",
+      "congThuc": "max(min, 1 - decay * max(0, low + lamTronXuong(canhGioi / step) - pham))",
+      "so": {
+        "min": "vat-pham.settings.absorb.min",
+        "decay": "vat-pham.settings.absorb.decay",
+        "low": "vat-pham.settings.absorb.low",
+        "step": "vat-pham.settings.absorb.step"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới người dùng, Luyện Khí là 0",
+        "pham": "Phẩm đan"
+      },
+      "ghiChu": "Phẩm cao hơn absorb.high + lamTronXuong(canhGioi / step) thì tác dụng chỉ như phẩm đó"
+    },
     "phamDan": {
       "ten": "Tác dụng của đan theo phẩm",
       "congThuc": "goc * (1 + grow * (pham - 1))",
@@ -244,6 +260,17 @@
     }
   },
   "congPhap": {
+    "linhHoi": {
+      "ten": "Phần thuần thục thêm nhờ ngộ tính",
+      "congThuc": "ngoTinh * learn",
+      "so": {
+        "learn": "thuoc-tinh.settings.learn"
+      },
+      "bien": {
+        "ngoTinh": "Điểm ngộ tính"
+      },
+      "ghiChu": "Áp dụng cho công pháp, kỹ năng, kinh nghiệm luyện đan và luyện khí"
+    },
     "thuanThuc": {
       "ten": "Thuần thục để công pháp đạt một cấp",
       "congThuc": "expStep * cap * (cap - 1) / 2",

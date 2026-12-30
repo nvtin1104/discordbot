@@ -1,7 +1,8 @@
 import { config } from './config.js';
+import { enlightened } from './insight.js';
 import { tired, willOf } from './journeyStore.js';
 import { PHYSIQUES } from './physiques.js';
-import { mindful, priceFor } from './renown.js';
+import { priceFor } from './renown.js';
 import { EXOTICS, RECIPES, applyChange, costOf, fortuneChanges } from './roots.js';
 import {
   DEFAULT_SKILL,
@@ -176,7 +177,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
 
   /** Thuần thục từ hoạt động: công pháp chủ tu và các kỹ năng đang lắp cùng tăng. */
   function train(row, base) {
-    const exp = mindful(row, base, random);
+    const exp = enlightened(row, base, random);
     addTechniqueExp(row, row.technique, exp);
     for (const { key } of row.skills) addSkillExp(row, key, exp);
     attach(row);
@@ -195,7 +196,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     const technique = open.includes(row.technique) ? row.technique : best;
     if (!technique) return null;
     update(row, tired(row, will, now));
-    const gained = mindful(row, exp * rate, random);
+    const gained = enlightened(row, exp * rate, random);
     addTechniqueExp(row, technique, gained);
     attach(row);
     const level = levelOf(rows.get(technique) + gained);

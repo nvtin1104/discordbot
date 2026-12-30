@@ -2,9 +2,10 @@
   "moTa": "Ngũ hành và chỉ số nhân vật.",
   "chuThich": {
     "elements": "Thứ tự là vị trí bit trong cơ sở dữ liệu, không được đổi. beats: hệ bị khắc",
-    "stats": "Chỉ số cộng bằng điểm tiềm năng. Khóa là tên cột trong cơ sở dữ liệu, không được đổi",
+    "stats": "Chỉ số cộng bằng điểm tiềm năng, trừ chỉ số có pillOnly chỉ tăng nhờ đan. Khóa là tên cột trong cơ sở dữ liệu, không được đổi",
     "settings": "Tác dụng của mỗi điểm chỉ số",
     "settings.speed": "Ngộ tính (nhắn tin), Căn cốt (voice): phần linh khí thêm",
+    "settings.learn": "Ngộ tính: phần thuần thục công pháp, kỹ năng, kinh nghiệm luyện đan và luyện khí thêm",
     "settings.luckChance": "Khí vận: cộng vào tỉ lệ đột phá",
     "settings.luckFind": "Khí vận: tăng tỉ lệ gặp cơ duyên",
     "settings.guard": "Thể phách: giảm linh khí mất khi đột phá thất bại",
@@ -18,10 +19,10 @@
     "tho": { "name": "Thổ", "emoji": "🪨", "beats": "thuy" }
   },
   "stats": {
-    "ngo_tinh": { "name": "Ngộ tính", "emoji": "🧠", "note": "linh khí khi nhắn tin, công, linh lực" },
+    "ngo_tinh": { "name": "Ngộ tính", "emoji": "🧠", "pillOnly": true, "note": "lĩnh hội công pháp, kỹ năng, linh khí khi nhắn tin, công, linh lực" },
     "can_cot": { "name": "Căn cốt", "emoji": "🦴", "note": "linh khí khi treo voice, thủ, giảm thương" },
     "khi_van": { "name": "Khí vận", "emoji": "🍀", "note": "cơ duyên, tỉ lệ đột phá, chí mạng, né đòn" },
     "the_phach": { "name": "Thể phách", "emoji": "💪", "note": "HP, giảm linh khí mất khi đột phá thất bại" }
   },
-  "settings": { "speed": 0.05, "luckChance": 0.01, "luckFind": 0.05, "guard": 0.03, "maxGuard": 0.8 }
+  "settings": { "speed": 0.05, "learn": 0.02, "luckChance": 0.01, "luckFind": 0.05, "guard": 0.03, "maxGuard": 0.8 }
 }

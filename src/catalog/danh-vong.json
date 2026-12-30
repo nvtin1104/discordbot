@@ -4,8 +4,8 @@
     "renown": "Danh vọng: giảm giá khi mua hàng, dễ gặp cơ duyên và thương nhân",
     "renown.levels": "Từ thấp đến cao. points: danh vọng cần có, discount: % giảm giá ở cửa hàng, thương nhân, công pháp, kỹ năng và trang bị, luck: % tăng tỉ lệ gặp cơ duyên riêng và thương nhân",
     "renown.gain": "Danh vọng nhận được. sparWin, sparLose: mỗi cặp một trận mỗi ngày. breakthrough nhân với thứ tự cảnh giới mới. secretRealm, raid: qua bí cảnh, đẩy lùi yêu thú. tinhanh, boss: hạ yêu thú khi lịch luyện",
-    "mind": "Tâm tính: tu nhanh hơn, thuần thục công pháp, kỹ năng, luyện đan, luyện khí tăng nhanh hơn",
-    "mind.levels": "Từ thấp đến cao. points: tâm tính cần có, speed: % tốc độ tu luyện, exp: % thuần thục và kinh nghiệm luyện đan, luyện khí",
+    "mind": "Tâm tính: dễ đột phá hơn và tu nhanh hơn",
+    "mind.levels": "Từ thấp đến cao. points: tâm tính cần có, speed: % tốc độ tu luyện, chance: % cộng vào tỉ lệ đột phá",
     "mind.gain": "Tâm tính nhận được, chủ yếu từ thất bại. breakthrough: đột phá hỏng, woe: gặp kiếp nạn mà không được che chở, trial: thất bại trong sự kiện nhóm, lost: thua yêu thú khi lịch luyện, craft: mỗi mẻ đan hoặc lần luyện khí bị hỏng"
   },
   "renown": {
@@ -22,13 +22,13 @@
   },
   "mind": {
     "levels": [
-      { "name": "Phàm Tâm", "points": 0, "speed": 0, "exp": 0 },
-      { "name": "Tĩnh Tâm", "points": 50, "speed": 3, "exp": 5 },
-      { "name": "Kiên Tâm", "points": 200, "speed": 6, "exp": 10 },
-      { "name": "Minh Tâm", "points": 600, "speed": 10, "exp": 15 },
-      { "name": "Thông Tuệ", "points": 1500, "speed": 14, "exp": 20 },
-      { "name": "Vô Trần", "points": 3500, "speed": 19, "exp": 30 },
-      { "name": "Đạo Tâm Bất Diệt", "points": 8000, "speed": 25, "exp": 40 }
+      { "name": "Phàm Tâm", "points": 0, "speed": 0, "chance": 0 },
+      { "name": "Tĩnh Tâm", "points": 50, "speed": 3, "chance": 2 },
+      { "name": "Kiên Tâm", "points": 200, "speed": 6, "chance": 4 },
+      { "name": "Minh Tâm", "points": 600, "speed": 10, "chance": 6 },
+      { "name": "Thông Tuệ", "points": 1500, "speed": 14, "chance": 9 },
+      { "name": "Vô Trần", "points": 3500, "speed": 19, "chance": 12 },
+      { "name": "Đạo Tâm Bất Diệt", "points": 8000, "speed": 25, "chance": 15 }
     ],
     "gain": { "sparWin": 1, "sparLose": 3, "breakthrough": 15, "woe": 2, "trial": 2, "lost": 1, "craft": 1 }
   }

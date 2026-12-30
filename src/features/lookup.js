@@ -73,6 +73,7 @@ export function createLookup({ store }) {
       [journey.herbs, journey.ores, journey.treasures, journey.items].some((table) => Object.hasOwn(table, base)) && 'nhặt khi lịch luyện (tự diễn ra lúc nhắn tin hoặc treo voice)',
       base === 'yeu_dan' && 'rơi khi hạ yêu thú',
       find && 'nhặt từ cơ duyên',
+      ITEMS[base].use?.insight && 'hiếm gặp khi lịch luyện hoặc cơ duyên riêng, phải đủ cảnh giới',
       inTrade(MERCHANT) && 'thương nhân',
       inTrade(AUCTION) && 'đấu giá',
     ].filter(Boolean);

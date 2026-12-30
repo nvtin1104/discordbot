@@ -30,7 +30,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/luyendan` | Xem đan phương và độ thông thạo, khai lò, bật tắt tự luyện |
 | `/luyenkhi` | Xem vũ khí và khí phổ, luyện vũ khí, trang bị, đồ dùng; xem và bán khoáng thạch, phân giải trang bị |
 | `/thiendao` | Nhật ký Thiên Đạo của cả máy chủ hoặc của riêng bạn |
-| `/tuido` | Xem sức chứa, dùng đan dược, bán hoặc vứt vật phẩm |
+| `/tuido` | Xem sức chứa, phẩm đan hợp cảnh giới, dùng đan dược, bán hoặc vứt vật phẩm |
 | `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
 | `/xidach cuoc` | Chơi xì dách với bot |
@@ -123,19 +123,30 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 
 Có danh vọng nhờ tỉ thí (thắng 3, thua 1; mỗi cặp tính một trận mỗi ngày, mỗi người chỉ được tính 3 trận mỗi ngày), đột phá thành công (10 × thứ tự cảnh giới mới), đẩy lùi yêu thú tập kích (2), qua bí cảnh (1), hạ yêu thú tinh anh (1) hoặc Yêu Vương (5).
 
-**Tâm tính:** rèn từ thất bại, tăng tốc độ tu luyện và thuần thục của công pháp, kỹ năng, luyện đan, luyện khí.
+**Tâm tính:** rèn từ thất bại, tăng tỉ lệ đột phá và tốc độ tu luyện.
 
-| Bậc | Tâm tính | Tu luyện | Thuần thục |
+| Bậc | Tâm tính | Tu luyện | Đột phá |
 |---|---|---|---|
 | Phàm Tâm | 0 | 0% | 0% |
-| Tĩnh Tâm | 50 | +3% | +5% |
-| Kiên Tâm | 200 | +6% | +10% |
-| Minh Tâm | 600 | +10% | +15% |
-| Thông Tuệ | 1.500 | +14% | +20% |
-| Vô Trần | 3.500 | +19% | +30% |
-| Đạo Tâm Bất Diệt | 8.000 | +25% | +40% |
+| Tĩnh Tâm | 50 | +3% | +2% |
+| Kiên Tâm | 200 | +6% | +4% |
+| Minh Tâm | 600 | +10% | +6% |
+| Thông Tuệ | 1.500 | +14% | +9% |
+| Vô Trần | 3.500 | +19% | +12% |
+| Đạo Tâm Bất Diệt | 8.000 | +25% | +15% |
 
 Có tâm tính khi đột phá thất bại (15), thua tỉ thí (3, thắng được 1), gặp kiếp nạn mà không được Hộ Thân Phù che chở (2), thất bại trong sự kiện nhóm (2), thua yêu thú khi lịch luyện (1), luyện hỏng một mẻ đan hoặc một món khí (1). Cả danh vọng và tâm tính chỉ tăng, xem ở `/hoso`.
+
+**Ngộ tính:** mỗi điểm thêm 2% thuần thục của công pháp, kỹ năng, luyện đan, luyện khí, cùng linh khí nhắn tin, công và linh lực như trước. Không cộng bằng điểm tiềm năng, chỉ tăng nhờ bốn loại đan hiếm. Đan gặp khi lịch luyện (1% mỗi chuyến) hoặc cơ duyên riêng (khoảng 1,5% mỗi lần), không bán, không luyện được, không chiếm chỗ trong túi. Bot chỉ cho gặp loại vừa cảnh giới và còn dùng được. Tối đa 32 điểm (+64%):
+
+| Đan | Ngộ tính | Cảnh giới | Số viên cả đời |
+|---|---|---|---|
+| Khai Trí Đan | +1 | Luyện Khí | 5 |
+| Minh Ngộ Đan | +2 | Kim Đan | 4 |
+| Tuệ Căn Đan | +3 | Luyện Hư | 3 |
+| Thiên Ngộ Đan | +5 | Chân Tiên | 2 |
+
+Ai đã cộng điểm tiềm năng vào ngộ tính từ bản trước được trả lại hết điểm khi cập nhật.
 
 **Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/hoso`, mục Thể chất & linh căn:
 
@@ -201,7 +212,19 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 | Ngộ Pháp Đan | Thuần thục công pháp chủ tu và kỹ năng đang lắp | 100 | 300 |
 | Hỗn Nguyên Đan | Linh khí | 300.000 | 900.000 |
 
-- **Theo cảnh giới:** Tụ Khí Đan, Bồi Nguyên Đan và Hỗn Nguyên Đan mạnh ×1,5 sau mỗi cảnh giới, Hồi Linh Đan tăng theo linh lực tối đa. Các đan khác tính theo % nên tự mạnh theo người dùng.
+- **Hấp thu theo tu vi:** mỗi cảnh giới chỉ hấp thu trọn vẹn một khoảng phẩm đan. Thấp hơn khoảng thì mỗi phẩm mất 20% tác dụng, còn ít nhất 40%; cao hơn thì chỉ như phẩm cao nhất của khoảng. Chỉnh ở `settings.absorb` trong `vat-pham.json`. `/tuido` và `/cuahang` ghi sẵn tác dụng đúng với cảnh giới của người xem.
+
+  | Cảnh giới | Phẩm hấp thu trọn vẹn |
+  |---|---|
+  | Luyện Khí, Trúc Cơ | 1–3 |
+  | Kim Đan, Nguyên Anh | 2–4 |
+  | Hóa Thần, Luyện Hư | 3–5 |
+  | Hợp Thể, Đại Thừa | 4–6 |
+  | Độ Kiếp, Chân Tiên | 5–7 |
+  | Kim Tiên, Đại La | 6–8 |
+  | Đạo Tổ | 7–9 |
+
+- **Theo cảnh giới:** Tụ Khí Đan, Bồi Nguyên Đan và Hỗn Nguyên Đan mạnh ×1,5 sau mỗi cảnh giới, Hồi Linh Đan tăng theo linh lực tối đa. Các đan khác tính theo % nên tự mạnh theo người dùng. Tất cả vẫn nhân thêm phần hấp thu ở trên.
 - **Đan tăng tốc** cùng phẩm dùng nối tiếp được tối đa 12 giờ. Phẩm cao hơn thì thay viên đang dùng và tính lại thời gian.
 - **Đan chiến đấu** dùng ở `/tuido`, mỗi lúc một loại. Đan tự dùng trong trận thì để sẵn trong túi, phẩm cao được dùng trước.
 

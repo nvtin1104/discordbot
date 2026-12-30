@@ -2,7 +2,7 @@
   "moTa": "Kỳ ngộ: cơ duyên, bí cảnh, yêu thú tập kích và kiếp nạn. Tên có Ms là mili giây.",
   "chuThich": {
     "find": "Cơ duyên riêng khi hoạt động, người gặp nhận trọn. message, voice: tỉ lệ mỗi tin và mỗi phút",
-    "find.outcomes": "Trọng số: item vật phẩm, master đại năng chỉ điểm, stones linh thạch",
+    "find.outcomes": "Trọng số: item vật phẩm, master đại năng chỉ điểm, stones linh thạch, insight đan ngộ tính vừa cảnh giới, không còn viên nào dùng được thì thành linh thạch",
     "find.counts": "Trọng số số lượng vật phẩm nhặt được một lần",
     "masters": "Đại năng chỉ điểm khi gặp cơ duyên riêng. weight: trọng số, qi: linh khí trước khi nhân tốc độ tu luyện",
     "drop.itemChance": "Tỉ lệ thưởng là vật phẩm, còn lại là linh thạch",
@@ -61,7 +61,7 @@
     "message": 0.02,
     "voice": 0.003,
     "perDay": 8,
-    "outcomes": { "item": 45, "master": 15, "stones": 40 },
+    "outcomes": { "item": 45, "master": 15, "stones": 40, "insight": 1.5 },
     "counts": { "1": 55, "2": 30, "3": 15 },
     "minPoints": 20,
     "maxPoints": 100,

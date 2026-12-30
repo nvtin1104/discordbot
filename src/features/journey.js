@@ -62,6 +62,7 @@ export function createJourney({ store, heaven, market, report }) {
     const text = {
       stones: () => `Bạn tìm được **${number(points)} linh thạch** trong một hang động.`,
       item: () => `Bạn nhặt được **${lootText(loot[0])}**.`,
+      insight: () => `Bạn ngồi dưới gốc bồ đề ngàn năm, tâm trí bừng sáng, bên cạnh là **${lootText(loot[0])}**. Dùng ở \`/tuido\` để tăng ngộ tính.`,
       herb: () => `Bạn hái được **${herb.count} ${itemLabel(herb.item)}** bên sườn núi.`,
       ore: () => `Bạn tìm thấy một mỏ khoáng, đào được **${ore.count} ${itemLabel(ore.item)}**.${learned ? ` Bên trong còn có ${learnedText(learned)}. Xem ở \`/luyenkhi\`.` : ''}`,
       recipe: () => `Trong một động phủ bỏ hoang, bạn tìm được đan phương vô chủ: ${learnedText(learned)}. Xem ở \`/luyendan\`.`,

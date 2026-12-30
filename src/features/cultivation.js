@@ -5,6 +5,7 @@ import { EVENT_KINDS, TRIAL_KINDS } from '../eventStore.js';
 import { COLOR, durationText, number } from '../format.js';
 import { gearName } from '../gear.js';
 import { ITEMS, battlePill, formation, itemLabel, pillKey } from '../items.js';
+import { insightText, learnBonus } from '../insight.js';
 import { willOf } from '../journeyStore.js';
 import { learnedText } from './alchemy.js';
 import { createJourney } from './journey.js';
@@ -15,6 +16,7 @@ import {
   rootSpeed,
   STAGES,
   STATS,
+  OPEN_STATS,
   TIERS,
   activeBuffs,
   costRate,
@@ -341,7 +343,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     const { stat, luckCrit, energyStat, dodgeStat, guardStat } = config.combat;
     const fine = (value) => `${(value * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
     const effects = {
-      ngo_tinh: `+${percent(person.ngo_tinh * perSpeed)} linh khí, +${percent(person.ngo_tinh * stat)} công, +${percent(person.ngo_tinh * energyStat)} linh lực`,
+      ngo_tinh: `+${percent(learnBonus(person))} thuần thục, +${percent(person.ngo_tinh * perSpeed)} linh khí, +${percent(person.ngo_tinh * stat)} công, +${percent(person.ngo_tinh * energyStat)} linh lực`,
       can_cot: `+${percent(person.can_cot * perSpeed)} linh khí, +${percent(person.can_cot * stat)} thủ, +${fine(person.can_cot * guardStat)} giảm thương`,
       khi_van: `+${percent(person.khi_van * luckFind)} gặp cơ duyên, +${percent(person.khi_van * luckChance)} đột phá, +${percent(person.khi_van * luckCrit)} chí mạng, +${fine(person.khi_van * dodgeStat)} né đòn`,
       the_phach: `+${percent(person.the_phach * stat)} HP, -${percent(Math.min(person.the_phach * guard, config.stats.maxGuard))} linh khí mất`,
@@ -358,6 +360,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
             ...Object.entries(STATS).map(
               ([key, { name, emoji, note }]) => `${emoji} **${name} ${person[key]}**: ${note} (${effects[key]})`,
             ),
+            `Ngộ tính chỉ tăng nhờ đan hiếm gặp khi lịch luyện hoặc cơ duyên, số viên đã dùng: ${insightText(person)}`,
             `\nĐiểm tiềm năng còn lại: **${person.potential}**. Mỗi lần đột phá được thêm ${Math.min(...potentials)}-${Math.max(...potentials)} điểm tùy cấp.`,
             `\n__Thần thông__ (mỗi lần đột phá lĩnh ngộ một môn)`,
             ...(person.powers.length ? person.powers.map((power) => `${powerLabel(power)}, ${powerText(power)}`) : ['Chưa có']),
@@ -366,8 +369,8 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       ],
       components: [
         row(
-          ...Object.entries(STATS).map(([key, { name }]) =>
-            button(`stat:${key}`, `+1 ${name}`, 'primary', person.potential < 1),
+          ...OPEN_STATS.map((key) =>
+            button(`stat:${key}`, `+1 ${STATS[key].name}`, 'primary', person.potential < 1),
           ),
         ),
       ],
@@ -581,7 +584,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     async raiseStat(interaction, stat) {
       const { guild_id: guildId, member } = interaction;
       if (!store.raiseStat(guildId, member.user.id, stat)) {
-        await api.whisper(interaction, 'Bạn đã hết điểm tiềm năng.');
+        await api.whisper(interaction, OPEN_STATS.includes(stat) ? 'Bạn đã hết điểm tiềm năng.' : 'Chỉ số này chỉ tăng nhờ đan dược hiếm, không cộng bằng điểm tiềm năng.');
         return;
       }
       await api.update(interaction, statsView(guildId, member.user.id));

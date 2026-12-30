@@ -3,7 +3,7 @@ import { number } from './format.js';
 
 /** Số phẩm của đan. Phẩm 1 thấp nhất, phẩm 9 cao nhất. */
 export const PILL_GRADES = 9;
-const { grades: GROWTH, battlePills, formations, ores: ORE_GRADES, oreEdge, resale } = catalog.settings;
+const { grades: GROWTH, battlePills, formations, ores: ORE_GRADES, oreEdge, resale, absorb } = catalog.settings;
 
 /** Khóa của một loại đan theo phẩm. Phẩm 1 giữ khóa gốc nên đan có từ trước là phẩm 1. */
 export const pillKey = (base, grade) => (grade > 1 ? `${base}_p${grade}` : base);
@@ -17,13 +17,14 @@ const refined = (base, { ore, ...item }, index) => {
 };
 
 const percent = (value) => `${number(Math.round(value * 1000) / 10)}%`;
-/** Một phẩm của đan: mọi tác dụng nhân theo `grow`, riêng `keep` (phần vẫn mất) thì chia. */
-function graded(base, { note, price, find, ...item }, grade) {
-  const rate = 1 + item.grow * (grade - 1);
+/** Một phẩm của đan: mọi tác dụng nhân theo `grow`, riêng `keep` (phần vẫn mất) thì chia. `share` là phần tác dụng hấp thu được. */
+function graded(base, { note, price, find, ...item }, grade, share = 1) {
+  const growth = 1 + item.grow * (grade - 1);
+  const rate = growth * share;
   const made = { ...item, name: `${item.name} phẩm ${grade}`, base, grade, ...(grade === 1 ? { price, find } : {}) };
-  made.sell = Math.round(item.sell * rate);
+  made.sell = Math.round(item.sell * growth);
   for (const key of ['chance', 'energy', 'heal']) if (item[key]) made[key] = item[key] * rate;
-  if (item.keep) made.keep = item.keep / rate;
+  if (item.keep) made.keep = 1 - (1 - item.keep / growth) * share;
   if (item.use) {
     made.use = { ...item.use };
     for (const key of ['qi', 'will', 'train', 'rate', 'amount']) if (item.use[key]) made.use[key] = item.use[key] * rate;
@@ -33,6 +34,11 @@ function graded(base, { note, price, find, ...item }, grade) {
   const value = whole ? number(Math.round(whole)) : amount ? percent(amount / 100) : percent(buff ?? made.chance ?? made.heal ?? 1 - made.keep);
   return { ...made, note: note.replace('{x}', value) };
 }
+
+/** Danh mục trước khi chia phẩm. */
+const ITEMS_RAW = Object.fromEntries(
+  Object.entries(catalog.items).map(([key, item]) => [key, item.sell || !item.price ? item : { ...item, sell: Math.round(item.price * resale) }]),
+);
 
 /**
  * Danh mục vật phẩm. `price`: bán trong cửa hàng. `sell`: giá thu mua, không ghi thì tính theo `price`. `find`: trọng số khi nhặt được.
@@ -45,8 +51,7 @@ function graded(base, { note, price, find, ...item }, grade) {
  * Mọi loại đan đều có đan phương trong luyen-dan.json.
  */
 export const ITEMS = Object.fromEntries(
-  Object.entries(catalog.items)
-    .map(([key, item]) => [key, item.sell || !item.price ? item : { ...item, sell: Math.round(item.price * resale) }])
+  Object.entries(ITEMS_RAW)
     .flatMap(([key, item]) =>
     item.grow
       ? Array.from({ length: PILL_GRADES }, (_, index) => [pillKey(key, index + 1), graded(key, item, index + 1)])
@@ -62,6 +67,29 @@ export const BUFFS = Object.fromEntries(
     .filter(([, item]) => item.use?.buff && item.grade === 1)
     .map(([item, { use }]) => [use.buff, item]),
 );
+
+/** Khoảng phẩm đan mà một cảnh giới hấp thu trọn vẹn: { low, high }. */
+export function pillRange(realm) {
+  const shift = Math.floor(realm / absorb.step);
+  return { low: Math.min(absorb.low + shift, PILL_GRADES), high: Math.min(absorb.high + shift, PILL_GRADES) };
+}
+/** Phần tác dụng còn lại khi dùng đan phẩm thấp hơn khoảng hấp thu. */
+export const pillShare = (grade, realm) => Math.max(absorb.min, 1 - absorb.decay * Math.max(0, pillRange(realm).low - grade));
+const absorbed = new Map();
+/**
+ * Vật phẩm với tác dụng và ghi chú đúng cho người dùng ở cảnh giới đó. Đan phẩm quá cao chỉ có tác dụng như phẩm cao nhất
+ * hấp thu được, phẩm quá thấp thì yếu đi. Món không chia phẩm giữ nguyên. Chỉ dùng cho tác dụng, tên và giá lấy ở ITEMS.
+ */
+export function pillFor(item, realm) {
+  const { base, grade } = ITEMS[item];
+  if (!grade) return ITEMS[item];
+  const level = Math.min(grade, pillRange(realm).high);
+  const share = pillShare(grade, realm);
+  if (share === 1) return ITEMS[pillKey(base, level)];
+  const key = `${base}:${level}:${share}`;
+  if (!absorbed.has(key)) absorbed.set(key, graded(base, ITEMS_RAW[base], level, share));
+  return absorbed.get(key);
+}
 
 /** Hệ số tác dụng của đan linh khí theo cảnh giới người dùng. */
 export const pillRealmRate = (realm) => catalog.settings.realmPower ** realm;
@@ -96,7 +124,7 @@ export function battlePill(row, now) {
   const base = battlePills[row.war_pill - 1];
   if (!base || !(row.war_until > now)) return null;
   const item = pillKey(base, row.war_rank);
-  const { battle: stat, amount } = ITEMS[item].use;
+  const { battle: stat, amount } = pillFor(item, row.realm).use;
   return { item, stat, amount, until: row.war_until };
 }
 

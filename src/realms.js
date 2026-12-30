@@ -2,7 +2,7 @@ import roots from './catalog/linh-can.json' with { type: 'json' };
 import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
 import catalog from './catalog/canh-gioi.json' with { type: 'json' };
 import { config } from './config.js';
-import { BUFFS, ITEMS, formation, pillKey } from './items.js';
+import { BUFFS, formation, pillFor, pillKey } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { mindOf } from './renown.js';
 import { powerBonus } from './powers.js';
@@ -27,8 +27,10 @@ export const rootLabel = ({ root, root_grade: grade, elements }) =>
     .map((key) => `${ELEMENTS[key].emoji} ${ELEMENTS[key].name}`)
     .join(', ')})`;
 
-/** Chỉ số cộng bằng điểm tiềm năng. Khóa cũng là tên cột trong cơ sở dữ liệu. */
+/** Chỉ số nhân vật. Khóa cũng là tên cột trong cơ sở dữ liệu. */
 export const STATS = attributes.stats;
+/** Các chỉ số cộng được bằng điểm tiềm năng. Ngộ tính chỉ tăng nhờ đan (xem insight.js). */
+export const OPEN_STATS = Object.keys(STATS).filter((key) => !STATS[key].pillOnly);
 
 /**
  * Các bảng cấp đột phá, chỉ Trúc Cơ và Kim Đan chia phẩm cấp. `qi`: linh khí phải tích trữ và tiêu hao, so với cả cảnh giới.
@@ -111,7 +113,7 @@ export const activeBuffs = (row, now) =>
   Object.entries(BUFFS)
     .map(([kind, base]) => {
       const item = pillKey(base, row[`buff_${kind}_rank`]);
-      return { kind, item, rate: ITEMS[item].use.rate, until: row[`buff_${kind}`] };
+      return { kind, item, rate: pillFor(item, row.realm).use.rate, until: row[`buff_${kind}`] };
     })
     .filter(({ until }) => until > now);
 
@@ -147,7 +149,7 @@ export function breakthroughChance(row, path) {
   const { chance, chanceStep, minChance, failBonus } = config.breakthrough;
   const base = Math.max(chance - row.realm * chanceStep, minChance) + pathsFrom(row.realm)[path].chance;
   const bonus =
-    row.fails * failBonus + row.khi_van * config.stats.luckChance + (row.boost ? ITEMS[pillKey('pha_chuong', row.boost)].chance : 0);
+    row.fails * failBonus + row.khi_van * config.stats.luckChance + mindOf(row).chance / 100 + (row.boost ? pillFor(pillKey('pha_chuong', row.boost), row.realm).chance : 0);
   return Math.min(Math.max(base + bonus, 0.05), 1);
 }
 
@@ -155,5 +157,5 @@ export function breakthroughChance(row, path) {
 export function breakthroughLoss(row) {
   const { guard, maxGuard } = config.stats;
   const kept = 1 - Math.min(row.the_phach * guard, maxGuard);
-  return Math.round(realmCost(row.realm, costRate(row)) * config.breakthrough.loss * kept * (row.guard ? ITEMS[pillKey('ho_mach', row.guard)].keep : 1));
+  return Math.round(realmCost(row.realm, costRate(row)) * config.breakthrough.loss * kept * (row.guard ? pillFor(pillKey('ho_mach', row.guard), row.realm).keep : 1));
 }

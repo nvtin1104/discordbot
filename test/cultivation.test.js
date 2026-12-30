@@ -22,7 +22,8 @@ import { split } from '../src/share.js';
 import { applyChange, changesOf, costOf, fortuneChanges } from '../src/roots.js';
 import { TECHNIQUES, bonusOf, elementsOf, expOf, levelOf } from '../src/techniques.js';
 import { DEFAULT_ROOT, PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, costRate, pathsFrom, progressOf, quest as questOf, realmCost, realmName, tierCost, speed, tierFromQi } from '../src/realms.js';
-import { MIND, RENOWN, mindful } from '../src/renown.js';
+import { INSIGHT_PILLS, enlightened } from '../src/insight.js';
+import { MIND, RENOWN } from '../src/renown.js';
 import { rankWeights } from '../src/powers.js';
 import { worldRate } from '../src/world.js';
 
@@ -255,15 +256,78 @@ test('danh vọng giảm giá mọi nơi mua hàng', async () => {
   assert.match(await run(U, 'hoso'), /Vạn Cổ Lưu Danh.*Phàm Tâm/);
 });
 
-test('tâm tính tăng tốc độ tu luyện và thuần thục', () => {
-  const { store, db } = make();
+test('tâm tính tăng tỉ lệ đột phá và tốc độ tu luyện, ngộ tính tăng thuần thục', () => {
+  const { store } = make();
   const row = store.getCultivator(G, U);
-  const { points, speed: bonus, exp } = MIND.levels.at(-1);
+  const { points, speed: bonus, chance } = MIND.levels.at(-1);
   assert.ok(Math.abs(speed({ ...row, tam_tinh: points }, NOW) / speed(row, NOW) - (1 + bonus / 100)) < 1e-9);
-  assert.equal(mindful({ tam_tinh: 0 }, 7, () => assert.fail('không cần xúc xắc')), 7);
-  assert.equal(mindful({ tam_tinh: points }, 100, () => 0.99), 100 + exp);
-  assert.deepEqual([0, 0.99].map((dice) => mindful({ tam_tinh: points }, 1, () => dice)), [2, 1]);
-  assert.ok(db);
+  assert.ok(Math.abs(breakthroughChance({ ...row, tam_tinh: points }, 'nhan') - breakthroughChance(row, 'nhan') - chance / 100) < 1e-9);
+  assert.equal(enlightened({ tam_tinh: points, ngo_tinh: 0 }, 7, () => assert.fail('không cần xúc xắc')), 7);
+  assert.equal(enlightened({ ngo_tinh: 10 }, 100, () => 0.99), 100 + 1000 * config.stats.learn);
+  assert.deepEqual([0, 0.99].map((dice) => enlightened({ ngo_tinh: 10 }, 1, () => dice)), [2, 1]);
+});
+
+test('đan ngộ tính: gặp loại vừa cảnh giới, có giới hạn cả đời, không cộng được bằng tiềm năng', async () => {
+  const { store, db, dice, press, run, ascend } = make();
+  const row = () => store.getCultivator(G, U);
+  const total = (table) => Object.values(table).reduce((sum, weight) => sum + weight, 0);
+  /** Xúc xắc để trúng mục ngộ tính, là mục cuối bảng. */
+  const last = (table) => 1 - table.insight / total(table) / 2;
+  row();
+  store.adjust(G, U, 0);
+  db.prepare('UPDATE cultivators SET potential = 5').run();
+  assert.equal(store.raiseStat(G, U, 'ngo_tinh'), false);
+  assert.doesNotMatch(await run(U, 'hoso'), /stat:ngo_tinh/);
+
+  const trip = (at) => {
+    dice.next = [last(config.journey.outcomes)];
+    return store.roam(G, U, at);
+  };
+  const [low, mid] = INSIGHT_PILLS;
+  const { limit, insight } = ITEMS[low].use;
+  for (let i = 0; i < limit; i += 1) {
+    const { event, loot } = trip(NOW + i * DAY);
+    assert.deepEqual([event, loot[0].item, loot[0].left], ['insight', low, false]);
+  }
+  assert.equal(trip(NOW + 10 * DAY).event, 'calm'); // trong túi đã đủ dùng cả đời
+  for (let i = 1; i <= limit; i += 1) assert.match(await press(U, 'bag:use', [low]), new RegExp(`ngộ tính lên \\*\\*${i * insight}\\*\\*`));
+  give(store, U, low, 1);
+  assert.equal(store.useItem(G, U, low, NOW).status, 'full');
+  give(store, U, mid, 1);
+  assert.match(await press(U, 'bag:use', [mid]), /cần cảnh giới \*\*Kim Đan/);
+  assert.equal(row().ngo_tinh, limit * insight);
+  ascend(U, ITEMS[mid].use.realm);
+  assert.equal(store.useItem(G, U, mid, NOW).status, 'ok');
+  assert.equal(row().ngo_tinh, limit * insight + ITEMS[mid].use.insight);
+  assert.equal(trip(NOW + 20 * DAY).loot[0].item, mid);
+  // Cơ duyên riêng cũng ra được.
+  dice.next = [0.5, 0.5, 0, last(config.find.outcomes)]; // linh khí, phần lẻ thuần thục, gặp cơ duyên, loại cơ duyên
+  assert.equal(store.chat(G, U, NOW + 30 * DAY).find.items[0].item, mid);
+});
+
+test('cơ sở dữ liệu cũ: ngộ tính đã cộng được trả lại thành tiềm năng, chỉ một lần', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'xianxia-'));
+  const file = join(dir, 'bot.db');
+  try {
+    openStore(file).getCultivator(G, U);
+    const old = new DatabaseSync(file);
+    old.exec('UPDATE cultivators SET potential = 2, ngo_tinh = 6');
+    for (const name of INSIGHT_PILLS) old.exec(`ALTER TABLE cultivators DROP COLUMN ${name}`);
+    old.close();
+    const first = openStore(file).getCultivator(G, U);
+    assert.deepEqual([first.potential, first.ngo_tinh], [8, 0]);
+    const now = new DatabaseSync(file);
+    now.exec('UPDATE cultivators SET ngo_tinh = 3');
+    now.close();
+    const second = openStore(file).getCultivator(G, U);
+    assert.deepEqual([second.potential, second.ngo_tinh], [8, 3]);
+  } finally {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Windows còn giữ file đang mở.
+    }
+  }
 });
 
 test('cơ sở dữ liệu cũ: tỉ thí đã đấu thành danh vọng và tâm tính, chỉ một lần', () => {
@@ -542,10 +606,10 @@ test('tỉ thí trừ đúng số Hồi Linh Đan đã dùng, tối đa mỗi tr
 });
 
 test('đan 9 phẩm: linh khí theo phẩm và cảnh giới, đan tăng tốc phẩm cao thay phẩm thấp', () => {
-  const { store } = make();
+  const { store, ascend } = make();
   const db = (item, count = 1, user = U) => give(store, user, item, count);
   db('tu_khi_p9');
-  assert.equal(store.useItem(G, U, 'tu_khi_p9', NOW).grant.amount, 60_000);
+  assert.equal(store.useItem(G, U, 'tu_khi_p9', NOW).grant.amount, 30_000); // Luyện Khí chỉ hấp thu tới phẩm 3
   assert.equal(store.useItem(G, U, 'tu_khi', NOW).status, 'none'); // mỗi phẩm một loại riêng
   for (const item of ['an_than', 'an_than_p5', 'an_than_p5']) db(item);
   const voice = () => store.idle(G, U, 1, NOW).amount;
@@ -553,7 +617,7 @@ test('đan 9 phẩm: linh khí theo phẩm và cảnh giới, đan tăng tốc p
   store.useItem(G, U, 'an_than', NOW);
   assert.equal(voice(), plain * 2);
   assert.equal(store.useItem(G, U, 'an_than_p5', NOW).until, NOW + 2 * 60 * MINUTE); // tính lại từ đầu
-  assert.equal(voice(), plain * 2.5);
+  assert.equal(voice(), Math.round(plain * 2.25)); // như phẩm 3
   assert.equal(store.useItem(G, U, 'an_than_p5', NOW).until, NOW + 4 * 60 * MINUTE); // cùng phẩm thì nối tiếp
   db('an_than');
   assert.equal(store.useItem(G, U, 'an_than', NOW).status, 'active');
@@ -562,6 +626,12 @@ test('đan 9 phẩm: linh khí theo phẩm và cảnh giới, đan tăng tốc p
   const row = store.getCultivator(G, U);
   assert.ok(Math.abs(breakthroughChance({ ...row, fails: 0, khi_van: 0, boost: 9 }, 'nhan') - breakthroughChance({ ...row, fails: 0, khi_van: 0, boost: 0 }, 'nhan')) > 0.09);
   assert.equal(row.boost, 9);
+  // Cảnh giới cao: phẩm 9 đủ tác dụng, phẩm 1 chỉ còn 40%.
+  ascend(U, 12);
+  db('tu_khi_p9');
+  db('tu_khi');
+  assert.equal(store.useItem(G, U, 'tu_khi_p9', NOW).grant.amount, Math.round(60_000 * 1.5 ** 12));
+  assert.equal(store.useItem(G, U, 'tu_khi', NOW).grant.amount, Math.round(8000 * 1.5 ** 12));
 });
 
 test('đan chiến đấu: tăng chỉ số có hạn, mỗi lúc một loại; Hồi Huyết Đan tự dùng khi sắp gục', () => {
@@ -571,7 +641,7 @@ test('đan chiến đấu: tăng chỉ số có hạn, mỗi lúc một loại; 
   const before = me();
   for (const item of ['kim_than_p9', 'kim_than', 'huyen_bo']) give1(item);
   assert.equal(store.useItem(G, U, 'kim_than_p9', NOW).status, 'ok');
-  assert.ok(Math.abs(me().guard - before.guard - 0.09) < 1e-9);
+  assert.ok(Math.abs(me().guard - before.guard - 0.045) < 1e-9);
   assert.equal(store.useItem(G, U, 'kim_than', NOW).status, 'active');
   assert.equal(store.useItem(G, U, 'huyen_bo', NOW).status, 'active');
   assert.deepEqual(me(NOW + 60 * MINUTE), before);

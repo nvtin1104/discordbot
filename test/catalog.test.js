@@ -12,7 +12,8 @@ import { craftMs } from '../src/furnaceStore.js';
 import { WEAPONS, WEAPON_CLASSES, spiritPool, weaponBonus } from '../src/weapons.js';
 import { dealPrice } from '../src/marketStore.js';
 import { AUCTION, MERCHANT } from '../src/market.js';
-import { BUFFS, FOUND_GRADES, ITEMS, PILL_GRADES, isItem, pillKey, pillRealmRate } from '../src/items.js';
+import { BUFFS, FOUND_GRADES, ITEMS, PILL_GRADES, isItem, pillFor, pillKey, pillRange, pillRealmRate, pillShare } from '../src/items.js';
+import { INSIGHT_PILLS, learnBonus } from '../src/insight.js';
 import { fleeChance, willOf } from '../src/journeyStore.js';
 import { PHYSIQUES, luckOf, physiqueBonus } from '../src/physiques.js';
 import { PATHS, REALMS, ROOTS, ROOT_GRADES, STAGES, breakthroughChance, breakthroughLoss, costRate, pathGain, quest, realmCost, speed, tierCost } from '../src/realms.js';
@@ -133,7 +134,7 @@ test('đan 9 phẩm: phẩm cao mạnh hơn, chỉ phẩm 1 bán và nhặt theo
   const bases = Object.keys(ITEMS).filter((key) => ITEMS[key].grade === 1);
   assert.equal(bases.length, 18);
   // Mọi loại đan đều có đan phương: đan chia phẩm, đan đột phá và các đan dùng được khác. Bùa, nguyên liệu và thư tịch thì không.
-  const pills = Object.keys(ITEMS).filter((key) => (ITEMS[key].grade ?? 1) === 1 && /Đan( phẩm 1)?$/.test(ITEMS[key].name) && key !== 'yeu_dan');
+  const pills = Object.keys(ITEMS).filter((key) => (ITEMS[key].grade ?? 1) === 1 && /Đan( phẩm 1)?$/.test(ITEMS[key].name) && key !== 'yeu_dan' && !ITEMS[key].use?.insight);
   assert.deepEqual(Object.keys(FORMULAS).sort(), pills.sort());
   assert.deepEqual(BUFFS, { all: 'tu_linh', voice: 'an_than', chat: 'ngo_dao' });
   const strength = ({ use, chance, energy, heal, keep }) => use?.qi ?? use?.will ?? use?.train ?? use?.rate ?? use?.amount ?? chance ?? energy ?? heal ?? 1 / keep;
@@ -151,6 +152,37 @@ test('đan 9 phẩm: phẩm cao mạnh hơn, chỉ phẩm 1 bán và nhặt theo
   assert.match(ITEMS.tu_khi_p9.note, /60\.000/);
   assert.match(ITEMS.tu_linh.note, /^\+50% /);
   assert.match(ITEMS.ho_mach_p9.note, /75%/);
+});
+
+test('hấp thu đan: đúng khoảng thì trọn vẹn, phẩm thấp yếu đi, phẩm cao không hơn phẩm cao nhất của khoảng', () => {
+  assert.deepEqual([0, 1, 2, 12].map((realm) => Object.values(pillRange(realm))), [[1, 3], [1, 3], [2, 4], [7, 9]]);
+  const strength = ({ use, chance, energy, heal, keep }) => use?.qi ?? use?.will ?? use?.train ?? use?.rate ?? use?.amount ?? chance ?? energy ?? heal ?? 1 - keep;
+  for (const base of Object.keys(ITEMS).filter((key) => ITEMS[key].grade === 1)) {
+    for (let realm = 0; realm < REALMS.length; realm += 1) {
+      const { low, high } = pillRange(realm);
+      const at = (grade) => strength(pillFor(pillKey(base, grade), realm));
+      for (let grade = 1; grade <= PILL_GRADES; grade += 1) {
+        const full = strength(ITEMS[pillKey(base, Math.min(grade, high))]);
+        close(at(grade), full * pillShare(grade, realm), `${base} ${grade} ${realm}`);
+        assert.ok(grade < low ? at(grade) < full : at(grade) === full);
+        if (grade > 1) assert.ok(at(grade) >= at(grade - 1));
+        assert.doesNotMatch(pillFor(pillKey(base, grade), realm).note, /[{}]|NaN|undefined/);
+      }
+    }
+  }
+  assert.match(pillFor('tu_khi', 12).note, /^\+8\.000 /);
+  assert.equal(pillFor('truc_co', 5), ITEMS.truc_co);
+});
+
+test('đan ngộ tính: cấp càng cao càng mạnh, càng hiếm, chỉ gặp được', () => {
+  assert.equal(INSIGHT_PILLS.length, 4);
+  for (const [index, key] of INSIGHT_PILLS.entries()) {
+    const { price, find, use } = ITEMS[key];
+    assert.ok(!price && !find && !Object.hasOwn(MERCHANT, key) && !Object.hasOwn(AUCTION, key) && !Object.hasOwn(FORMULAS, key), key);
+    if (!index) continue;
+    const before = ITEMS[INSIGHT_PILLS[index - 1]].use;
+    assert.ok(use.insight > before.insight && use.realm > before.realm && use.limit < before.limit && use.weight < before.weight, key);
+  }
 });
 
 test('1.468 vũ khí: tên không trùng, món nào cũng luyện được, cảnh giới cao thì mạnh, bền và luyện lâu hơn', () => {
@@ -231,6 +263,8 @@ test('công thức: khớp với mã', () => {
   // Đan dược
   same('danDuoc.phamDan', { goc: 20000, grow: ITEMS.tu_khi.grow, pham: 7 }, ITEMS.tu_khi_p7.use.qi);
   same('danDuoc.linhKhi', { qi: 30000, canhGioi: 3 }, 30000 * pillRealmRate(3));
+  for (const [realm, grade] of [[0, 1], [2, 1], [12, 1], [12, 8]]) same('danDuoc.hapThu', { canhGioi: realm, pham: grade }, pillShare(grade, realm));
+  same('congPhap.linhHoi', { ngoTinh: 3 }, learnBonus(row));
   const { chance: easy, level: yeuCau } = FORMULAS.tu_linh;
   same('danDuoc.thanhCong', { chance: easy, danSu: 5, yeuCau, thongThao: 3 }, brewChance('tu_linh', 5, 3));
   same('danDuoc.themVien', { danSu: 5, yeuCau, thongThao: 3 }, bonusChance('tu_linh', 5, 3));
@@ -245,17 +279,17 @@ test('công thức: khớp với mã', () => {
   same('tuLuyen.tocDo', pace, speed(row, NOW, 'chat'));
   same(
     'tuLuyen.tocDo',
-    { ...pace, chiSo: 4, dan: ITEMS.tu_linh.use.rate, tauHoa: config.woe.speed },
+    { ...pace, chiSo: 4, dan: pillFor('tu_linh', 2).use.rate, tauHoa: config.woe.speed },
     speed({ ...row, buff_all: NOW + 1, debuff_speed: NOW + 1 }, NOW, 'voice'),
   );
 
   // Đột phá
-  const chance = { canhGioi: 2, capDotPha: PATHS.thuong.thuong.chance, thatBai: 2, khiVan: 5, phaChuong: 0 };
+  const chance = { canhGioi: 2, capDotPha: PATHS.thuong.thuong.chance, thatBai: 2, khiVan: 5, tamTinh: mindOf(row).chance, phaChuong: 0 };
   same('dotPha.tiLe', chance, breakthroughChance(row, 'thuong'));
-  same('dotPha.tiLe', { ...chance, phaChuong: ITEMS.pha_chuong.chance }, breakthroughChance({ ...row, boost: 1 }, 'thuong'));
+  same('dotPha.tiLe', { ...chance, phaChuong: pillFor('pha_chuong', 2).chance }, breakthroughChance({ ...row, boost: 1 }, 'thuong'));
   const loss = { linhKhiCanhGioi: realmCost(2, costRate(row)), thePhach: 6, hoMach: 1 };
   same('dotPha.linhKhiMat', loss, breakthroughLoss(row));
-  same('dotPha.linhKhiMat', { ...loss, hoMach: ITEMS.ho_mach.keep }, breakthroughLoss({ ...row, guard: 1 }));
+  same('dotPha.linhKhiMat', { ...loss, hoMach: pillFor('ho_mach', 2).keep }, breakthroughLoss({ ...row, guard: 1 }));
   const { messages, messagesStep } = config.breakthrough;
   same('dotPha.yeuCau', { goc: messages, canhGioi: 2, buoc: messagesStep }, quest(2).messages);
 

@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { SLOTS, sizeOf } from '../gear.js';
-import { ITEMS, itemLabel } from '../items.js';
+import { ITEMS, itemLabel, pillFor, pillRange } from '../items.js';
 import { physiqueLabel, physiqueText } from '../physiques.js';
 import { PATHS, REALMS, realmName, rootLabel } from '../realms.js';
 import { priceFor, renownOf } from '../renown.js';
@@ -36,6 +36,10 @@ export function createShop({ store, api, report, heaven }) {
         ? [select(page ? `${id}:${page}` : id, page ? `${placeholder} (tiếp ${page + 1})` : placeholder, part.map((entry) => choice(entry.item, describe(entry))))]
         : [],
     );
+  const rangeText = ({ realm }) => {
+    const { low, high } = pillRange(realm);
+    return `💊 ${REALMS[realm].name} hấp thu trọn vẹn đan phẩm **${low}-${high}**: phẩm thấp hơn thì yếu đi, phẩm cao hơn chỉ như phẩm ${high}.`;
+  };
   const sellText = ({ item, count }) => `Bán ${number(count)} được ${number(count * ITEMS[item].sell)} linh thạch`;
   /** Vật phẩm trong túi, trừ khoáng thạch vì có nhiều phẩm nên xem và bán riêng ở /luyenkhi. */
   const pouch = (guildId, userId) => store.bag(guildId, userId).filter(({ item }) => !ITEMS[item].purity);
@@ -71,6 +75,7 @@ export function createShop({ store, api, report, heaven }) {
 
   function bagView(guildId, userId, note = '') {
     const all = store.bag(guildId, userId);
+    const person = store.getCultivator(guildId, userId);
     const bag = pouch(guildId, userId);
     const ores = all.filter(({ item }) => ITEMS[item].purity).reduce((sum, { count }) => sum + count, 0);
     const usable = bag.filter(({ item }) => ITEMS[item].use);
@@ -78,7 +83,8 @@ export function createShop({ store, api, report, heaven }) {
     const { used, capacity, loose } = store.gear(guildId, userId);
     const lines = [];
     for (const { item, count } of bag) {
-      const { grade, base, note: what } = ITEMS[item];
+      const { grade, base } = ITEMS[item];
+      const { note: what } = pillFor(item, person.realm);
       const text = `×**${number(count)}** (${what})`;
       // Các phẩm của một loại đan nằm chung một dòng.
       if (grade && lines.at(-1)?.base === base) lines.at(-1).text += `, phẩm ${grade} ×**${number(count)}**`;
@@ -94,12 +100,12 @@ export function createShop({ store, api, report, heaven }) {
         {
           color: COLOR,
           title: '🎒 Túi đồ',
-          description: `${note ? `${note}\n\n` : ''}${balance(guildId, userId)}\n📦 Sức chứa: **${number(used)}/${number(capacity)}**${used >= capacity ? ' (đầy, đồ rơi sẽ bị bỏ lại)' : ''}\n\n${listed.join('\n') || 'Túi trống. Ghé `/cuahang` hoặc chờ cơ duyên nhé.'}`,
+          description: `${note ? `${note}\n\n` : ''}${balance(guildId, userId)}\n📦 Sức chứa: **${number(used)}/${number(capacity)}**${used >= capacity ? ' (đầy, đồ rơi sẽ bị bỏ lại)' : ''}\n${rangeText(person)}\n\n${listed.join('\n') || 'Túi trống. Ghé `/cuahang` hoặc chờ cơ duyên nhé.'}`,
         },
       ],
       components: [
         // Mỗi tin tối đa 5 hàng: 3 menu dùng, 1 menu bán, 1 hàng nút.
-        ...menus(usable, 3, 'bag:use', 'Dùng 1 vật phẩm', ({ item }) => ITEMS[item].note),
+        ...menus(usable, 3, 'bag:use', 'Dùng 1 vật phẩm', ({ item }) => pillFor(item, person.realm).note),
         ...menus(loot, 1, 'bag:sell', 'Bán hết một loại', sellText),
         ...(bag.length
           ? [row(...(loot.length > MENU ? [button('bag:more', 'Bán thêm loại khác', 'secondary')] : []), button('bag:drop', 'Vứt đồ', 'secondary'))]
@@ -142,8 +148,9 @@ export function createShop({ store, api, report, heaven }) {
               balance(interaction.guild_id, interaction.member.user.id),
               ...(discount ? [`🎖️ Danh vọng **${fame}**: đã giảm **${discount}%** giá.`] : []),
               '',
-              ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(priceFor(person, item.price))}** linh thạch. ${item.note}`),
-              `\nCửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Loại đan nào cũng có đan phương, nhiều loại chỉ luyện mới có. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Vũ khí khởi đầu và trang bị phàm phẩm **${number(priceFor(person, config.gear.price))}** linh thạch một món, bấm nút bên dưới; đồ tốt hơn luyện ở \`/luyenkhi\` hoặc nhặt được.`,
+              ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(priceFor(person, item.price))}** linh thạch. ${pillFor(key, person.realm).note}`),
+              `\n${rangeText(person)}`,
+              `Cửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Loại đan nào cũng có đan phương, nhiều loại chỉ luyện mới có. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Vũ khí khởi đầu và trang bị phàm phẩm **${number(priceFor(person, config.gear.price))}** linh thạch một món, bấm nút bên dưới; đồ tốt hơn luyện ở \`/luyenkhi\` hoặc nhặt được.`,
             ].join('\n'),
           },
         ],
@@ -196,12 +203,15 @@ export function createShop({ store, api, report, heaven }) {
         await api.update(interaction, action === 'trade' ? clearView(guildId, userId, 'sell', { note }) : bagView(guildId, userId, note));
         return;
       }
+      const { use, note: effect } = pillFor(item, store.getCultivator(guildId, userId).realm);
       const result = store.useItem(guildId, userId, item, Date.now());
       const notes = {
         none: 'Bạn không còn món này.',
         limit: ITEMS[item].use?.will
           ? `Hôm nay bạn đã dùng đủ ${config.journey.pillsPerDay} viên ${label}, hãy nghỉ ngơi.`
           : `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,
+        realm: `${label} cần cảnh giới **${REALMS[ITEMS[item].use?.realm ?? 0].name}** mới luyện hóa được.`,
+        full: `Cả đời chỉ hấp thu được ${ITEMS[item].use?.limit} viên ${label}, dùng thêm không có tác dụng.`,
         active: ITEMS[item].use?.formation
           ? 'Đang có trận pháp vận hành, hết tác dụng mới bày trận khác được.'
           : ITEMS[item].use?.battle
@@ -219,13 +229,14 @@ export function createShop({ store, api, report, heaven }) {
         const { amount, realm, after } = result.grant;
         note = `Đã dùng ${label}, nhận **${number(amount)} linh khí**. Hiện tại: **${realmName(realm, after)}**.`;
       } else if (result.status === 'ok') {
-        const { use } = ITEMS[item];
         note = use.buff || use.battle || use.formation
-          ? `Đã dùng ${label}, ${ITEMS[item].note}. Hết tác dụng <t:${Math.ceil(result.until / 1000)}:R>.`
+          ? `Đã dùng ${label}, ${effect}. Hết tác dụng <t:${Math.ceil(result.until / 1000)}:R>.`
           : use.root
           ? `Đã dùng ${label}, linh căn mới: **${rootLabel(result.row)}**.`
           : use.physique
           ? `Đã dùng ${label}, thể chất mới: **${physiqueLabel(result.row)}**, ${physiqueText(result.row)}.`
+          : use.insight
+          ? `Đã dùng ${label}, ngộ tính lên **${result.row.ngo_tinh}**. Đã dùng ${result.row[item]}/${use.limit} viên.`
           : use.train
           ? `Đã dùng ${label}, công pháp chủ tu và kỹ năng đang lắp thêm **${Math.round(use.train)}** thuần thục.`
           : use.technique

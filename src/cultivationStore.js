@@ -10,14 +10,15 @@ import { createAlchemy } from './alchemyStore.js';
 import { createFurnace } from './furnaceStore.js';
 import { createChronicle } from './chronicleStore.js';
 import { createMarket } from './marketStore.js';
-import { FOUND_GRADES, ITEMS, battlePill, battlePillId, formation, formationId, itemLabel, pillKey, pillRealmRate } from './items.js';
+import { INSIGHT_PILLS } from './insight.js';
+import { FOUND_GRADES, ITEMS, battlePill, battlePillId, formation, formationId, itemLabel, pillFor, pillKey, pillRealmRate } from './items.js';
 import { DEFAULT_PHYSIQUE, luckOf } from './physiques.js';
 import {
   PATHS,
   REALMS,
   DEFAULT_ROOT,
   ROOTS,
-  STATS,
+  OPEN_STATS,
   breakthroughChance,
   breakthroughLoss,
   costRate,
@@ -31,7 +32,7 @@ import {
   speed,
 } from './realms.js';
 import { POWERS, POWER_RANKS, focusOf, rankWeights } from './powers.js';
-import { luckRate, mindful, priceFor } from './renown.js';
+import { luckRate, priceFor } from './renown.js';
 import { EXOTICS } from './roots.js';
 import { createTalents } from './talentStore.js';
 import { DEFAULT_TECHNIQUE, ELEMENTS } from './techniques.js';
@@ -141,6 +142,8 @@ const ADDED_COLUMNS = [
   'brew_off', 'brew_on',
   // Cấp ô đai lưng, ngọc bội. Trận bàn đang dùng (xem formation) và lúc hết tác dụng.
   'slot_dai', 'slot_ngoc', 'tran', 'tran_until',
+  // Số viên đã dùng cả đời của từng loại đan ngộ tính.
+  ...INSIGHT_PILLS,
 ];
 const DAY_MS = 86_400_000;
 /** Bù phần làm tròn của 12 tầng khi đổi thang linh khí, để không ai tụt tầng. */
@@ -165,6 +168,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         renown.sparWin, renown.sparLose, mind.sparWin, mind.sparLose, mind.breakthrough,
       );
     }
+    // Từ khi ngộ tính chỉ tăng nhờ đan: trả lại điểm tiềm năng đã cộng vào ngộ tính, đúng một lần.
+    if (!existing.has(INSIGHT_PILLS[0])) sql('UPDATE cultivators SET potential = potential + ngo_tinh, ngo_tinh = 0').run();
     // Bản trước bốc linh căn ngẫu nhiên: đưa mọi người về Tứ linh căn sơ cấp, ai đang có Tứ linh căn thì giữ hệ.
     if (!existing.has('root_grade')) {
       sql('UPDATE cultivators SET root = ?, elements = 0 WHERE root <> ?').run(DEFAULT_ROOT, DEFAULT_ROOT);
@@ -206,6 +211,15 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         .map(([key, { find }]) => [key, find]),
     );
     return ITEMS[item].grade ? pillKey(item, Number(pick(FOUND_GRADES))) : item;
+  }
+
+  /** Một viên đan ngộ tính vừa cảnh giới và còn dùng được, tính cả số đang có trong túi. Null nếu không còn loại nào. */
+  function rollInsight(row) {
+    const open = INSIGHT_PILLS.filter((key) => {
+      const { realm, limit } = ITEMS[key].use;
+      return row.realm >= realm && row[key] + countItem(row.guild_id, row.user_id, key) < limit;
+    });
+    return open.length ? pick(open.map((key) => [key, ITEMS[key].use.weight])) : null;
   }
 
   /** Một loại thiên tài địa bảo. */
@@ -443,8 +457,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     const rate = 1 + (row.realm * energyRealm) / energy; // linh lực tối đa tăng theo cảnh giới thì đan cũng vậy
     return {
       ...fighter(row, now),
-      pills: carry('hoi_linh', maxPills).map((item) => ({ item, energy: ITEMS[item].energy * rate })),
-      heals: carry('hoi_huyet', maxHeals).map((item) => ({ item, heal: ITEMS[item].heal })),
+      pills: carry('hoi_linh', maxPills).map((item) => ({ item, energy: pillFor(item, row.realm).energy * rate })),
+      heals: carry('hoi_huyet', maxHeals).map((item) => ({ item, heal: pillFor(item, row.realm).heal })),
     };
   }
   /** Trừ các viên đan đã dùng trong trận. */
@@ -539,6 +553,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       const { name, qi } = pick(config.masters.map((master) => [master, master.weight]));
       return { points: 0, items: [], master: name, grant: grant(row, Math.round(qi * gainRate(row, now))) };
     }
+    const insight = outcome === 'insight' ? rollInsight(row) : null;
+    if (insight) return { points: 0, items: [receive(row, insight, now)] };
     const points = Math.round(between(minPoints, maxPoints) * (1 + row.realm * realmBonus));
     addPoints(row.guild_id, row.user_id, points, 'Nhặt được linh thạch');
     return { points, items: [] };
@@ -599,7 +615,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   });
   const journey = createJourney({
     db, sql, transaction, ensure, addPoints, random, between, pick, read, update, takeItem,
-    grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, addRenown, addMind,
+    grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, addRenown, addMind,
     readFormula: alchemy.readFormula, readBlueprint: forge.readBlueprint, market, sealed: furnace.sealed,
   });
 
@@ -782,7 +798,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
       raiseStat(guildId, userId, stat) {
         return transaction(() => {
           const row = read(guildId, userId);
-          if (!Object.hasOwn(STATS, stat) || row.potential < 1) return false;
+          if (!OPEN_STATS.includes(stat) || row.potential < 1) return false;
           update(row, { potential: row.potential - 1, [stat]: row[stat] + 1 });
           return true;
         });
@@ -831,13 +847,14 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         });
       },
 
-      /** Dùng một vật phẩm: { status: 'none' | 'limit' | 'active' | 'useless' (dùng cũng không có tác dụng) | 'ok', ... }. */
+      /** Dùng một vật phẩm: { status: 'none' | 'limit' | 'active' | 'useless' (dùng cũng không có tác dụng) | 'realm' (chưa đủ cảnh giới) | 'full' (đã dùng hết số viên cả đời) | 'ok', ... }. */
       useItem(guildId, userId, item, now) {
         return transaction(() => {
-          const { use, grade = 1, base = item } = ITEMS[item];
-          if (!use || !countItem(guildId, userId, item)) return { status: 'none' };
+          const { grade = 1, base = item } = ITEMS[item];
+          if (!ITEMS[item].use || !countItem(guildId, userId, item)) return { status: 'none' };
           ensure(guildId, userId);
           const row = read(guildId, userId);
+          const { use } = pillFor(item, row.realm);
           resetDay(row, now);
           if (use.qi && row.pills_today >= config.pillsPerDay) return { status: 'limit' };
           if (use.will && row.will_pills >= config.journey.pillsPerDay) return { status: 'limit' };
@@ -845,6 +862,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           if (use.flag && row[use.flag]) return { status: 'active' };
           if (use.cleanse && !debuffed(row, now)) return { status: 'useless' };
           if (use.technique && talents.mastered(row, use.technique)) return { status: 'useless' };
+          if (use.insight && row.realm < use.realm) return { status: 'realm' };
+          if (use.insight && row[item] >= use.limit) return { status: 'full' };
           const physique = use.physique ? talents.siblingPhysique(row) : null;
           if (use.physique && !physique) return { status: 'useless' };
           // Ngũ linh căn có đủ mọi hệ nên không đổi được.
@@ -877,7 +896,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             update(row, { pills_today: row.pills_today + 1 });
             return { status: 'ok', grant: grant(row, Math.round(use.qi * pillRealmRate(row.realm))) };
           }
-          if (use.train) talents.train(row, Math.round(use.train));
+          if (use.insight) update(row, { ngo_tinh: row.ngo_tinh + use.insight, [item]: row[item] + 1 });
+          else if (use.train) talents.train(row, Math.round(use.train));
           else if (use.technique) return { status: 'ok', known: talents.study(row, use.technique, now) };
           else if (use.will) {
             const { used, at } = willOf(row, now);
