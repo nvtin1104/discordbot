@@ -1,6 +1,7 @@
 {
-  "name": "discordbot",
+  "name": "xianxiabot",
   "version": "1.0.0",
+  "description": "Bot Discord tu tiên: nhắn tin, treo voice để tích linh khí, đột phá 13 cảnh giới, lịch luyện, luyện đan, luyện khí, tỉ thí và chơi game bằng linh thạch ảo",
   "private": true,
   "type": "module",
   "main": "src/index.js",

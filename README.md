@@ -1,6 +1,22 @@
-# discordbot
+# xianxiabot
 
-Bot Discord tu tiên: nhắn tin, treo voice và điểm danh để tích linh khí, đột phá cảnh giới, mua đan dược. Có thêm chào thành viên mới, game và dự đoán bằng linh thạch ảo. Không cần boost máy chủ.
+Bot Discord biến máy chủ thành thế giới tu tiên. Thành viên nhắn tin, treo voice để tích linh khí, đột phá qua 13 cảnh giới từ Luyện Khí đến Đạo Tổ. Không cần boost máy chủ.
+
+- **Tu luyện:** linh căn, thể chất, công pháp, kỹ năng, thần thông, danh vọng và tâm tính.
+- **Tự diễn ra khi trò chuyện:** lịch luyện, cơ duyên, kiếp nạn, thương nhân, đấu giá và sự kiện nhóm.
+- **Chế tạo:** 41 loại đan, 1.468 vũ khí, trang bị và đồ dùng.
+- **Cả máy chủ:** cấp thế giới, nhật ký Thiên Đạo, chuỗi điểm danh, bảng xếp hạng.
+- **Giải trí:** tỉ thí, xì dách, oẳn tù tì, tài xỉu, bầu cua và dự đoán bằng linh thạch ảo.
+- **Quản trị:** kênh setup có bảng cài đặt, chào thành viên mới, role theo cảnh giới, trợ lý AI (bản Cloudflare).
+
+Có hai cách chạy, dùng chung luật chơi trong `src/`:
+
+| Bản | Chạy ở đâu | Dữ liệu | Trợ lý AI |
+|---|---|---|---|
+| Node.js | Máy của bạn, chỉ online khi đang chạy | File SQLite trong `data/` | Không |
+| Cloudflare | Worker và Durable Object, online liên tục | SQLite của Durable Object | Có |
+
+**Mục lục:** [Cài đặt](#cài-đặt) · [Chạy trên Cloudflare](#chạy-trên-cloudflare) · [Lệnh](#lệnh) · [Kênh setup](#kênh-setup) · [Trợ lý AI](#trợ-lý-ai-chỉ-có-trên-bản-cloudflare) · [Tu luyện](#tu-luyện) · [Linh thạch](#linh-thạch) · [Luật xì dách](#luật-xì-dách) · [Luật các game khác](#luật-các-game-khác) · [Cấu trúc mã nguồn](#cấu-trúc-mã-nguồn) · [Dữ liệu và test](#dữ-liệu-và-test)
 
 ## Cài đặt
 
@@ -14,7 +30,28 @@ Bot Discord tu tiên: nhắn tin, treo voice và điểm danh để tích linh k
    npm start
    ```
 
-Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experimental feature` là bình thường.
+Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experimental feature` là bình thường. Bot thử nghiệm nên dùng token và file dữ liệu riêng, đặt ở `DB_FILE` trong `.env`, ví dụ `data/dev.db`.
+
+## Chạy trên Cloudflare
+
+Cần tài khoản Cloudflare và Node.js 22.19 trở lên. Làm bước 1 và 3 ở phần Cài đặt trước, rồi:
+
+```
+cd cloudflare
+npm install
+npx cf auth login
+npm run deploy -- --secrets-file ../.env
+```
+
+`--secrets-file` đưa `DISCORD_TOKEN` lên Worker, chỉ cần ở lần deploy đầu hoặc khi đổi token. Các lần sau chạy `npm run deploy`. Tên Worker và lịch chạy nằm ở `cloudflare/cloudflare.config.ts`.
+
+- Bot tự kết nối trong khoảng 5 phút sau khi deploy. Mở `/status` ở địa chỉ Worker để bật ngay và xem tình trạng kết nối.
+- Đừng chạy hai bản cùng lúc với một token, bot sẽ trả lời và tính linh khí hai lần.
+- **Chuyển dữ liệu từ bản Node.js:** tắt bot trên máy, rồi chạy lệnh dưới trong thư mục `cloudflare`. Chỉ nhập được khi bản Cloudflare chưa có thành viên nào.
+
+  ```
+  node --env-file=../.env scripts/import.mjs ../data/bot.db <địa chỉ Worker>
+  ```
 
 ## Lệnh
 
@@ -225,6 +262,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
   | Đạo Tổ | 7–9 |
 
 - **Theo cảnh giới:** Tụ Khí Đan, Bồi Nguyên Đan và Hỗn Nguyên Đan mạnh ×1,5 sau mỗi cảnh giới, Hồi Linh Đan tăng theo linh lực tối đa. Các đan khác tính theo % nên tự mạnh theo người dùng. Tất cả vẫn nhân thêm phần hấp thu ở trên.
+- **Giới hạn:** mỗi ngày dùng tối đa 5 viên đan tăng linh khí.
 - **Đan tăng tốc** cùng phẩm dùng nối tiếp được tối đa 12 giờ. Phẩm cao hơn thì thay viên đang dùng và tính lại thời gian.
 - **Đan chiến đấu** dùng ở `/tuido`, mỗi lúc một loại. Đan tự dùng trong trận thì để sẵn trong túi, phẩm cao được dùng trước.
 
@@ -408,6 +446,7 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | `chien-dau.json` | Chỉ số chiến đấu, yêu thú, tỉ thí |
 | `lich-luyen.json` | Tinh lực, chuyện gặp trên đường, sức mạnh và phần thưởng của yêu thú |
 | `danh-vong.json` | Danh vọng, tâm tính: các bậc và cách nhận |
+| `the-gioi.json` | Cấp thế giới, phần thưởng các mốc, lịch năm |
 | `cong-thuc.json` | Các công thức tính, chỉ để tra cứu |
 
 Bot đọc thẳng các file này khi khởi động, sửa xong thì chạy lại hoặc deploy. Mục `chuThich` trong mỗi file giải thích từng con số. Đừng đổi tên khóa (ví dụ `truc_co`, `kim_1`) vì khóa đã lưu trong dữ liệu người chơi. Trong `cong-thuc.json`, đổi công thức không làm đổi cách bot tính; `npm test` so phần lớn công thức với mã, trừ các công thức chia thưởng và kỳ ngộ. Một vài mô tả vật phẩm (`note`) ghi sẵn con số, đổi số thì sửa cả mô tả.
@@ -437,12 +476,23 @@ Bot đọc thẳng các file này khi khởi động, sửa xong thì chạy l�
 
 Ván nhóm và dự đoán được lưu lại, bot khởi động lại vẫn chơi tiếp được.
 
+## Cấu trúc mã nguồn
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `src/index.js` | Khởi động bản Node.js |
+| `src/features/` | Lệnh, nút bấm và tin nhắn của từng tính năng, dùng chung cho hai bản |
+| `src/*Store.js`, `src/store.js` | Đọc và ghi dữ liệu |
+| `src/catalog/` | Con số và danh mục của hệ thống tu tiên |
+| `src/config.js` | Các con số còn lại: điểm danh, linh khí khi hoạt động, game, AI |
+| `cloudflare/` | Bản Cloudflare: kết nối Discord, Durable Object, nhập và reset dữ liệu |
+| `docs/thiet-ke-tu-tien.md` | Bản thiết kế ban đầu của thể chất, linh căn, công pháp, kỹ năng. Số đang dùng xem ở `src/catalog` |
+| `test/`, `cloudflare/test/` | Test của phần chung và của bản Cloudflare |
+
 ## Dữ liệu và test
 
-Bản Cloudflare: tăng `DATA_VERSION` trong `cloudflare/src/reset.ts` rồi deploy sẽ **xóa sạch** dữ liệu người chơi và role mốc, đúng một lần. Cài đặt kênh, lời chào và mục tiêu chuỗi được giữ lại, và bot báo tin thế giới hủy diệt ở kênh Thiên Đạo, chưa có thì ở kênh thông báo.
+**Bản Node.js:** dữ liệu nằm trong thư mục `data/`. Tắt bot rồi chép cả thư mục này để sao lưu.
 
-Dữ liệu nằm trong thư mục `data/`. Tắt bot rồi chép cả thư mục này để sao lưu.
+**Bản Cloudflare:** tăng `DATA_VERSION` trong `cloudflare/src/reset.ts` rồi deploy sẽ **xóa sạch** dữ liệu người chơi và role mốc, đúng một lần. Cài đặt kênh, lời chào và mục tiêu chuỗi được giữ lại, và bot báo tin thế giới hủy diệt ở kênh Thiên Đạo, chưa có thì ở kênh thông báo.
 
-```
-npm test
-```
+Chạy `npm test` ở thư mục gốc để test phần chung, và trong `cloudflare/` để test bản Cloudflare.

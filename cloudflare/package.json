@@ -1,5 +1,6 @@
 {
-	"name": "chambo-bot",
+	"name": "xianxiabot-cloudflare",
+	"description": "Bản chạy trên Cloudflare Workers của xianxiabot, bot Discord tu tiên",
 	"private": true,
 	"type": "module",
 	"scripts": {
