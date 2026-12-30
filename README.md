@@ -104,7 +104,7 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 - Tốc độ tăng theo cảnh giới, linh căn, thể chất, công pháp và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
 
-**Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp, từ Phàm Trần đến Đại Đạo Viên Mãn. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh Thiên Đạo hoặc kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
+**Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp từ Phàm Trần đến Đại Đạo Viên Mãn, sau đó là Thiên Ngoại Thiên tầng 1, 2, 3... không giới hạn, mỗi tầng cần gấp 1,5 lần linh khí của mốc trước. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%, mỗi tầng Thiên Ngoại Thiên thêm 5%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh Thiên Đạo hoặc kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
 
 **Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/hoso`, mục Thể chất & linh căn:
 

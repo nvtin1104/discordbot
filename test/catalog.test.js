@@ -18,7 +18,7 @@ import { PATHS, REALMS, ROOTS, ROOT_GRADES, STAGES, breakthroughChance, breakthr
 import { POWERS, POWER_RANKS, POWER_TYPES, focusOf, powerBonus, powerText } from '../src/powers.js';
 import { RECIPES } from '../src/roots.js';
 import { SKILLS, SKILL_TYPES, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
-import { WORLD_LEVELS } from '../src/world.js';
+import { WORLD_LEVELS, worldInfo } from '../src/world.js';
 import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, expOf, fitOf } from '../src/techniques.js';
 
 const folder = new URL('../src/catalog/', import.meta.url);
@@ -72,6 +72,7 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
   for (const slot of STARTER) known(slot, SLOTS, 'starter');
   for (const [slot, { names }] of Object.entries(SLOTS)) if (slot !== 'vu_khi') assert.equal(names.length, GEAR_GRADES.length, slot);
   assert.deepEqual([WORLD_LEVELS[0].qi, WORLD_LEVELS[0].speed], [0, 0]);
+  for (const item of Object.keys(worldInfo(WORLD_LEVELS.length + 1).items)) assert.ok(isItem(item), item);
   for (const [index, { name, qi, speed: rate, items }] of WORLD_LEVELS.entries()) {
     for (const item of Object.keys(items)) assert.ok(isItem(item), `${name}: ${item}`);
     if (index) assert.ok(qi > WORLD_LEVELS[index - 1].qi && rate > WORLD_LEVELS[index - 1].speed, name);

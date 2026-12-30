@@ -34,7 +34,7 @@ import { POWERS, POWER_RANKS, focusOf, rankWeights } from './powers.js';
 import { EXOTICS } from './roots.js';
 import { createTalents } from './talentStore.js';
 import { DEFAULT_TECHNIQUE, ELEMENTS } from './techniques.js';
-import { WORLD_LEVELS, worldLevel, worldRate } from './world.js';
+import { worldInfo, worldLevel, worldRate } from './world.js';
 
 // `qi` là linh khí trong cảnh giới hiện tại, không giới hạn trên nên tích trữ được khi chưa đột phá.
 // `best_tier` là tầng cao nhất đã nhận thưởng trong cảnh giới này.
@@ -863,7 +863,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             for (const userId of people) {
               ensure(guildId, userId);
               for (const value of reached) {
-                const { points, items } = WORLD_LEVELS[value - 1];
+                const { points, items } = worldInfo(value);
                 addPoints(guildId, userId, points, `Thế giới lên cấp ${value}`);
                 for (const [item, count] of Object.entries(items)) addItem(guildId, userId, item, count);
               }

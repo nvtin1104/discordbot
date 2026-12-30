@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
 import { createApi, createFeatures } from '../src/features/index.js';
-import { WORLD_LEVELS, worldLevel, worldRate } from '../src/world.js';
+import { WORLD_LEVELS, worldInfo, worldLevel, worldRate } from '../src/world.js';
 
 const G = 'g';
 const NOW = Date.parse('2026-01-01T05:00:00Z');
@@ -32,9 +32,28 @@ test('thế giới: mốc cấp và hệ số', () => {
   assert.equal(worldLevel(0), 1);
   assert.equal(worldLevel(WORLD_LEVELS[1].qi - 1), 1);
   assert.equal(worldLevel(WORLD_LEVELS[1].qi), 2);
-  assert.equal(worldLevel(1e15), WORLD_LEVELS.length);
   assert.equal(worldRate(1), 1);
   assert.equal(worldRate(2), 1 + WORLD_LEVELS[1].speed / 100);
+});
+
+test('thế giới: sau cấp cuối vẫn lên cấp tiếp, mốc, tốc độ và thưởng tăng dần', () => {
+  const top = WORLD_LEVELS.length;
+  assert.equal(worldLevel(WORLD_LEVELS.at(-1).qi), top);
+  for (let level = top + 1; level < top + 30; level += 1) {
+    const [before, info] = [worldInfo(level - 1), worldInfo(level)];
+    assert.ok(info.qi > before.qi && info.speed > before.speed && info.points > before.points, info.name);
+    assert.deepEqual([worldLevel(info.qi - 1), worldLevel(info.qi)], [level - 1, level]);
+  }
+
+  const { store, raise } = make();
+  raise('a', WORLD_LEVELS.at(-1).qi);
+  store.settleWorlds(NOW);
+  const { points } = store.getMember(G, 'a');
+  raise('b', worldInfo(top + 1).qi); // người khác, vì `a` đã viên mãn nên nhận ít linh khí
+  const [risen] = store.settleWorlds(NOW);
+  assert.deepEqual([risen.level, risen.reached], [top + 1, [top + 1]]);
+  assert.equal(store.getMember(G, 'a').points - points, worldInfo(top + 1).points);
+  assert.deepEqual(store.settleWorlds(NOW), []);
 });
 
 test('thế giới: cộng linh khí của mọi người, tách theo máy chủ', () => {
@@ -103,7 +122,7 @@ test('thế giới: không gửi được tin vẫn giữ thưởng và không t
 });
 
 test('/thegioi và /hoso hiện cấp thế giới', async () => {
-  const { features, sent, raise } = make();
+  const { store, features, sent, raise } = make();
   const run = async (name) => {
     const member = { user: { id: 'a', username: 'a' }, permissions: '0', joined_at: new Date(NOW).toISOString() };
     await features.handle({ id: 'i', application_id: 'app', token: 't', type: 2, guild_id: G, channel_id: 'bot', member, data: { name } }, {});
@@ -115,6 +134,12 @@ test('/thegioi và /hoso hiện cấp thế giới', async () => {
   assert.match(await run('hoso'), /Cấp 2: Linh Khí Sơ Khai \(\+5% linh khí\)/);
   raise('a', WORLD_LEVELS.at(-1).qi);
   const max = await run('thegioi');
-  assert.match(max, /Đã đạt cấp cao nhất/);
-  assert.ok(max.length < 4000);
+  assert.match(max, /👉 \*\*10\..*🔒 \*\*11\. Thiên Ngoại Thiên tầng 1/);
+  raise('b', worldInfo(14).qi);
+  const { level } = store.getWorld(G); // có thể vượt quá mốc cần đến
+  assert.ok(level >= 14);
+  const beyond = await run('thegioi');
+  assert.match(beyond, new RegExp(`Thế giới cấp ${level}: Thiên Ngoại Thiên tầng ${level - 10}.*✅ \\*\\*10\\..*👉 \\*\\*${level}\\..*🔒 \\*\\*${level + 1}\\.`));
+  assert.ok(beyond.length < 4000);
+  assert.match(await run('hoso'), new RegExp(`Cấp ${level}: Thiên Ngoại Thiên tầng ${level - 10} \\(\\+${worldInfo(level).speed}% linh khí\\)`));
 });

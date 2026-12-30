@@ -9,7 +9,7 @@ import { PHYSIQUES, canMultitask, physiqueLabel } from '../physiques.js';
 import { RECIPES } from '../roots.js';
 import { SKILLS, SKILL_TYPES } from '../skills.js';
 import { TECHNIQUES, levelOf } from '../techniques.js';
-import { WORLD_LEVELS } from '../world.js';
+import { WORLD_LEVELS, worldInfo } from '../world.js';
 import { button, row } from './api.js';
 import { forgeRules } from './forge.js';
 import { commandData } from './commands.js';
@@ -152,7 +152,7 @@ function rules() {
     `Mỗi lần đột phá thành công lĩnh ngộ một thần thông ngẫu nhiên, loại bị động hoặc tăng chỉ số, xem ở /hoso. Trúc Cơ và Kim Đan phẩm càng cao thì thần thông càng mạnh; cảnh giới khác thì theo cảnh giới và chuyên tâm (cấp công pháp chủ tu, thời gian không đổi công pháp).`,
     `Đột phá thất bại mất ${b.loss * 100}% linh khí của cảnh giới và đan dược, giữ thiên tài địa bảo, không tụt cảnh giới, chờ ${durationText(b.waitMs)}.`,
     `Linh khí: nhắn tin ${message.minQi}-${message.maxQi} (mỗi phút 1 lần), voice ${voice.qiPerMinute} mỗi phút (một mình hoặc tắt tiếng thì một nửa), điểm danh ${attendance.qi}. Nhân với tốc độ tu luyện.`,
-    `Cấp thế giới (/thegioi): linh khí ai nhận được cũng góp cho thế giới, đủ mốc thì lên cấp, cả máy chủ được thêm linh khí và người hoạt động trong ${durationText(config.worldLevel.activeMs)} gần nhất được thưởng linh thạch, vật phẩm. Các cấp: ${WORLD_LEVELS.map(({ name, qi, speed }, index) => `${index + 1}. ${name} (${number(qi)} linh khí, +${speed}%)`).join('; ')}.`,
+    `Cấp thế giới (/thegioi): linh khí ai nhận được cũng góp cho thế giới, đủ mốc thì lên cấp, cả máy chủ được thêm linh khí và người hoạt động trong ${durationText(config.worldLevel.activeMs)} gần nhất được thưởng linh thạch, vật phẩm. Sau cấp ${WORLD_LEVELS.length} vẫn lên cấp tiếp không giới hạn (${worldInfo(WORLD_LEVELS.length + 1).name}, tầng 2...), mỗi cấp thêm ${worldInfo(WORLD_LEVELS.length + 1).speed - WORLD_LEVELS.at(-1).speed}% linh khí. Các cấp: ${WORLD_LEVELS.map(({ name, qi, speed }, index) => `${index + 1}. ${name} (${number(qi)} linh khí, +${speed}%)`).join('; ')}.`,
     `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. Không có lệnh điểm danh: bot tự điểm danh ở lần đầu trong ngày vào máy chủ, nhắn tin, treo voice hoặc dùng lệnh, nút của bot. /tithi mỗi cặp tính 1 trận mỗi ngày.`,
     `Lịch luyện: không có lệnh, tự diễn ra ngẫu nhiên khi nhắn tin (${journey.chance.chat * 100}% mỗi tin tính linh khí) hoặc treo voice (${journey.chance.voice * 100}% mỗi phút). Mỗi chuyến tốn ${journey.cost} tinh lực trên tối đa ${journey.will} (mỗi tầng thêm ${journey.willTier}, mỗi cảnh giới thêm ${journey.willRealm}), hồi 1 điểm mỗi ${durationText(journey.regenMs)}, hết thì phải nghỉ hoặc dùng ${ITEMS.hoi_luc.name} (${ITEMS.hoi_luc.price}, tối đa ${journey.pillsPerDay} viên mỗi ngày). Ngẫu nhiên gặp linh thạch, vật phẩm, trang bị, bị tập kích hoặc gặp yêu thú (đủ sức thì tự đánh, không thì tự bỏ trốn). Hạ yêu thú được linh thạch, linh khí và Yêu Đan. Thua thì mất thêm ${journey.lostWill} tinh lực và trang bị mòn đi, không mất đồ. Đan dụ yêu (${Object.values(journey.kinds).map(({ lure }) => `${ITEMS[lure].name} ${ITEMS[lure].price}`).join(', ')}) phải lắp vào ô đan ở /trangbi mới dùng được, mỗi chuyến tự đốt 1 viên, chắc chắn gặp và đánh yêu thú loại đó. Xem tinh lực ở /hoso.`,
     `Trang bị (/trangbi): các ô ${Object.values(SLOTS).map(({ name }) => name).join(', ')} và ô đan dụ yêu. Phẩm cấp ${GEAR_GRADES.map(({ name }) => name).join(', ')}, có độ bền, hỏng thì mất tác dụng đến khi sửa. Ai cũng có sẵn y phục và nhẫn trữ vật. Phàm phẩm mua ${gear.price} ở /cuahang, phẩm cao rơi khi lịch luyện hoặc luyện ở /luyenkhi, phẩm cao cần đủ cảnh giới mới mặc được. Nâng cấp đồ và ô tối đa ${gear.maxLevel} cấp bằng linh thạch và ${ITEMS.huyen_thiet.name}. Mọi vật phẩm có kích thước, nhẫn và túi trữ vật tăng sức chứa, đồ đang mặc không tính. Túi đầy thì đồ rơi bị bỏ lại.`,
@@ -235,7 +235,7 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
           : 'trống, không luyện đan hay luyện khí, nên không phải lý do thiếu linh khí'
       }.`,
       `Nơi dùng lệnh: ${place ? `chỉ ở <#${place}>${place === question.channelId ? ', chính là kênh đang chat' : ', không phải kênh đang chat'}` : 'kênh nào cũng được'}.${commandsBlocked(question) ? ' Người hỏi ĐANG BỊ CHẶN dùng lệnh ở đó vì thiếu quyền View Channel, Send Messages hoặc Use Application Commands: phải nhờ quản trị bật.' : ''}`,
-      `Thế giới: cấp ${world.level} ${WORLD_LEVELS[world.level - 1].name}, đã có ${number(world.qi)} linh khí.`,
+      `Thế giới: cấp ${world.level} ${worldInfo(world.level).name}, đã có ${number(world.qi)} linh khí.`,
       `Sự kiện đang chạy: ${boost ? `linh khí ×${boost.rate}, còn ${durationText(boost.ends_at - now)}` : 'không có'}.`,
       `Dự đoán chưa có kết quả: ${pending.map(({ question, options, status }) => `${oneLine(question, 200)} [${options.map((name) => oneLine(name, 80)).join(' / ')}] (${status === 'open' ? 'đang mở' : 'đã đóng'})`).join('; ') || 'không có'}.`,
       `Top cảnh giới: ${cultivators.map((item, i) => `${i + 1}. <@${item.user_id}> ${realmName(item.realm, progressOf(item))}`).join('; ') || 'chưa có'}.`,

@@ -30,7 +30,7 @@ import { powerLabel, powerText } from '../powers.js';
 import { RECIPES } from '../roots.js';
 import { skillLabel } from '../skills.js';
 import { TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
-import { WORLD_LEVELS, worldRate } from '../world.js';
+import { worldInfo, worldRate } from '../world.js';
 import { avatarUrl, button, option, row } from './api.js';
 import { createFortune, legacyText } from './fortune.js';
 import { checkInLines } from './members.js';
@@ -312,7 +312,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
         { name: 'Trang bị', value: person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`).join('\n') || 'Không mặc gì', inline: true },
         { name: 'Tinh lực', value: `${will.now}/${will.max}`, inline: true },
         { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1) * worldRate(level)), inline: true },
-        { name: 'Thế giới', value: `Cấp ${level}: ${WORLD_LEVELS[level - 1].name} (+${WORLD_LEVELS[level - 1].speed}% linh khí)`, inline: true },
+        { name: 'Thế giới', value: `Cấp ${level}: ${worldInfo(level).name} (+${worldInfo(level).speed}% linh khí)`, inline: true },
         { name: 'Chuỗi điểm danh', value: `${number(streak)} ngày`, inline: true },
         { name: 'Điểm tiềm năng', value: number(person.potential), inline: true },
         { name: 'Tỉ thí', value: `${number(person.pk_wins)} thắng, ${number(person.pk_losses)} thua`, inline: true },

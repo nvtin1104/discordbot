@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { itemLabel } from '../items.js';
-import { WORLD_LEVELS } from '../world.js';
+import { WORLD_LEVELS, worldInfo } from '../world.js';
 import { progressBar } from './progress.js';
 
 const MAX_NAMES = 25;
@@ -13,7 +13,7 @@ const rewardText = ({ points, items }) =>
 /** Cấp độ thế giới, tăng nhờ mọi người tu luyện. */
 export function createWorld({ store, api, broadcast, heaven }) {
   function risenEmbed({ level, reached, people }) {
-    const { name, speed } = WORLD_LEVELS[level - 1];
+    const { name, speed } = worldInfo(level);
     const more = people.length > MAX_NAMES ? ` và ${people.length - MAX_NAMES} người khác` : '';
     const names = people.slice(0, MAX_NAMES).map((id) => `<@${id}>`).join(', ');
     return {
@@ -22,7 +22,7 @@ export function createWorld({ store, api, broadcast, heaven }) {
       description: [
         `Nhờ mọi người cùng tu luyện, linh khí trời đất đậm đặc hơn: cả máy chủ được **+${speed}%** linh khí.`,
         ...(people.length
-          ? ['', '🎁 Thưởng cho mỗi người:', ...reached.map((value) => `Cấp ${value}: **${rewardText(WORLD_LEVELS[value - 1])}**`), `Người nhận: ${names}${more}`]
+          ? ['', '🎁 Thưởng cho mỗi người:', ...reached.map((value) => `Cấp ${value}: **${rewardText(worldInfo(value))}**`), `Người nhận: ${names}${more}`]
           : []),
       ].join('\n'),
     };
@@ -35,21 +35,22 @@ export function createWorld({ store, api, broadcast, heaven }) {
         await broadcast(risen.guildId, chatChannel, { embeds: [risenEmbed(risen)], allowed_mentions: { parse: [] } }).catch(
           (error) => console.error('Không báo được thế giới lên cấp:', error),
         );
-        await heaven.note(risen.guildId, null, `🌏 Thế giới lên cấp ${risen.level}: **${WORLD_LEVELS[risen.level - 1].name}**`);
+        await heaven.note(risen.guildId, null, `🌏 Thế giới lên cấp ${risen.level}: **${worldInfo(risen.level).name}**`);
       }
     },
 
     async open(interaction) {
       const { level, qi } = store.getWorld(interaction.guild_id);
-      const { name, speed, qi: start } = WORLD_LEVELS[level - 1];
-      const next = WORLD_LEVELS[level];
-      const progress = next
-        ? [
-            progressBar((qi - start) / (next.qi - start)),
-            `${number(qi)}/${number(next.qi)} linh khí, còn **${number(next.qi - qi)}** để lên cấp ${level + 1}`,
-          ]
-        : [progressBar(1), `Đã đạt cấp cao nhất với **${number(qi)}** linh khí`];
-      const levels = WORLD_LEVELS.map((item, index) => {
+      const { name, speed, qi: start } = worldInfo(level);
+      const next = worldInfo(level + 1);
+      const progress = [
+        progressBar((qi - start) / (next.qi - start)),
+        `${number(qi)}/${number(next.qi)} linh khí, còn **${number(next.qi - qi)}** để lên cấp ${level + 1}`,
+      ];
+      // Các cấp có tên riêng, thêm cấp nối tiếp đang ở và cấp kế tiếp.
+      const shown = [...new Set([...WORLD_LEVELS.keys(), ...[level - 1, level].filter((index) => index >= WORLD_LEVELS.length)])];
+      const levels = shown.map((index) => {
+        const item = worldInfo(index + 1);
         const mark = index + 1 === level ? '👉' : index < level ? '✅' : '🔒';
         return `${mark} **${index + 1}. ${item.name}**: +${item.speed}% linh khí${index ? `, thưởng ${rewardText(item)}` : ''}`;
       });
@@ -63,6 +64,7 @@ export function createWorld({ store, api, broadcast, heaven }) {
               `Cả máy chủ đang được **+${speed}%** linh khí.`,
               '',
               ...levels,
+              `♾️ Sau cấp ${WORLD_LEVELS.length}, thế giới còn lên cấp mãi.`,
               '',
               `Linh khí ai nhận được cũng góp cho thế giới. Khi lên cấp, người nhắn tin hoặc treo voice trong ${durationText(config.worldLevel.activeMs)} gần nhất đều được thưởng.`,
             ].join('\n'),
