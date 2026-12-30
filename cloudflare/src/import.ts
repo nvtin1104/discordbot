@@ -23,6 +23,10 @@ export type ImportData = {
 	formulas?: Array<Row>;
 	blueprints?: Array<Row>;
 	furnaces?: Array<Row>;
+	npcs?: Array<Row>;
+	npc_ties?: Array<Row>;
+	npc_bonds?: Array<Row>;
+	user_bonds?: Array<Row>;
 };
 
 const COLUMNS = {
@@ -116,6 +120,14 @@ const COLUMNS = {
 		"root_grade",
 		"truc_co",
 		"kim_dan",
+		"tinh_cach",
+		"tinh_cach_phu",
+		"gioi_tinh",
+		"trade_off",
+		"songtu_off",
+		"auto_budget",
+		"npc_today",
+		"dual_today",
 	],
 	powers: ["guild_id", "user_id", "realm", "power", "grade"],
 	formulas: ["guild_id", "user_id", "formula", "exp"],
@@ -151,6 +163,23 @@ const COLUMNS = {
 		"skill",
 	],
 	offers: ["id", "guild_id", "user_id", "kind", "value", "expires_at"],
+	npcs: [
+		"id",
+		"guild_id",
+		"name",
+		"gioi_tinh",
+		"tinh_cach",
+		"tinh_cach_phu",
+		"realm",
+		"qi",
+		"day",
+		"acts_today",
+		"last",
+		"left_at",
+	],
+	npc_ties: ["guild_id", "first", "second", "points", "lover"],
+	npc_bonds: ["guild_id", "npc_id", "user_id", "points", "partner", "trips", "day", "times"],
+	user_bonds: ["guild_id", "first", "second", "points"],
 } as const;
 const TABLES = [
 	"members",
@@ -171,6 +200,10 @@ const TABLES = [
 	"formulas",
 	"blueprints",
 	"furnaces",
+	"npcs",
+	"npc_ties",
+	"npc_bonds",
+	"user_bonds",
 ] as const;
 
 /** Đổi người chơi trong file cũ sang luật mới, như khi nâng cấp tại chỗ. */

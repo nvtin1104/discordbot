@@ -4,6 +4,7 @@ Bot Discord biến máy chủ thành thế giới tu tiên. Thành viên nhắn 
 
 - **Tu luyện:** linh căn, thể chất, công pháp, kỹ năng, thần thông, danh vọng và tâm tính.
 - **Tự diễn ra khi trò chuyện:** lịch luyện, cơ duyên, kiếp nạn, thương nhân, đấu giá và sự kiện nhóm.
+- **Thế giới sống:** kỳ ngộ tặng mọi người theo giờ, dị tượng, tính cách tự quyết và NPC tự tu luyện, kết bạn, đồng hành, song tu.
 - **Chế tạo:** 41 loại đan, 1.468 vũ khí, trang bị và đồ dùng.
 - **Cả máy chủ:** cấp thế giới, nhật ký Thiên Đạo, chuỗi điểm danh, bảng xếp hạng.
 - **Giải trí:** tỉ thí, xì dách, oẳn tù tì, tài xỉu, bầu cua và dự đoán bằng linh thạch ảo.
@@ -57,10 +58,12 @@ npm run deploy -- --secrets-file ../.env
 
 | Lệnh | Công dụng |
 |---|---|
-| `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
+| `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), tính cách và quan hệ, danh sách cảnh giới và lịch sử linh thạch |
 | `/dotpha` | Xem yêu cầu và đột phá, chọn 3 loại Trúc Cơ và 9 phẩm Kim Đan |
 | `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
 | `/tithi doithu [cuoc]` | Mời một người tỉ thí, trận đấu hiện dần từng lượt. Tăng danh vọng, tâm tính và thuần thục (thắng 30, thua 20), không thưởng linh thạch. Có thể đặt cược 10–1.000.000 linh thạch mỗi bên, người thắng lấy hết, lời mời hiện tỉ lệ thắng ước tính của hai bên |
+| `/npc` | Gặp các NPC trong vùng: trò chuyện, tặng quà, mời đồng hành, song tu, kết đạo lữ |
+| `/songtu daohuu` | Mời một người cùng vận công, cả hai được linh khí. Người kia phải đồng ý |
 | `/congphap` | Xem, đổi và mua công pháp |
 | `/kynang` | Xem, lắp và mua kỹ năng |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |
@@ -323,7 +326,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 | Trang bị | 4% |
 | Phiên đấu giá | 1% |
 
-- **Thương nhân** bán một món với 60–85% giá trị, chỉ người gặp mua được trong 30 phút. Bot không tự trừ linh thạch, phải bấm nút mua.
+- **Thương nhân** bán một món với 60–85% giá trị, chỉ người gặp mua được trong 30 phút. Bạn chưa quyết thì tính cách có thể tự mua ở 5 phút cuối, xem [Tính cách](#tính-cách-và-giới-tính).
 - **Đấu giá** mở cho cả máy chủ trong 10 phút, khởi điểm bằng nửa giá trị, mỗi lần trả thêm ít nhất 10%. Trả giá thì linh thạch bị giữ ngay, bị vượt giá được trả lại. Trả giá trong phút cuối thì phiên kéo dài thêm 1 phút. Mỗi máy chủ một phiên một lúc.
 
 **Thiên Đạo:** mọi chuyện tu luyện (lịch luyện, luyện đan, đan phương, mua bán, đấu giá, cơ duyên, kiếp nạn, đột phá, tỉ thí, sự kiện nhóm) được ghi lại, xem ở `/thiendao`, giữ khoảng 500 dòng gần nhất. Quản trị dùng `/caidat thiendao` để tạo kênh Thiên Đạo, từ đó các tin này cùng sự kiện nhóm và tin chung tự đăng vào kênh đó thay vì kênh thông báo hoặc kênh đang chat.
@@ -418,6 +421,33 @@ Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo
 
 **Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ), yêu thú đánh lén (thua mất 2%), bị cướp (mất 5% linh thạch, tối đa 300 × thứ tự cảnh giới), bị đánh (mất 15 tinh lực, mòn trang bị) hoặc sét đánh (mất 1,5% linh khí, mòn trang bị). Tối đa 4 lần mỗi ngày. Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5% linh khí của cảnh giới và không quá 30% linh khí nhận được trong ngày, tính cả khi thua sự kiện nhóm. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
 
+### Thiên cơ
+
+Mỗi 2–4 giờ, cả ban đêm, một kỳ ngộ hoặc dị tượng tự đến mà không cần ai hoạt động. Máy chủ không ai hoạt động suốt 7 ngày thì tạm ngưng. Bot tắt lâu thì khi bật lại chỉ có một lần.
+
+- **Kỳ ngộ** tặng mọi người đã tu luyện, **kể cả khi offline**: linh vũ (3.500–6.500 linh khí, nhân như khi nhắn tin), mưa linh thạch (90–170), tiên nhân ban đan, thương hội phát lộc. Vật phẩm luôn vào túi, kể cả khi túi đầy. Mỗi lần chỉ có một tin, không nhắc tên từng người.
+- **Dị tượng** kéo dài 1–2 giờ, xem ở `/thegioi`: linh triều (+25% linh khí), thiên cơ hiển lộ (+50% gặp cơ duyên riêng), đại đạo minh âm (+50% thuần thục), thiên địa an hòa (không gặp kiếp nạn). Không đè lên sự kiện nhân linh khí của quản trị.
+
+### Tính cách và giới tính
+
+Mỗi người được bốc ngẫu nhiên một tính cách chính và một phụ trong 10 loại: dũng mãnh, cẩn trọng, tham tài, hào sảng, hiếu học, cô độc, đa tình, chính trực, giảo hoạt, tiêu dao. Xem ở `/hoso`, nút **Tính cách & quan hệ**. Tính cách tự quyết:
+
+- gặp yêu thú thì đánh hay chạy, dễ gặp chuyện gì khi lịch luyện, chuyện gì xảy ra khi gặp NPC;
+- chọn công pháp nào khi hết giờ chọn truyền thừa;
+- **tự mua bán:** mua hàng của thương nhân khi còn 5 phút, trả giá ở 3 phút cuối phiên đấu giá. Mỗi ngày tiêu tối đa 20% số linh thạch đầu ngày, không trả quá giá trị món hàng, mọi lần mua đều ghi vào Thiên Đạo. Mặc định bật, tắt được ở cùng trang.
+
+Bot không bao giờ tự đột phá hoặc tự thay thể chất. Cũng ở trang đó, bạn chọn giới tính (nam, nữ hoặc ẩn, chỉ đổi cách xưng hô) và tắt được lời mời song tu.
+
+### NPC
+
+Mỗi máy chủ có 12 NPC, có tên, giới tính và tính cách riêng. Mỗi người tự làm tối đa 8 việc mỗi ngày: tu luyện, lịch luyện, đột phá, gặp nhau. Họ kết bạn, trở mặt, thành đạo lữ; có thể vẫn lạc, vân du hoặc phi thăng, khi đó người mới đến thay. NPC không vượt người chơi mạnh nhất quá 2 cảnh giới và không vào bảng xếp hạng. Chỉ chuyện lớn được báo, tối đa 6 tin mỗi ngày. Máy chủ vắng 3 ngày thì NPC cũng nghỉ.
+
+- **Điểm tương tác:** gặp NPC khi lịch luyện (kết giao, trao đổi, cứu giúp, chỉ điểm, tỉ thí, xung đột), hoặc trò chuyện và tặng quà ở `/npc`. Mỗi NPC 3 lượt mỗi ngày, tổng 10 lượt.
+- **Bậc quan hệ:** Quen biết (20), Bằng hữu (80), Tri kỷ (200). Đủ 350 điểm thì kết đạo lữ được, phải bấm xác nhận. Từ Bằng hữu, NPC không vân du hay vẫn lạc nữa.
+- **Đồng hành** (từ Bằng hữu): đi cùng 5 chuyến lịch luyện, +10% công và HP.
+- **Song tu:** cùng vận công, mỗi người mỗi ngày một lần, được 12.000 linh khí nhân như khi nhắn tin. Với NPC cần Tri kỷ, đạo lữ được thêm 25%. Với người chơi dùng `/songtu`, càng thân càng được nhiều, tối đa thêm 25%.
+- **Sự kiện chung:** NPC đột phá cảnh giới hoặc lên tầng 9 thì mở đàn giảng đạo, tối đa một buổi mỗi ngày, mỗi bậc quan hệ thêm 5% tỉ lệ ngộ. Bí cảnh và tập kích có 0–2 NPC giúp, mỗi người tăng 5% sức nhóm và không chia thưởng. Xong thì mọi người tham gia được 3 điểm tương tác.
+
 ## Linh thạch
 
 - **Tự điểm danh:** không có lệnh. Lần đầu trong ngày (đổi ngày lúc 0h giờ Việt Nam) một người vào máy chủ, nhắn tin, treo voice hoặc dùng lệnh, nút của bot thì được điểm danh, báo ở kênh Thiên Đạo, chưa có thì ở kênh đang chat hoặc kênh bot.
@@ -437,6 +467,9 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | `giao-dich.json` | Hàng và giá của thương nhân, đấu giá |
 | `vat-pham.json` | Đan dược, bùa, dị vật, nguyên liệu và giá |
 | `ky-ngo.json` | Cơ duyên, bí cảnh, yêu thú tập kích, động phủ, truyền thừa, tẩy thể, thí luyện, kiếp nạn, cơ duyên nhận thể chất và linh căn |
+| `thien-co.json` | Kỳ ngộ tặng mọi người và dị tượng theo giờ |
+| `tinh-cach.json` | Tính cách, ảnh hưởng tới lựa chọn tự động, hạn mức tự mua bán |
+| `npc.json` | NPC: tên, lời thoại, tốc độ tu luyện, điểm tương tác, đồng hành, song tu |
 | `cong-phap.json` | Công pháp, phẩm cấp, tác dụng gốc theo hệ |
 | `ky-nang.json` | Kỹ năng |
 | `linh-can.json` | Linh căn, phẩm cấp, phương thuốc |

@@ -41,6 +41,10 @@ const data = {
 	blueprints: all("blueprints", "SELECT * FROM blueprints"),
 	furnaces: all("furnaces", "SELECT * FROM furnaces"),
 	offers: all("offers", "SELECT * FROM offers"),
+	npcs: all("npcs", "SELECT * FROM npcs"),
+	npc_ties: all("npc_ties", "SELECT * FROM npc_ties"),
+	npc_bonds: all("npc_bonds", "SELECT * FROM npc_bonds"),
+	user_bonds: all("user_bonds", "SELECT * FROM user_bonds"),
 };
 const response = await fetch(new URL("/import", url), {
 	method: "POST",

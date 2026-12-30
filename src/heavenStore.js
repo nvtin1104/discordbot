@@ -8,6 +8,7 @@ const SCHEMA = `
     ends_at INTEGER NOT NULL
   );
 `;
+export const HEAVEN = catalog.settings;
 export const GIFTS = catalog.gifts;
 export const OMENS = catalog.omens;
 
@@ -74,7 +75,7 @@ export function createHeaven({ db, sql, transaction, ensure, addPoints, getOptio
        */
       rollHeaven: (now) =>
         transaction(() =>
-          dueGuilds('next_heaven', catalog.settings, now).map((guildId) => {
+          dueGuilds('next_heaven', HEAVEN, now).map((guildId) => {
             const kind = pick(Object.entries({ ...GIFTS, ...OMENS }).map(([key, { weight }]) => [key, weight]));
             return GIFTS[kind] ? give(guildId, kind, now) : appear(guildId, kind, now);
           }),

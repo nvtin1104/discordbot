@@ -507,6 +507,8 @@ describe("nhập dữ liệu", () => {
 				techniques: [{ guild_id: "1", user_id: "6", technique: "kim_1", exp: 70 }],
 				skills: [{ guild_id: "1", user_id: "6", skill: "kim_1", exp: 5 }],
 				loadouts: [{ guild_id: "1", user_id: "6", element: "kim", slot: 1, skill: "kim_1" }],
+				npcs: [{ id: 7, guild_id: "1", name: "Lý Vô Cực", gioi_tinh: 1, tinh_cach: 1, tinh_cach_phu: 2 }],
+				npc_bonds: [{ guild_id: "1", npc_id: 7, user_id: "6", points: 90 }],
 			};
 			expect(importData(storage, data)).toMatch(/Đã nhập 1/);
 			expect(store.getMember("1", "5").points).toBe(100);
@@ -522,6 +524,8 @@ describe("nhập dữ liệu", () => {
 			expect(old?.durability).toBe(60); // độ bền tối đa đã gấp đôi
 			expect(store.getChannel("1")).toBe("10");
 			expect(store.getRealmRoles("1")).toHaveLength(1);
+			expect(store.npcInfo("1", "6", 7, Date.now())?.bond.points).toBe(90);
+			expect(store.npcs("1")).toHaveLength(12); // bổ sung cho đủ số
 			expect(importData(storage, data)).toMatch(/Không nhập/);
 			await Promise.resolve();
 		});

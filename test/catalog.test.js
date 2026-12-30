@@ -16,6 +16,8 @@ import { BUFFS, FOUND_GRADES, ITEMS, PILL_GRADES, isItem, pillFor, pillKey, pill
 import { INSIGHT_PILLS, learnBonus } from '../src/insight.js';
 import { fleeChance, willOf } from '../src/journeyStore.js';
 import { PHYSIQUES, luckOf, physiqueBonus } from '../src/physiques.js';
+import { giftPrice } from '../src/npc.js';
+import { dread, natureOf, willingPrice } from '../src/personality.js';
 import { PATHS, REALMS, ROOTS, ROOT_GRADES, STAGES, breakthroughChance, breakthroughLoss, costRate, pathGain, quest, realmCost, speed, tierCost } from '../src/realms.js';
 import { POWERS, POWER_RANKS, POWER_TYPES, focusOf, powerBonus, powerText } from '../src/powers.js';
 import { MIND, RENOWN, mindOf, renownOf } from '../src/renown.js';
@@ -317,6 +319,11 @@ test('công thức: khớp với mã', () => {
   const worn = (key) => row.gear.reduce((sum, item) => sum + (pieceBonus(row, item)[key] ?? 0), 0);
   const heSoCanhGioi = calc('chienDau.heSoCanhGioi', { tang: 3, ky: 0 });
   const { stats } = REALMS[2];
+  const nature = { tinh_cach: 5, tinh_cach_phu: 1 };
+  const { courage, caution, greed, warmth, study } = natureOf(nature);
+  same('tinhCach.sucYeuThu', { ganDa: courage, canTrong: caution }, dread(nature));
+  same('tinhCach.giaTuTra', { giaTri: 1000, thamLam: greed, hoaNha: warmth, hieuHoc: study }, willingPrice(nature, { worth: 1000, formula: 'x' }));
+  same('npc.giaQua', { canhGioi: 3 }, giftPrice({ realm: 3 }));
   checked.add('chienDau.heSoCanhGioi');
   const me = fighter(row, NOW);
   const stat = { heSoCanhGioi, tamMa: 1 };

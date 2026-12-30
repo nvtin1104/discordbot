@@ -772,11 +772,14 @@
     },
     "sucNhom": {
       "ten": "Sức cả nhóm",
-      "congThuc": "tongChienLuc * ngauNhien",
-      "so": {},
+      "congThuc": "(tongChienLuc * ngauNhien) * (1 + soNpc * bonus)",
+      "so": {
+        "bonus": "npc.settings.allies.bonus"
+      },
       "bien": {
         "tongChienLuc": "Tổng chiến lực người tham gia",
-        "ngauNhien": "Từ 0.8 đến 1.2"
+        "ngauNhien": "Từ 0.8 đến 1.2",
+        "soNpc": "Số NPC cùng tham gia, tối đa 2"
       },
       "ghiChu": "Bí cảnh: chia cho độ khó, dưới low được 0.5 thưởng, từ low được 1, từ high được 1.5. Tập kích: từ độ khó trở lên là thắng"
     },
@@ -831,6 +834,92 @@
       "bien": {
         "chuoi": "Số ngày liên tiếp máy chủ đạt mục tiêu"
       }
+    }
+  },
+  "tinhCach": {
+    "giaTuTra": {
+      "ten": "Giá cao nhất tự trả cho một món",
+      "congThuc": "lamTronXuong(giaTri * min(maxRate, rate + thamLam * greed + hoaNha * warmth + hieuHoc * study))",
+      "so": {
+        "rate": "tinh-cach.settings.trade.rate",
+        "maxRate": "tinh-cach.settings.trade.maxRate",
+        "greed": "tinh-cach.settings.trade.traits.greed",
+        "warmth": "tinh-cach.settings.trade.traits.warmth",
+        "study": "tinh-cach.settings.trade.traits.study"
+      },
+      "bien": {
+        "giaTri": "Giá trị món hàng",
+        "thamLam": "Điểm tham lam",
+        "hoaNha": "Điểm hòa nhã",
+        "hieuHoc": "Điểm hiếu học, 0 nếu không phải đan phương hoặc khí phổ"
+      },
+      "ghiChu": "Không quá phần linh thạch còn được tự tiêu trong ngày. Điểm mỗi nét là của tính cách chính cộng tính cách phụ * secondShare"
+    },
+    "sucYeuThu": {
+      "ten": "Sức yêu thú trong mắt người gặp, khi quyết định đánh hay chạy",
+      "congThuc": "1 - (ganDa - canTrong) * fightStep",
+      "so": {
+        "fightStep": "tinh-cach.settings.fightStep"
+      },
+      "bien": {
+        "ganDa": "Điểm gan dạ",
+        "canTrong": "Điểm cẩn trọng"
+      },
+      "ghiChu": "Nhân vào HP và công của yêu thú, chỉ khi đánh thử trong đầu"
+    }
+  },
+  "npc": {
+    "linhKhi": {
+      "ten": "Linh khí một lần NPC tu luyện",
+      "congThuc": "linhKhiCanhGioi * qiShare * (1 + hieuHoc * studyQi) * mayRui / (1 + canhGioi * slow)",
+      "so": {
+        "qiShare": "npc.settings.qiShare",
+        "studyQi": "npc.settings.studyQi",
+        "slow": "npc.settings.slow"
+      },
+      "bien": {
+        "linhKhiCanhGioi": "Linh khí để đi hết cảnh giới",
+        "hieuHoc": "Điểm hiếu học",
+        "mayRui": "Ngẫu nhiên từ 0,7 đến 1,3",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
+      }
+    },
+    "dotPha": {
+      "ten": "Tỉ lệ đột phá của NPC",
+      "congThuc": "max(breakMin, breakChance - canhGioi * breakStep)",
+      "so": {
+        "breakMin": "npc.settings.breakMin",
+        "breakChance": "npc.settings.breakChance",
+        "breakStep": "npc.settings.breakStep"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới hiện tại"
+      }
+    },
+    "giaQua": {
+      "ten": "Giá quà tặng NPC",
+      "congThuc": "lamTron(price * (1 + canhGioi * priceStep))",
+      "so": {
+        "price": "npc.bond.gift.price",
+        "priceStep": "npc.bond.gift.priceStep"
+      },
+      "bien": {
+        "canhGioi": "Cảnh giới của NPC"
+      }
+    },
+    "songTu": {
+      "ten": "Linh khí song tu giữa hai người chơi",
+      "congThuc": "lamTron(qi * heSoLinhKhi * (1 + min(diem * closeStep, closeMax)))",
+      "so": {
+        "qi": "npc.bond.dual.qi",
+        "closeStep": "npc.bond.dual.closeStep",
+        "closeMax": "npc.bond.dual.closeMax"
+      },
+      "bien": {
+        "heSoLinhKhi": "Hệ số linh khí khi nhắn tin: tốc độ, sự kiện, dị tượng, thế giới, cảnh giới",
+        "diem": "Điểm tương tác giữa hai người"
+      },
+      "ghiChu": "Với NPC thì nhân bond.dual.partner nếu là đạo lữ, không thì nhân 1"
     }
   }
 }

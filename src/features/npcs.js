@@ -41,7 +41,7 @@ export function createNpcs({ store, api, channels, heaven, report, lecture }) {
     const people = store.acquaintances(guildId, userId);
     const lines = people.map(({ npc, bond }) => `${npcName(npc)}: ${npcRealm(npc)}, ${bondText(bond)}${bond.trips ? `, 🧭 đồng hành ${bond.trips} chuyến` : ''}`);
     return {
-      embeds: [{ color: COLOR, title: '👥 Tu sĩ trong vùng', description: [...(note ? [`${note}\n`] : []), ...lines, '', 'Họ tự tu luyện, tự kết giao và có thể rời đi. Người từ Bằng hữu trở lên sẽ không bỏ bạn mà đi.'].join('\n') }],
+      embeds: [{ color: COLOR, title: '👥 Tu sĩ trong vùng', description: [...(note ? [`${note}\n`] : []), ...lines, '', 'Họ tự tu luyện, tự kết giao và có thể rời đi. Người từ Bằng hữu trở lên sẽ không bỏ bạn mà đi, trừ khi phi thăng.'].join('\n') }],
       components: [
         row({
           type: 3,

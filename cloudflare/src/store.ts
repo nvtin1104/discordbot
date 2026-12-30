@@ -22,6 +22,13 @@ export type Store = {
 	getRealmRoles(guildId: string): Array<{ realm: number; role_id: string }>;
 	setRealmRole(guildId: string, realm: number, roleId: string): void;
 	removeRealmRole(guildId: string, realm: number): boolean;
+	npcs(guildId: string): Array<{ id: number; name: string }>;
+	npcInfo(
+		guildId: string,
+		userId: string,
+		id: number,
+		now: number,
+	): { bond: { points: number } } | null;
 };
 
 /** Bọc SQLite của Durable Object thành driver mà createStore cần. */
