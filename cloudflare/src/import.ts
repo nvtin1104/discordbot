@@ -103,6 +103,7 @@ const COLUMNS = {
 		"woes_today",
 		"lost_today",
 		"earned_today",
+		"idle_today",
 		"technique",
 		"pity",
 		"technique_at",

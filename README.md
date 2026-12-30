@@ -100,7 +100,8 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 **Linh khí** (trước khi nhân với tốc độ tu luyện):
 
 - Nhắn tin 750–1.250, tối đa một lần mỗi phút. Điểm danh 5.000.
-- Treo voice 500 mỗi phút. Ở một mình hoặc tắt tiếng được 250, kênh AFK không tính.
+- Treo voice 500 mỗi phút. Ở một mình hoặc tắt tiếng được 250 và chỉ tính tối đa 4 giờ mỗi ngày, quá thì không có linh khí và thuần thục nhưng hoạt động đột phá vẫn được tính. Kênh AFK không tính.
+- Linh khí nhắn tin và voice còn nhân thêm ×1,3 sau mỗi cảnh giới.
 - Tốc độ tăng theo cảnh giới, linh căn, thể chất, công pháp và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
 

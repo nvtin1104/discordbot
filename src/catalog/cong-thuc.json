@@ -43,28 +43,34 @@
     },
     "linhKhiTinNhan": {
       "ten": "Linh khí mỗi tin nhắn",
-      "congThuc": "lamTron(ngauNhien * tocDo * suKien * theGioi)",
-      "so": {},
+      "congThuc": "lamTron(ngauNhien * tocDo * suKien * theGioi * realmQi ** canhGioi)",
+      "so": {
+        "realmQi": "config.activity.realmQi"
+      },
       "bien": {
         "ngauNhien": "Số nguyên từ message.minQi đến message.maxQi trong src/config.js",
         "tocDo": "Tốc độ tu luyện",
         "suKien": "Hệ số sự kiện nhân linh khí của máy chủ, bình thường là 1",
-        "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json"
+        "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
       },
       "ghiChu": "Mỗi phút tính một tin"
     },
     "linhKhiVoice": {
       "ten": "Linh khí mỗi phút treo voice",
-      "congThuc": "lamTron(qiPerMinute * hoatDong * tocDo * suKien * theGioi)",
+      "congThuc": "lamTron(qiPerMinute * hoatDong * tocDo * suKien * theGioi * realmQi ** canhGioi)",
       "so": {
-        "qiPerMinute": "config.voice.qiPerMinute"
+        "qiPerMinute": "config.voice.qiPerMinute",
+        "realmQi": "config.activity.realmQi"
       },
       "bien": {
         "hoatDong": "1, hoặc idleRate khi treo một mình hay tắt tiếng",
         "tocDo": "Tốc độ tu luyện",
         "suKien": "Hệ số sự kiện của máy chủ",
-        "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json"
-      }
+        "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
+      },
+      "ghiChu": "Treo một mình hay tắt tiếng chỉ tính tối đa voice.idleMinutes phút mỗi ngày"
     },
     "thuongTang": {
       "ten": "Linh thạch khi lên tầng",

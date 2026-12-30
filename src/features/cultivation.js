@@ -297,7 +297,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     const boost = store.getBoost(guildId, now);
     const { level } = store.getWorld(guildId);
     const buffs = [...activeBuffs(person, now), battlePill(person, now), formation(person, now)].filter(Boolean).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
-    const { yesterday } = attendanceDays(now);
+    const { today, yesterday } = attendanceDays(now);
     const streak = member.last_day >= yesterday ? member.streak : 0; // chuỗi đã đứt thì hiện 0
     const stats = Object.entries(STATS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[key]}**`);
     return {
@@ -313,6 +313,9 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
         { name: 'Trang bị', value: person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`).join('\n') || 'Không mặc gì', inline: true },
         { name: 'Tinh lực', value: `${will.now}/${will.max}`, inline: true },
         { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1) * worldRate(level)), inline: true },
+        ...(person.day === today && person.idle_today
+          ? [{ name: 'Treo máy hôm nay', value: `${durationText(person.idle_today * 60_000)}, tối đa ${durationText(config.voice.idleMinutes * 60_000)}`, inline: true }]
+          : []),
         { name: 'Thế giới', value: `Cấp ${level}: ${worldInfo(level).name} (+${worldInfo(level).speed}% linh khí)`, inline: true },
         { name: 'Chuỗi điểm danh', value: `${number(streak)} ngày`, inline: true },
         { name: 'Điểm tiềm năng', value: number(person.potential), inline: true },

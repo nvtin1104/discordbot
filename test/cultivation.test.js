@@ -197,6 +197,35 @@ test('thiếu từng yêu cầu thì không đột phá được', () => {
   assert.equal(go().status, 'success');
 });
 
+test('linh khí nhắn tin và voice tăng theo cảnh giới', () => {
+  const { store, dice, ascend } = make();
+  dice.value = 0.5;
+  store.idle(G, 'cao', 1, NOW);
+  ascend('cao', 4);
+  const person = store.getCultivator(G, 'cao');
+  const rate = config.activity.realmQi ** 4;
+  assert.equal(store.idle(G, 'cao', 1, NOW).amount, Math.round(config.voice.qiPerMinute * speed(person, NOW, 'voice') * rate));
+  const base = store.chat(G, 'cao', NOW).amount / speed(person, NOW, 'chat') / rate;
+  assert.ok(base > config.message.minQi - 1 && base < config.message.maxQi + 1);
+});
+
+test('treo voice một mình hoặc tắt tiếng chỉ tính một số giờ mỗi ngày', async () => {
+  const { store, features, dice, run } = make();
+  dice.value = 0.99;
+  const { idleMinutes, idleRate } = config.voice;
+  for (let i = 0; i < idleMinutes; i += 1) assert.ok(store.idle(G, U, idleRate, NOW).amount > 0);
+  const { technique_exp: exp } = store.getCultivator(G, U);
+  assert.equal(store.idle(G, U, idleRate, NOW).amount, 0);
+  assert.deepEqual([store.getCultivator(G, U).technique_exp, store.getCultivator(G, U).idle_today], [exp, idleMinutes]);
+  // Trò chuyện thật và nhắn tin thì không bị giới hạn, sang ngày mới thì tính lại.
+  assert.ok(store.idle(G, U, 1, NOW).amount > 0);
+  assert.ok(store.chat(G, U, NOW).amount > 0);
+  assert.ok(store.idle(G, U, idleRate, NOW + DAY).amount > 0);
+  assert.equal(store.getCultivator(G, U).idle_today, 1);
+  store.idle(G, 'x', idleRate, Date.now());
+  assert.match(await run('x', 'hoso'), /Treo máy hôm nay/);
+});
+
 test('mỗi loại hoạt động đều dùng được, tính riêng nói chuyện và live', () => {
   const b = config.breakthrough;
   for (const [flags, count, key] of [[{}, b.minutes, 'minutes'], [{ talk: true }, b.talk, 'talk'], [{ live: true }, b.live, 'live']]) {

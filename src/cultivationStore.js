@@ -126,6 +126,8 @@ const ADDED_COLUMNS = [
   'active_at', 'debuff_speed', 'debuff_combat', 'woes_today', 'lost_today',
   // Linh khí đã nhận trong ngày, giới hạn số có thể mất.
   'earned_today',
+  // Số phút treo voice một mình hoặc tắt tiếng đã tính trong ngày.
+  'idle_today',
   // Loại Trúc Cơ (1-3) và phẩm Kim Đan (1-9), 0 là chưa có. dao_nhan, dao_dia, dao_thien chỉ còn dùng để suy ra hai cột này.
   'truc_co', 'kim_dan',
   // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill) và kinh nghiệm luyện đan. boost và guard cũng lưu phẩm đan.
@@ -212,6 +214,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   }
   const gainRate = (row, now, source) =>
     speed(row, now, source) * (getBoost(row.guild_id, now)?.rate ?? 1) * worldRate(getWorld(row.guild_id).level);
+  /** Hệ số linh khí của tin nhắn và voice, cảnh giới càng cao càng nhiều. */
+  const activityRate = (row, now, source) => gainRate(row, now, source) * config.activity.realmQi ** row.realm;
 
   /** Trọng số chia cơ duyên. */
   const luckWeight = (row) => 1 + luckOf(row) * config.drop.luckWeight + row.realm * config.drop.realmWeight;
@@ -295,7 +299,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   function resetDay(row, now) {
     const day = vietnamDay(now);
-    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0 });
+    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0, idle_today: 0 });
   }
 
   const countItem = (guildId, userId, item) =>
@@ -474,10 +478,10 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return row.qi < Math.round(realmCost(row.realm, costRate(row)) * most) ? config.technique.focus.qi : 0;
   }
 
-  /** Cộng linh khí từ hoạt động, bình cảnh thì chuyển sang tu công pháp, rồi xét cơ duyên và kiếp nạn. Đang canh lò thì không có linh khí, thuần thục và kiếp nạn. */
-  function practice(row, amount, exp, chances, now) {
+  /** Cộng linh khí từ hoạt động, bình cảnh thì chuyển sang tu công pháp, rồi xét cơ duyên và kiếp nạn. Đang canh lò hoặc `resting` (treo máy quá lâu) thì không có linh khí, thuần thục và kiếp nạn. */
+  function practice(row, amount, exp, chances, now, resting = false) {
     resetDay(row, now);
-    const sealed = furnace.sealed(row, now);
+    const sealed = resting || furnace.sealed(row, now);
     const comprehended = !sealed && progressOf(row).full ? talents.comprehend(row, exp, now) : null;
     const rate = sealed ? 0 : comprehended ? hoardRate(row) : 1;
     const gained = grant(row, Math.round(amount * rate));
@@ -606,7 +610,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           ).run(now, guildId, userId, now - config.message.cooldownMs);
           if (!changes) return null;
           const row = read(guildId, userId);
-          const amount = between(config.message.minQi, config.message.maxQi) * gainRate(row, now, 'chat');
+          const amount = between(config.message.minQi, config.message.maxQi) * activityRate(row, now, 'chat');
           const chances = { find: config.find.message, woe: config.woe.message };
           const result = practice(row, amount, config.technique.chatExp, chances, now);
           // Nhiệm vụ chỉ tính từ sau khi viên mãn.
@@ -615,14 +619,18 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         });
       },
 
-      /** Linh khí cho một phút treo voice. `talk`: đang mở mic với người khác, `live`: đang live stream. */
+      /** Linh khí cho một phút treo voice. `rate` dưới 1 là ở một mình hoặc tắt tiếng, có giới hạn mỗi ngày. `talk`: đang mở mic với người khác, `live`: đang live stream. */
       idle(guildId, userId, rate, now, { talk = false, live = false } = {}) {
         return transaction(() => {
           ensure(guildId, userId);
           const row = read(guildId, userId);
-          const amount = config.voice.qiPerMinute * rate * gainRate(row, now, 'voice');
+          resetDay(row, now);
+          const away = rate < 1;
+          const resting = away && row.idle_today >= config.voice.idleMinutes;
+          if (away && !resting) update(row, { idle_today: row.idle_today + 1 });
+          const amount = config.voice.qiPerMinute * rate * activityRate(row, now, 'voice');
           const chances = { find: config.find.voice, woe: config.woe.voice };
-          const result = practice(row, amount, config.technique.voiceExp, chances, now);
+          const result = practice(row, amount, config.technique.voiceExp, chances, now, resting);
           if (result.before.full) {
             update(row, {
               quest_minutes: row.quest_minutes + 1,

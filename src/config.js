@@ -20,8 +20,10 @@ import items from './catalog/vat-pham.json' with { type: 'json' };
 export const config = {
   // Linh khí nhận được, trước khi nhân với tốc độ tu luyện.
   message: { minQi: 750, maxQi: 1250, cooldownMs: 60_000 },
-  // Treo một mình hoặc tắt tiếng vẫn được linh khí nhưng chỉ bằng `idleRate`.
-  voice: { qiPerMinute: 500, minPeople: 2, idleRate: 0.5 },
+  // Treo một mình hoặc tắt tiếng vẫn được linh khí nhưng chỉ bằng `idleRate`, và tối đa `idleMinutes` phút mỗi ngày.
+  voice: { qiPerMinute: 500, minPeople: 2, idleRate: 0.5, idleMinutes: 240 },
+  // Linh khí từ tin nhắn và voice nhân thêm bấy nhiêu lần sau mỗi cảnh giới, ngoài tốc độ tu luyện.
+  activity: { realmQi: 1.3 },
   attendance: { qi: 5000, points: 100, streakBonus: 10, maxStreakBonus: 100, milestones: { 7: 200, 30: 1000, 100: 5000 } },
   // Chuỗi máy chủ: đủ `goal` người điểm danh trong ngày thì mọi người đã điểm danh đều được thưởng.
   serverStreak: { goal: 2, points: 20, streakBonus: 5, maxPoints: 100 },
