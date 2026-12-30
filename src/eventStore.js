@@ -40,7 +40,7 @@ export function trialChance(row, kind) {
 /** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
-  const { read, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight } = tools;
+  const { read, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight, addRenown, addMind } = tools;
 
   db.exec(SCHEMA);
   const existing = sql("SELECT name FROM pragma_table_info('world_events')").all().map(({ name }) => name);
@@ -120,7 +120,10 @@ export function createEvents(tools) {
     const fails = [];
     for (const row of people) {
       if (random() < trialChance(row, event.kind)) shares.push({ userId: row.user_id, points: 0, qi: 0, items: [], ...reward(row) });
-      else fails.push({ userId: row.user_id, lost: lostShare && !isSafe(row) ? loseQi(row, lostShare, now) : 0 });
+      else {
+        addMind(row, config.mind.trial);
+        fails.push({ userId: row.user_id, lost: lostShare && !isSafe(row) ? loseQi(row, lostShare, now) : 0 });
+      }
     }
     return { shares, fails };
   }
@@ -179,6 +182,7 @@ export function createEvents(tools) {
       const ratio = strength / event.power;
       const rate = ratio < low ? 0.5 : ratio < high ? 1 : 1.5;
       const shares = sharePrize(event, people, rate, 'Bí cảnh', now);
+      for (const row of people) addRenown(row, config.renown.secretRealm);
       for (const [index, row] of people.entries()) {
         if (random() < lootChance) {
           const item = random() < bookChance ? pick([['bi_tich', 1], ['ngoc_gian', 1]]) : rollItem();
@@ -193,7 +197,11 @@ export function createEvents(tools) {
     raid(event, people, now) {
       const strength = people.reduce((sum, row) => sum + powerFor(row, now), 0) * (0.8 + random() * 0.4);
       const win = strength >= event.power;
-      if (!win) return { win, victims: people.map((row) => punish(row, config.raid.lostShare, now)) };
+      if (!win) {
+        for (const row of people) addMind(row, config.mind.trial);
+        return { win, victims: people.map((row) => punish(row, config.raid.lostShare, now)) };
+      }
+      for (const row of people) addRenown(row, config.renown.raid);
       const shares = sharePrize(event, people, 1, 'Đẩy lùi yêu thú', now);
       const cores = Math.ceil(people.length / config.raid.peoplePerCore);
       const weights = people.map((row, index) => [index, powerWeight(row, now)]);

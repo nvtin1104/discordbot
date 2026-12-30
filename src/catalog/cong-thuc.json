@@ -23,7 +23,7 @@
     },
     "tocDo": {
       "ten": "Tốc độ tu luyện",
-      "congThuc": "(1 + canhGioi * speedStep) * linhCan * phamLinhCan * (1 + daoTam / 100) * (1 + (congPhap + theChat + thanThong) / 100) * (1 + chiSo * speed) * (1 + dan) * tauHoa",
+      "congThuc": "(1 + canhGioi * speedStep) * linhCan * phamLinhCan * (1 + daoTam / 100) * (1 + (congPhap + theChat + thanThong) / 100) * (1 + chiSo * speed) * (1 + dan) * (1 + tamTinh / 100) * tauHoa",
       "so": {
         "speedStep": "canh-gioi.settings.speedStep",
         "speed": "thuoc-tinh.settings.speed"
@@ -38,6 +38,7 @@
         "thanThong": "% tu luyện của thần thông",
         "chiSo": "Ngộ tính khi nhắn tin, Căn cốt khi treo voice, nguồn khác là 0",
         "dan": "Tổng rate của đan tăng tốc đang dùng, cộng Tụ Linh Trận Bàn",
+        "tamTinh": "speed của bậc tâm tính ở danh-vong.json",
         "tauHoa": "woe.speed ở ky-ngo.json khi tẩu hỏa nhập ma, bình thường là 1"
       }
     },
@@ -69,8 +70,7 @@
         "suKien": "Hệ số sự kiện của máy chủ",
         "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json",
         "canhGioi": "Cảnh giới, Luyện Khí là 0"
-      },
-      "ghiChu": "Treo một mình hay tắt tiếng chỉ tính tối đa voice.idleMinutes phút mỗi ngày"
+      }
     },
     "thuongTang": {
       "ten": "Linh thạch khi lên tầng",
@@ -131,11 +131,10 @@
       "congThuc": "goc + canhGioi * buoc",
       "so": {},
       "bien": {
-        "goc": "messages, minutes, talk, live, pk hoặc cores",
+        "goc": "messages, minutes, talk, live hoặc cores",
         "canhGioi": "Cảnh giới, Luyện Khí là 0",
         "buoc": "Mục cùng tên có đuôi Step"
-      },
-      "ghiChu": "Tỉ thí chỉ cần từ cảnh giới pkFrom"
+      }
     },
     "thuong": {
       "ten": "Linh thạch thưởng khi đột phá",
@@ -658,13 +657,14 @@
   "kyNgo": {
     "tiLeCoDuyen": {
       "ten": "Tỉ lệ gặp cơ duyên riêng",
-      "congThuc": "tiLe * (1 + khiVan * luckFind)",
+      "congThuc": "tiLe * (1 + khiVan * luckFind) * (1 + danhVong / 100)",
       "so": {
         "luckFind": "thuoc-tinh.settings.luckFind"
       },
       "bien": {
         "tiLe": "find.message hoặc find.voice",
-        "khiVan": "Điểm khí vận, tính cả thể chất"
+        "khiVan": "Điểm khí vận, tính cả thể chất",
+        "danhVong": "luck của bậc danh vọng ở danh-vong.json"
       }
     },
     "quyCoDuyen": {

@@ -11,6 +11,7 @@ import { PHYSIQUES, PHYSIQUE_GRADES, physiqueLabel, physiqueText } from '../phys
 import { POWERS, powerLabel, powerText } from '../powers.js';
 import { REALMS, STATS, activeBuffs, progressOf, realmName, rootLabel, speed } from '../realms.js';
 import { RECIPES } from '../roots.js';
+import { mindText, renownText } from '../renown.js';
 import { SKILLS, SKILL_TYPES, priceOf, skillText } from '../skills.js';
 import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, levelOf } from '../techniques.js';
 import { WEAPONS, WEAPON_ELEMENTS, WEAPON_TYPES, classOf, elementLabel, elementName, spiritOf, spiritPool, spiritText } from '../weapons.js';
@@ -233,7 +234,7 @@ export function createLookup({ store }) {
       return [
         `${name}: ${realmName(person.realm, progressOf(person))}, ${number(points)} linh thạch, linh căn ${rootLabel(person)}, thể chất ${physiqueLabel(person)}, công pháp ${TECHNIQUES[person.technique].name} cấp ${levelOf(person.technique_exp)}, ${Object.entries(STATS).map(([key, stat]) => `${stat.name} ${person[key]}`).join(', ')}`,
         `chiến đấu: HP ${number(hp)}, công ${number(attack)}, thủ ${number(defense)}, chí mạng ${percent(crit)}, tốc đánh ${number(Math.round(haste))}, linh lực ${number(energy)}, né ${percent(dodge)}, giảm thương ${percent(guard)}`,
-        `tỉ thí ${person.pk_wins} thắng ${person.pk_losses} thua`,
+        `tỉ thí ${person.pk_wins} thắng ${person.pk_losses} thua, danh vọng ${renownText(person)}, tâm tính ${mindText(person)}`,
         `đang mặc ${join(person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`))}`,
         `thần thông ${join(person.powers.map(powerLabel))}`,
       ].join('; ');

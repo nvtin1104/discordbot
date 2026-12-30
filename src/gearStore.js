@@ -17,6 +17,7 @@ import {
   slotCost,
   slotLevel,
 } from './gear.js';
+import { priceFor } from './renown.js';
 import { isItem } from './items.js';
 import { WEAPONS, classOf, spiritPool } from './weapons.js';
 
@@ -267,7 +268,7 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
       buyGear: withRow((row, slot) => {
         if (!Object.hasOwn(SLOTS, slot)) return { status: 'none' };
         if (freeSpace(row) < SLOTS[slot].size) return { status: 'full' };
-        if (!takePoints(...owner(row), config.gear.price, `Mua ${gearName(shopPiece(slot))}`)) return { status: 'poor' };
+        if (!takePoints(...owner(row), priceFor(row, config.gear.price), `Mua ${gearName(shopPiece(slot))}`)) return { status: 'poor' };
         gain(row, shopPiece(slot));
         return { status: 'ok' };
       }),

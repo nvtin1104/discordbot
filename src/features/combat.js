@@ -98,7 +98,7 @@ export function createCombat({ store, api, sleep = pause, heaven }) {
         return;
       }
       const { first, second, left, rounds, win, counted, reward, log, used } = result;
-      const { winScore, loseScore } = config.pk;
+      const { renown, mind } = config;
       const people = [[from, first], [to, second]];
       const status = (hp, energy) =>
         people.map(([id, person], index) =>
@@ -127,8 +127,8 @@ export function createCombat({ store, api, sleep = pause, heaven }) {
           `Sau ${rounds} hiệp, 🏆 **${mention(win ? from : to)} chiến thắng**!`,
           ...people.flatMap(([id], index) => (used[index].length ? [`💊 ${mention(id)} đã dùng ${pillsText(used[index])}`] : [])),
           counted
-            ? `Người thắng nhận **${number(reward)} linh thạch** và ${winScore} điểm tỉ thí, người thua được ${loseScore} điểm.`
-            : 'Hai bạn đã đấu hôm nay rồi nên trận này không tính điểm tỉ thí.',
+            ? `Người thắng nhận **${number(reward)} linh thạch**, ${renown.sparWin} danh vọng và ${mind.sparWin} tâm tính. Người thua nhận ${renown.sparLose} danh vọng và ${mind.sparLose} tâm tính.`
+            : 'Hai bạn đã đấu hôm nay rồi nên trận này không tính danh vọng và tâm tính.',
         ].join('\n\n'),
       );
       await close([...status([first.hp, second.hp], [first.energy, second.energy]), 'Trận đấu bắt đầu!'].join('\n\n'));

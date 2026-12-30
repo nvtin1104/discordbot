@@ -21,6 +21,7 @@ import { split } from '../src/share.js';
 import { applyChange, changesOf, costOf, fortuneChanges } from '../src/roots.js';
 import { TECHNIQUES, bonusOf, elementsOf, expOf, levelOf } from '../src/techniques.js';
 import { DEFAULT_ROOT, PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, costRate, pathsFrom, progressOf, quest as questOf, realmCost, realmName, tierCost, speed, tierFromQi } from '../src/realms.js';
+import { MIND, RENOWN, mindful } from '../src/renown.js';
 import { rankWeights } from '../src/powers.js';
 import { worldRate } from '../src/world.js';
 
@@ -91,7 +92,7 @@ function make({ autoCheckIn = false } = {}) {
     quest(user = U, count = config.breakthrough.messages, start = NOW) {
       for (let i = 0; i < count; i += 1) store.chat(G, user, start + i * MINUTE);
     },
-    /** Đủ đan, Yêu Đan và điểm tỉ thí cho cảnh giới hiện tại. */
+    /** Đủ đan và Yêu Đan cho cảnh giới hiện tại. */
     supply(user = U) {
       const { realm } = store.getCultivator(G, user);
       store.adjust(G, user, ITEMS[REALMS[realm + 1].pill].price);
@@ -104,7 +105,6 @@ function make({ autoCheckIn = false } = {}) {
         if (realm && fights - i === need.cores) store.sellAll(G, user, 'yeu_dan');
         assert.equal(hunt(user, 'thuong', NOW + (realm * 100 + i) * DAY).win, true);
       }
-      for (let i = 0; i < need.pk; i += 1) store.spar(G, user, `ban${i}`, NOW + (realm * 100 + i) * DAY);
       dice.value = 0.5;
     },
     /** Cho vật phẩm bằng cách thả cơ duyên rồi nhận, đan bán thì mua. */
@@ -177,7 +177,7 @@ test('tích trữ khi viên mãn, đột phá xong phần dư đẩy lên nhiề
   assert.equal(result.reward, 500 + (result.progress.tier - 1) * 2 * config.realm.tierPoints);
   assert.equal(store.getMember(G, U).points, points + result.reward);
   assert.equal(store.bag(G, U).some(({ item }) => item === 'truc_co'), false);
-  for (const key of ['messages', 'minutes', 'talk', 'live', 'pk']) assert.equal(after[`quest_${key}`], 0);
+  for (const key of ['messages', 'minutes', 'talk', 'live']) assert.equal(after[`quest_${key}`], 0);
 });
 
 test('thiếu từng yêu cầu thì không đột phá được', () => {
@@ -209,21 +209,82 @@ test('linh khí nhắn tin và voice tăng theo cảnh giới', () => {
   assert.ok(base > config.message.minQi - 1 && base < config.message.maxQi + 1);
 });
 
-test('treo voice một mình hoặc tắt tiếng chỉ tính một số giờ mỗi ngày', async () => {
-  const { store, features, dice, run } = make();
+test('treo voice một mình hoặc tắt tiếng được linh khí cả ngày', () => {
+  const { store, dice } = make();
   dice.value = 0.99;
-  const { idleMinutes, idleRate } = config.voice;
-  for (let i = 0; i < idleMinutes; i += 1) assert.ok(store.idle(G, U, idleRate, NOW).amount > 0);
-  const { technique_exp: exp } = store.getCultivator(G, U);
-  assert.equal(store.idle(G, U, idleRate, NOW).amount, 0);
-  assert.deepEqual([store.getCultivator(G, U).technique_exp, store.getCultivator(G, U).idle_today], [exp, idleMinutes]);
-  // Trò chuyện thật và nhắn tin thì không bị giới hạn, sang ngày mới thì tính lại.
-  assert.ok(store.idle(G, U, 1, NOW).amount > 0);
-  assert.ok(store.chat(G, U, NOW).amount > 0);
-  assert.ok(store.idle(G, U, idleRate, NOW + DAY).amount > 0);
-  assert.equal(store.getCultivator(G, U).idle_today, 1);
-  store.idle(G, 'x', idleRate, Date.now());
-  assert.match(await run('x', 'hoso'), /Treo máy hôm nay/);
+  for (let i = 0; i < 1440; i += 1) assert.ok(store.idle(G, U, config.voice.idleRate, NOW).amount > 0);
+});
+
+test('đột phá không cần tỉ thí, thành công được danh vọng, thất bại được tâm tính', () => {
+  const { store, fill, quest, supply, needs, go, dice } = make();
+  supply();
+  fill();
+  quest();
+  assert.ok(!('pk' in needs().need));
+  dice.next = [0.999];
+  const failed = go();
+  assert.deepEqual([failed.status, failed.mind], ['fail', config.mind.breakthrough]);
+  assert.ok(store.getCultivator(G, U).tam_tinh >= config.mind.breakthrough);
+
+  const other = make();
+  other.supply();
+  other.fill();
+  other.quest();
+  const before = other.store.getCultivator(G, U).danh_vong;
+  assert.equal(other.go().status, 'success');
+  assert.equal(other.store.getCultivator(G, U).danh_vong - before, config.renown.breakthrough);
+});
+
+test('danh vọng giảm giá mọi nơi mua hàng', async () => {
+  const { store, db, run } = make();
+  store.getCultivator(G, U);
+  const { points: fame, discount } = RENOWN.levels.at(-1);
+  db.prepare('UPDATE cultivators SET danh_vong = ? WHERE user_id = ?').run(fame, U);
+  const cheap = (price) => Math.ceil(price * (1 - discount / 100));
+  const spent = (act) => {
+    store.adjust(G, U, 10_000);
+    const { points } = store.getMember(G, U);
+    act();
+    return points - store.getMember(G, U).points;
+  };
+  assert.equal(spent(() => assert.equal(store.buy(G, U, 'truc_co', 2), 'ok')), cheap(ITEMS.truc_co.price) * 2);
+  assert.equal(spent(() => assert.equal(store.buyGear(G, U, 'giay').status, 'ok')), cheap(config.gear.price));
+  assert.equal(spent(() => assert.equal(store.buyTechnique(G, U, 'kim_1', NOW), 'ok')), cheap(config.technique.price));
+  assert.match(await run(U, 'cuahang'), new RegExp(`đã giảm \\*\\*${discount}%`));
+  assert.match(await run(U, 'hoso'), /Vạn Cổ Lưu Danh.*Phàm Tâm/);
+});
+
+test('tâm tính tăng tốc độ tu luyện và thuần thục', () => {
+  const { store, db } = make();
+  const row = store.getCultivator(G, U);
+  const { points, speed: bonus, exp } = MIND.levels.at(-1);
+  assert.ok(Math.abs(speed({ ...row, tam_tinh: points }, NOW) / speed(row, NOW) - (1 + bonus / 100)) < 1e-9);
+  assert.equal(mindful({ tam_tinh: 0 }, 7, () => assert.fail('không cần xúc xắc')), 7);
+  assert.equal(mindful({ tam_tinh: points }, 100, () => 0.99), 100 + exp);
+  assert.deepEqual([0, 0.99].map((dice) => mindful({ tam_tinh: points }, 1, () => dice)), [2, 1]);
+  assert.ok(db);
+});
+
+test('cơ sở dữ liệu cũ: tỉ thí đã đấu thành danh vọng và tâm tính, chỉ một lần', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'xianxia-'));
+  const file = join(dir, 'bot.db');
+  try {
+    openStore(file).getCultivator(G, U);
+    const old = new DatabaseSync(file);
+    old.exec('UPDATE cultivators SET pk_wins = 4, pk_losses = 2, fails = 1');
+    for (const name of ['danh_vong', 'tam_tinh']) old.exec(`ALTER TABLE cultivators DROP COLUMN ${name}`);
+    old.close();
+    for (let i = 0; i < 2; i += 1) {
+      const person = openStore(file).getCultivator(G, U);
+      assert.deepEqual([person.danh_vong, person.tam_tinh], [14, 25]);
+    }
+  } finally {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Windows còn giữ file đang mở.
+    }
+  }
 });
 
 test('mỗi loại hoạt động đều dùng được, tính riêng nói chuyện và live', () => {
@@ -1375,15 +1436,16 @@ test('tỉ thí: chỉ người được mời nhận, mỗi cặp tính một t
   assert.ok(shown.length >= 2 && shown.length <= config.pk.frames + 1);
   const turns = shown.join('').match(/\*\*(\d+)\.\*\*/g).map((text) => Number(/\d+/.exec(text)[0]));
   assert.deepEqual(turns, turns.map((_, index) => index + 1)); // đủ mọi lượt, đúng thứ tự
-  assert.match(shown.at(-1), /chiến thắng.*2 điểm tỉ thí/);
+  assert.match(shown.at(-1), /chiến thắng.*3 danh vọng/);
   assert.ok(shown.slice(0, -1).every((body) => !body.includes('chiến thắng')));
   const winner = store.getCultivator(G, 'a').pk_wins ? 'a' : 'b';
   assert.match(shown.at(-1), new RegExp(`<@${winner}> chiến thắng`));
   assert.match(await press('b', `pk:yes:${id}`), /vừa tỉ thí xong/);
-  const scores = () => ['a', 'b'].map((user) => store.getCultivator(G, user).quest_pk).sort();
-  assert.deepEqual(scores(), [1, 2]);
+  const scores = () => ['a', 'b'].map((user) => store.getCultivator(G, user).danh_vong).sort();
+  assert.deepEqual(scores(), [1, 3]);
+  assert.deepEqual(['a', 'b'].map((user) => store.getCultivator(G, user).tam_tinh).sort(), [1, 3]);
   assert.equal(store.spar(G, 'b', 'a', Date.now() + config.pk.waitMs).counted, false); // đổi chiều vẫn là một cặp
-  assert.deepEqual(scores(), [1, 2]);
+  assert.deepEqual(scores(), [1, 3]);
   assert.equal(store.spar(G, 'a', 'b', Date.now() + 2 * DAY).counted, true);
   assert.match(await press('b', `pk:no:${await invite('a', 'b')}`), /đã từ chối/);
   assert.match(await press('b', 'pk:yes:a:b:1'), /hết hạn/);

@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
+import { priceFor } from '../renown.js';
 import { SKILLS, SKILL_TYPES, fitsTechnique, isPassive, priceOf, skillExpOf, skillLabel, skillText } from '../skills.js';
 import { ELEMENTS, TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
 import { row } from './api.js';
@@ -62,7 +63,7 @@ export function createSkills({ store, api }) {
           ),
         ),
         ...(goods.length
-          ? [select('kynang:buy', 'Mua kỹ năng', goods.map((key) => choice(key, `${number(priceOf(key))} linh thạch: ${skillText(key)}`)))]
+          ? [select('kynang:buy', 'Mua kỹ năng', goods.map((key) => choice(key, `${number(priceFor(person, priceOf(key)))} linh thạch: ${skillText(key)}`)))]
           : []),
       ],
     };
@@ -82,7 +83,7 @@ export function createSkills({ store, api }) {
         action === 'buy'
           ? {
               ok: () => `Đã học **${SKILLS[key].name}**.`,
-              poor: () => `Không đủ linh thạch, cần **${number(priceOf(key))}**.`,
+              poor: () => `Không đủ linh thạch, cần **${number(priceFor(store.getCultivator(guildId, userId), priceOf(key)))}**.`,
               known: () => 'Bạn đã biết kỹ năng này.',
               none: () => 'Kỹ năng này không bán.',
             }

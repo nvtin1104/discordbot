@@ -100,12 +100,42 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 **Linh khí** (trước khi nhân với tốc độ tu luyện):
 
 - Nhắn tin 750–1.250, tối đa một lần mỗi phút. Điểm danh 5.000.
-- Treo voice 500 mỗi phút. Ở một mình hoặc tắt tiếng được 250 và chỉ tính tối đa 4 giờ mỗi ngày, quá thì không có linh khí và thuần thục nhưng hoạt động đột phá vẫn được tính. Kênh AFK không tính.
+- Treo voice 500 mỗi phút. Ở một mình hoặc tắt tiếng được 250, treo bao lâu cũng được. Kênh AFK không tính.
 - Linh khí nhắn tin và voice còn nhân thêm ×1,3 sau mỗi cảnh giới.
 - Tốc độ tăng theo cảnh giới, linh căn, thể chất, công pháp và chỉ số.
 - Đầy tầng 12 là viên mãn. Linh khí vẫn tích trữ tiếp và được dùng cho cảnh giới sau khi đột phá.
 
 **Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp từ Phàm Trần đến Đại Đạo Viên Mãn, sau đó là Thiên Ngoại Thiên tầng 1, 2, 3... không giới hạn, mỗi tầng cần gấp 1,5 lần linh khí của mốc trước. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%, mỗi tầng Thiên Ngoại Thiên thêm 5%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh Thiên Đạo hoặc kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
+
+**Lịch năm:** thế giới tính năm từ lúc khai thiên, mỗi ngày thật là một năm, sang năm lúc 0h giờ Việt Nam. Xem ở `/thegioi`. Máy chủ có từ trước thì tính từ dấu vết cũ nhất còn lưu.
+
+**Danh vọng:** càng nổi danh mua hàng càng rẻ và càng dễ gặp cơ duyên, thương nhân. Giảm giá áp dụng cho cửa hàng, thương nhân, công pháp, kỹ năng và trang bị phàm phẩm, không áp dụng cho đấu giá.
+
+| Bậc | Danh vọng | Giảm giá | Cơ duyên |
+|---|---|---|---|
+| Vô Danh | 0 | 0% | 0% |
+| Sơ Lộ Phong Mang | 30 | 3% | +5% |
+| Hữu Danh Chi Sĩ | 120 | 6% | +10% |
+| Danh Chấn Nhất Phương | 350 | 9% | +15% |
+| Danh Động Thiên Hạ | 900 | 12% | +20% |
+| Uy Chấn Bát Hoang | 2.000 | 16% | +30% |
+| Vạn Cổ Lưu Danh | 4.500 | 20% | +40% |
+
+Có danh vọng nhờ tỉ thí (thắng 3, thua 1, mỗi cặp tính một trận mỗi ngày), đột phá thành công (10 × thứ tự cảnh giới mới), đẩy lùi yêu thú tập kích (2), qua bí cảnh (1), hạ yêu thú tinh anh (1) hoặc Yêu Vương (5).
+
+**Tâm tính:** rèn từ thất bại, tăng tốc độ tu luyện và thuần thục của công pháp, kỹ năng, luyện đan, luyện khí.
+
+| Bậc | Tâm tính | Tu luyện | Thuần thục |
+|---|---|---|---|
+| Phàm Tâm | 0 | 0% | 0% |
+| Tĩnh Tâm | 50 | +3% | +5% |
+| Kiên Tâm | 200 | +6% | +10% |
+| Minh Tâm | 600 | +10% | +15% |
+| Thông Tuệ | 1.500 | +14% | +20% |
+| Vô Trần | 3.500 | +19% | +30% |
+| Đạo Tâm Bất Diệt | 8.000 | +25% | +40% |
+
+Có tâm tính khi đột phá thất bại (15), thua tỉ thí (3, thắng được 1), gặp kiếp nạn mà không được Hộ Thân Phù che chở (2), thất bại trong sự kiện nhóm (2), thua yêu thú khi lịch luyện (1), luyện hỏng một mẻ đan hoặc một món khí (1). Cả danh vọng và tâm tính chỉ tăng, xem ở `/hoso`.
 
 **Linh căn:** ai cũng bắt đầu bằng **Tứ linh căn sơ cấp**, 4 hệ ngẫu nhiên trong Kim, Mộc, Thủy, Hỏa, Thổ. Càng ít hệ tu càng nhanh (Ngũ ×1, Tứ ×1,1, Tam ×1,2, Song ×1,3, Đơn ×1,4), nhân thêm phẩm cấp (Sơ ×1, Trung ×1,1, Cao ×1,25, Thiên ×1,5). Linh căn không mua được, chỉ thay đổi nhờ cơ duyên và phương thuốc ở `/hoso`, mục Thể chất & linh căn:
 
@@ -132,7 +162,6 @@ Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Linh C�
 
 - viên mãn tầng 12, có đan dược của cảnh giới đó và đủ Yêu Đan;
 - ở máy chủ đủ số ngày (từ 1 đến 240);
-- từ Trúc Cơ trở lên đủ điểm tỉ thí (thắng 2, thua 1, mỗi cặp tính một trận mỗi ngày);
 - làm xong 1 đến 3 loại hoạt động, tính từ lúc viên mãn: nhắn tin, treo voice, mở mic nói chuyện khi có từ 2 người, hoặc live stream / bật camera trong voice.
 
 **Phẩm cấp:** chỉ Trúc Cơ và Kim Đan chia phẩm cấp. Đủ linh khí, thiên tài địa bảo và đan dược của phẩm nào thì được chọn phẩm đó. "Về sau" là phần linh khí mọi tầng sau này cần thêm.
@@ -355,6 +384,7 @@ Linh thạch chỉ là điểm ảo, không đổi thành tiền hoặc quà có
 | `trang-bi.json` | Trang bị, ô, phẩm cấp |
 | `chien-dau.json` | Chỉ số chiến đấu, yêu thú, tỉ thí |
 | `lich-luyen.json` | Tinh lực, chuyện gặp trên đường, sức mạnh và phần thưởng của yêu thú |
+| `danh-vong.json` | Danh vọng, tâm tính: các bậc và cách nhận |
 | `cong-thuc.json` | Các công thức tính, chỉ để tra cứu |
 
 Bot đọc thẳng các file này khi khởi động, sửa xong thì chạy lại hoặc deploy. Mục `chuThich` trong mỗi file giải thích từng con số. Đừng đổi tên khóa (ví dụ `truc_co`, `kim_1`) vì khóa đã lưu trong dữ liệu người chơi. Trong `cong-thuc.json`, đổi công thức không làm đổi cách bot tính; `npm test` so phần lớn công thức với mã, trừ các công thức chia thưởng và kỳ ngộ. Một vài mô tả vật phẩm (`note`) ghi sẵn con số, đổi số thì sửa cả mô tả.

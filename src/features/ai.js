@@ -6,6 +6,7 @@ import { GEAR_GRADES, SLOTS } from '../gear.js';
 import { ITEMS, pillRealmRate } from '../items.js';
 import { PATHS, REALMS, ROOT_GRADES, STATS, STAGES, TIERS, progressOf, quest, realmName, rootLabel } from '../realms.js';
 import { PHYSIQUES, canMultitask, physiqueLabel } from '../physiques.js';
+import { MIND, RENOWN } from '../renown.js';
 import { RECIPES } from '../roots.js';
 import { SKILLS, SKILL_TYPES } from '../skills.js';
 import { TECHNIQUES, levelOf } from '../techniques.js';
@@ -136,14 +137,17 @@ function rules() {
     .join('; ');
   const needs = REALMS.slice(1).map(({ name, pill }, realm) => {
     const need = quest(realm);
-    return `- ${name}: ${ITEMS[pill].name} (${ITEMS[pill].price}), ở máy chủ ${need.days} ngày, ${need.pk} điểm tỉ thí, ${need.cores} Yêu Đan, xong ${need.activities} hoạt động trong: ${need.messages} tin nhắn, ${need.minutes} phút voice, ${need.talk} phút mở mic, ${need.live} phút live`;
+    return `- ${name}: ${ITEMS[pill].name} (${ITEMS[pill].price}), ở máy chủ ${need.days} ngày, ${need.cores} Yêu Đan, xong ${need.activities} hoạt động trong: ${need.messages} tin nhắn, ${need.minutes} phút voice, ${need.talk} phút mở mic, ${need.live} phút live`;
   });
   const goods = Object.values(ITEMS).filter(({ price, use }) => price && use);
   return [
     'Cách tu luyện: linh khí tự cộng khi nhắn tin và treo voice, cộng thêm khi điểm danh hoặc dùng đan. Đủ linh khí thì tự lên tầng, không cần dùng lệnh. Công pháp không bắt buộc phải mua, chỉ giúp tu nhanh và mạnh hơn.',
     `Mỗi cảnh giới có ${TIERS} tầng, mỗi tầng chia ${STAGES.join(', ')}. Viên mãn tầng ${TIERS} rồi mới được /dotpha, cần đủ mọi điều kiện sau (giá đan tính bằng linh thạch, mua ở /cuahang). Để lên:`,
     ...needs,
-    'Hoạt động chỉ tính từ lúc viên mãn. Điểm tỉ thí tính từ lúc vào cảnh giới.',
+    'Hoạt động chỉ tính từ lúc viên mãn. Đột phá không cần tỉ thí.',
+    `Danh vọng (xem ở /hoso) giảm giá khi mua hàng, dễ gặp cơ duyên và thương nhân. Có từ /tithi (thắng ${config.renown.sparWin}, thua ${config.renown.sparLose}), đột phá thành công, qua bí cảnh, đẩy lùi yêu thú, hạ yêu thú tinh anh và Yêu Vương. Các bậc: ${RENOWN.levels.map(({ name, points, discount, luck }) => `${name} (${points} điểm, giảm ${discount}% giá, +${luck}% cơ duyên)`).join('; ')}.`,
+    `Tâm tính (xem ở /hoso) tăng tốc độ tu luyện và thuần thục công pháp, kỹ năng, luyện đan, luyện khí. Có nhờ trải qua thất bại: đột phá hỏng (${config.mind.breakthrough}), thua tỉ thí (${config.mind.sparLose}, thắng ${config.mind.sparWin}), gặp kiếp nạn, thất bại ở sự kiện nhóm, thua yêu thú, luyện hỏng. Các bậc: ${MIND.levels.map(({ name, points, speed, exp }) => `${name} (${points} điểm, +${speed}% tu luyện, +${exp}% thuần thục)`).join('; ')}.`,
+    `Thế giới có lịch năm, xem ở /thegioi: mỗi năm là ${durationText(config.worldLevel.yearDays * 86_400_000)} ngoài đời.`,
     `Chỉ Trúc Cơ và Kim Đan chia phẩm cấp, tự chọn ở /dotpha khi đủ điều kiện: ${[PATHS.truc_co, PATHS.kim_dan]
       .flatMap((table) => Object.values(table))
       .map(({ name, qi, activities, items }) => `${name} cần ${[`×${qi} linh khí`, ...Object.entries(items).map(([item, count]) => `${count} ${ITEMS[item].name}`), ...(activities ? [`thêm ${activities} hoạt động`] : [])].join(', ')}`)
@@ -151,7 +155,7 @@ function rules() {
     `Thiên tài địa bảo (${Object.keys(journey.treasures).map((item) => ITEMS[item].name).join(', ')}) rơi khi lịch luyện, hạ yêu thú tinh anh hoặc Yêu Vương, gặp cơ duyên và bí cảnh. ${ITEMS.ngung_nguyen.name} mua ở /cuahang.`,
     `Mỗi lần đột phá thành công lĩnh ngộ một thần thông ngẫu nhiên, loại bị động hoặc tăng chỉ số, xem ở /hoso. Trúc Cơ và Kim Đan phẩm càng cao thì thần thông càng mạnh; cảnh giới khác thì theo cảnh giới và chuyên tâm (cấp công pháp chủ tu, thời gian không đổi công pháp).`,
     `Đột phá thất bại mất ${b.loss * 100}% linh khí của cảnh giới và đan dược, giữ thiên tài địa bảo, không tụt cảnh giới, chờ ${durationText(b.waitMs)}.`,
-    `Linh khí: nhắn tin ${message.minQi}-${message.maxQi} (mỗi phút 1 lần), voice ${voice.qiPerMinute} mỗi phút (một mình hoặc tắt tiếng thì một nửa, tối đa ${durationText(voice.idleMinutes * 60_000)} mỗi ngày), điểm danh ${attendance.qi}. Nhân với tốc độ tu luyện; riêng nhắn tin và voice còn ×${config.activity.realmQi} sau mỗi cảnh giới.`,
+    `Linh khí: nhắn tin ${message.minQi}-${message.maxQi} (mỗi phút 1 lần), voice ${voice.qiPerMinute} mỗi phút (một mình hoặc tắt tiếng thì một nửa, không giới hạn giờ), điểm danh ${attendance.qi}. Nhân với tốc độ tu luyện; riêng nhắn tin và voice còn ×${config.activity.realmQi} sau mỗi cảnh giới.`,
     `Cấp thế giới (/thegioi): linh khí ai nhận được cũng góp cho thế giới, đủ mốc thì lên cấp, cả máy chủ được thêm linh khí và người hoạt động trong ${durationText(config.worldLevel.activeMs)} gần nhất được thưởng linh thạch, vật phẩm. Sau cấp ${WORLD_LEVELS.length} vẫn lên cấp tiếp không giới hạn (${worldInfo(WORLD_LEVELS.length + 1).name}, tầng 2...), mỗi cấp thêm ${worldInfo(WORLD_LEVELS.length + 1).speed - WORLD_LEVELS.at(-1).speed}% linh khí. Các cấp: ${WORLD_LEVELS.map(({ name, qi, speed }, index) => `${index + 1}. ${name} (${number(qi)} linh khí, +${speed}%)`).join('; ')}.`,
     `Điểm danh mỗi ngày được ${attendance.points} linh thạch, thưởng thêm theo chuỗi. Không có lệnh điểm danh: bot tự điểm danh ở lần đầu trong ngày vào máy chủ, nhắn tin, treo voice hoặc dùng lệnh, nút của bot. /tithi mỗi cặp tính 1 trận mỗi ngày.`,
     `Lịch luyện: không có lệnh, tự diễn ra ngẫu nhiên khi nhắn tin (${journey.chance.chat * 100}% mỗi tin tính linh khí) hoặc treo voice (${journey.chance.voice * 100}% mỗi phút). Mỗi chuyến tốn ${journey.cost} tinh lực trên tối đa ${journey.will} (mỗi tầng thêm ${journey.willTier}, mỗi cảnh giới thêm ${journey.willRealm}), hồi 1 điểm mỗi ${durationText(journey.regenMs)}, hết thì phải nghỉ hoặc dùng ${ITEMS.hoi_luc.name} (${ITEMS.hoi_luc.price}, tối đa ${journey.pillsPerDay} viên mỗi ngày). Ngẫu nhiên gặp linh thạch, vật phẩm, trang bị, bị tập kích hoặc gặp yêu thú (đủ sức thì tự đánh, không thì tự bỏ trốn). Hạ yêu thú được linh thạch, linh khí và Yêu Đan. Thua thì mất thêm ${journey.lostWill} tinh lực và trang bị mòn đi, không mất đồ. Đan dụ yêu (${Object.values(journey.kinds).map(({ lure }) => `${ITEMS[lure].name} ${ITEMS[lure].price}`).join(', ')}) phải lắp vào ô đan ở /trangbi mới dùng được, mỗi chuyến tự đốt 1 viên, chắc chắn gặp và đánh yêu thú loại đó. Xem tinh lực ở /hoso.`,
@@ -218,7 +222,7 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
     const { row: person, progress } = needs;
     const missing = needs.max
       ? 'đã ở cảnh giới cao nhất'
-      : `điều kiện đã có/cần: tỉ thí ${needs.has.pk}/${needs.need.pk}, Yêu Đan ${needs.has.cores}/${needs.need.cores}, ngày ở máy chủ ${needs.has.days}/${needs.need.days}, ${ITEMS[needs.pill].name} ${needs.has.pill}/1, hoạt động ${needs.activities}/${needs.need.activities}`;
+      : `điều kiện đã có/cần: Yêu Đan ${needs.has.cores}/${needs.need.cores}, ngày ở máy chủ ${needs.has.days}/${needs.need.days}, ${ITEMS[needs.pill].name} ${needs.has.pill}/1, hoạt động ${needs.activities}/${needs.need.activities}`;
     const boost = store.getBoost(guildId, now);
     const world = store.getWorld(guildId);
     const cultivators = store.topCultivators(guildId).slice(0, 5);
@@ -226,7 +230,7 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
     const pending = store.pendingPredictions(guildId);
     const crafting = job && job.ends_at > now;
     return [
-      `Bây giờ: ${vietnamTime.format(now)} (giờ Việt Nam).`,
+      `Bây giờ: ${vietnamTime.format(now)} (giờ Việt Nam), năm thứ ${number(store.worldYear(guildId, now))} của thế giới.`,
       `Người hỏi: ${oneLine(user.name, 40)}, ${realmName(person.realm, progress)}, ${progress.full ? 'đã viên mãn' : `còn ${number(progress.needed - progress.current)} linh khí để lên tầng`}, ${number(points)} linh thạch, linh căn ${rootLabel(person)}, thể chất ${physiqueLabel(person)}, công pháp chủ tu ${TECHNIQUES[person.technique].name} cấp ${levelOf(person.technique_exp)}, kỹ năng ${person.skills.map(({ key }) => SKILLS[key].name).join(', ')}, chuỗi điểm danh ${streak} ngày, ${Object.entries(STATS).map(([key, { name }]) => `${name} ${person[key]}`).join(', ')}, ${person.potential} điểm tiềm năng; ${missing}.`,
       `Điểm danh hôm nay: ${lastDay === attendanceDays(now).today ? 'đã tự điểm danh rồi, mai lại tự điểm danh khi hoạt động' : 'chưa điểm danh'}.`,
       `Lò luyện: ${

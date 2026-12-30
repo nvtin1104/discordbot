@@ -1,3 +1,4 @@
+import { vietnamDay } from './attendance.js';
 import catalog from './catalog/the-gioi.json' with { type: 'json' };
 
 /** Các cấp có tên riêng của thế giới từ thấp đến cao, cấp 1 là phần tử đầu. Sau đó còn các cấp nối tiếp không giới hạn. */
@@ -23,6 +24,12 @@ export function worldLevel(qi) {
   let level = WORLD_LEVELS.findLastIndex((item) => qi >= item.qi) + 1;
   while (level >= WORLD_LEVELS.length && qi >= worldInfo(level + 1).qi) level += 1;
   return level;
+}
+
+/** Năm thứ mấy của thế giới (từ 1), mỗi năm là `yearDays` ngày thật, sang năm lúc 0h giờ Việt Nam. `born` là lúc khai thiên. */
+export function worldYear(born, now) {
+  const day = (at) => Date.parse(vietnamDay(at)) / 86_400_000;
+  return Math.max(0, Math.floor((day(now) - day(born)) / catalog.settings.yearDays)) + 1;
 }
 
 /** Hệ số nhân linh khí của một cấp thế giới. */

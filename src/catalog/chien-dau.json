@@ -21,7 +21,7 @@
     "settings.spread": "Sát thương dao động, càng lớn thì kẻ yếu càng có cơ hội",
     "settings.maxHaste": "% tốc đánh cộng thêm tối đa",
     "settings.counter": "Hệ số sát thương khi khắc hệ đối thủ",
-    "pk": "Mỗi cặp chỉ được tính điểm và thưởng một trận mỗi ngày. Trận đấu chiếu lại tối đa frames lần sửa tin, cách nhau frameMs mili giây",
+    "pk": "Mỗi cặp chỉ được tính danh vọng, tâm tính và thưởng một trận mỗi ngày. Trận đấu chiếu lại tối đa frames lần sửa tin, cách nhau frameMs mili giây",
     "pk.points": "Linh thạch người thắng nhận, nhân với thứ tự cảnh giới"
   },
   "monsters": [
@@ -75,8 +75,6 @@
     "frameMs": 1500,
     "waitMs": 300000,
     "answerMs": 120000,
-    "winScore": 2,
-    "loseScore": 1,
     "points": 50
   }
 }

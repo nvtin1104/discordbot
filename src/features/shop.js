@@ -4,6 +4,7 @@ import { SLOTS, sizeOf } from '../gear.js';
 import { ITEMS, itemLabel } from '../items.js';
 import { physiqueLabel, physiqueText } from '../physiques.js';
 import { PATHS, REALMS, realmName, rootLabel } from '../realms.js';
+import { priceFor, renownOf } from '../renown.js';
 import { techniqueLabel } from '../techniques.js';
 import { button, row } from './api.js';
 
@@ -114,7 +115,7 @@ export function createShop({ store, api, report, heaven }) {
       await api.whisper(interaction, 'Cửa hàng không bán món này.');
       return;
     }
-    const cost = number(ITEMS[item].price * count);
+    const cost = number(priceFor(store.getCultivator(guildId, userId), ITEMS[item].price) * count);
     const status = store.buy(guildId, userId, item, count);
     const bought = status === 'ok';
     await api.reply(interaction, {
@@ -130,6 +131,8 @@ export function createShop({ store, api, report, heaven }) {
 
   return {
     async open(interaction) {
+      const person = store.getCultivator(interaction.guild_id, interaction.member.user.id);
+      const { name: fame, discount } = renownOf(person);
       await api.reply(interaction, {
         embeds: [
           {
@@ -137,9 +140,10 @@ export function createShop({ store, api, report, heaven }) {
             title: '🏪 Cửa hàng đan dược và bùa chú',
             description: [
               balance(interaction.guild_id, interaction.member.user.id),
+              ...(discount ? [`🎖️ Danh vọng **${fame}**: đã giảm **${discount}%** giá.`] : []),
               '',
-              ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(item.price)}** linh thạch. ${item.note}`),
-              `\nCửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Loại đan nào cũng có đan phương, nhiều loại chỉ luyện mới có. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Vũ khí khởi đầu và trang bị phàm phẩm **${number(config.gear.price)}** linh thạch một món, bấm nút bên dưới; đồ tốt hơn luyện ở \`/luyenkhi\` hoặc nhặt được.`,
+              ...sellable.map(([key, item]) => `${itemLabel(key)}: **${number(priceFor(person, item.price))}** linh thạch. ${item.note}`),
+              `\nCửa hàng chỉ bán đan phẩm 1, phẩm cao phải luyện ở \`/luyendan\` hoặc nhặt được. Loại đan nào cũng có đan phương, nhiều loại chỉ luyện mới có. Đan tăng linh khí dùng tối đa ${config.pillsPerDay} viên mỗi ngày. Mua xong có nút để mua thêm nhiều món. Công pháp bán ở \`/congphap\`. Vũ khí khởi đầu và trang bị phàm phẩm **${number(priceFor(person, config.gear.price))}** linh thạch một món, bấm nút bên dưới; đồ tốt hơn luyện ở \`/luyenkhi\` hoặc nhặt được.`,
             ].join('\n'),
           },
         ],
@@ -150,7 +154,7 @@ export function createShop({ store, api, report, heaven }) {
               label,
               sellable
                 .filter(([key]) => forBreakthrough.has(key) === wanted)
-                .map(([key, item]) => choice(key, `${number(item.price)} linh thạch, kích thước ${sizeOf(key)}`)),
+                .map(([key, item]) => choice(key, `${number(priceFor(person, item.price))} linh thạch, kích thước ${sizeOf(key)}`)),
             ),
           ),
           // Mỗi hàng tối đa 5 nút.

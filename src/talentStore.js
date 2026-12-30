@@ -1,6 +1,7 @@
 import { config } from './config.js';
 import { tired, willOf } from './journeyStore.js';
 import { PHYSIQUES } from './physiques.js';
+import { mindful, priceFor } from './renown.js';
 import { EXOTICS, RECIPES, applyChange, costOf, fortuneChanges } from './roots.js';
 import {
   DEFAULT_SKILL,
@@ -174,7 +175,8 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   }
 
   /** Thuần thục từ hoạt động: công pháp chủ tu và các kỹ năng đang lắp cùng tăng. */
-  function train(row, exp) {
+  function train(row, base) {
+    const exp = mindful(row, base, random);
     addTechniqueExp(row, row.technique, exp);
     for (const { key } of row.skills) addSkillExp(row, key, exp);
     attach(row);
@@ -193,7 +195,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
     const technique = open.includes(row.technique) ? row.technique : best;
     if (!technique) return null;
     update(row, tired(row, will, now));
-    const gained = exp * rate;
+    const gained = mindful(row, exp * rate, random);
     addTechniqueExp(row, technique, gained);
     attach(row);
     const level = levelOf(rows.get(technique) + gained);
@@ -347,7 +349,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
           const row = read(guildId, userId);
           if (techniqueRows(row).has(key)) return 'known';
           if (willOf(row, now).now < config.technique.learnWill) return 'will';
-          if (!takePoints(guildId, userId, config.technique.price, `Mua ${TECHNIQUES[key].name}`)) return 'poor';
+          if (!takePoints(guildId, userId, priceFor(row, config.technique.price), `Mua ${TECHNIQUES[key].name}`)) return 'poor';
           strain(row, now);
           gainTechnique(row, key);
           return 'ok';
@@ -393,7 +395,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
           ensure(guildId, userId);
           const row = read(guildId, userId);
           if (skillRows(row).has(key)) return 'known';
-          if (!takePoints(guildId, userId, price, `Mua ${SKILLS[key].name}`)) return 'poor';
+          if (!takePoints(guildId, userId, priceFor(row, price), `Mua ${SKILLS[key].name}`)) return 'poor';
           gainSkill(row, key);
           return 'ok';
         }),

@@ -3,6 +3,7 @@ import { config } from './config.js';
 import { LURES, SLOTS } from './gear.js';
 import { ITEMS, oreKey, oreWeights } from './items.js';
 import { luckOf } from './physiques.js';
+import { luckRate } from './renown.js';
 import { WEAPON_ELEMENTS, WEAPON_TYPES, weaponKey } from './weapons.js';
 
 export const ARMOR = ['vu_khi', 'ao', 'mu', 'giay', 'dai', 'ngoc'];
@@ -34,7 +35,7 @@ export const fleeChance = (row, kind, now) => {
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
   const { transaction, ensure, addPoints, random, between, pick, read, update, takeItem } = tools;
-  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, readFormula, readBlueprint, market, sealed } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
 
   /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. */
@@ -77,10 +78,12 @@ export function createJourney(tools) {
     const result = { kind, me, enemy, left, rounds, win, used: used[0], bombed };
     if (!win) {
       tire(row, lostWill, now);
+      addMind(row, config.mind.lost);
       result.broken = [...gear.wear(row, ARMOR, gearWearLost), ...gear.wear(row, ['nhan', 'tui'], 1)];
       return result;
     }
     result.broken = gear.wear(row, ARMOR, gearWear);
+    if (config.renown[kind]) addRenown(row, config.renown[kind]);
     const points = Math.round(between(prize.minPoints, prize.maxPoints) * (1 + row.realm * config.find.realmBonus));
     addPoints(...owner(row), points, `Hạ ${enemy.name}`);
     const loot = [];
@@ -135,7 +138,7 @@ export function createJourney(tools) {
     if (willOf(row, now).now < config.journey.cost) return null;
     tire(row, config.journey.cost, now);
     const lured = row.lure_count ? LURES[row.lure] : undefined;
-    const event = lured ? 'beast' : pick(Object.entries(config.journey.outcomes));
+    const event = lured ? 'beast' : pick(Object.entries({ ...config.journey.outcomes, merchant: config.journey.outcomes.merchant * luckRate(row) }));
     if (lured) update(row, { lure_count: row.lure_count - 1, lure: row.lure_count > 1 ? row.lure : 0 });
     const kind = lured && Object.keys(config.journey.kinds).find((key) => config.journey.kinds[key].lure === lured);
     const result = events[event](row, now, kind);

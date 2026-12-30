@@ -1,3 +1,4 @@
+import { mindful } from './renown.js';
 import { config } from './config.js';
 import {
   BLUEPRINTS, COMMON_BLUEPRINTS, NO_BOOST, RICH, armorTarget, forgeBoost, forgeChance, forgeGrades, forgeLevel, forgeMastery, gatherOres, isUnique,
@@ -93,11 +94,11 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
     const used = knownBy(row).get(plan.blueprint) ?? 0;
     const before = { level: forgeLevel(row.forge_exp), mastery: forgeMastery(used) };
     const success = random() < forgeChance(plan, before.level, before.mastery, boost);
-    const exp = success ? plan.exp : config.forge.failExp;
+    const exp = mindful(row, success ? plan.exp : config.forge.failExp, random);
     const made = success ? produce(row, plan, before.level, before.mastery, boost) : { piece: null, goods: null };
     const back = success ? {} : refund(row, spent, boost.refund);
     practise(row, plan.blueprint, 1);
-    update(row, { forge_exp: row.forge_exp + exp });
+    update(row, { forge_exp: row.forge_exp + exp, tam_tinh: row.tam_tinh + (success ? 0 : config.mind.craft) });
     return { target, plan, success, ...made, back, exp, before, level: forgeLevel(row.forge_exp), mastery: forgeMastery(used + 1) };
   }
   furnace.finishers.khi = finish;

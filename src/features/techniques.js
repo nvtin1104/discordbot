@@ -1,5 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
+import { priceFor } from '../renown.js';
 import { rootLabel } from '../realms.js';
 import { physiqueOf } from '../physiques.js';
 import { slotsOf, skillLabel } from '../skills.js';
@@ -35,7 +36,8 @@ export function createTechniques({ store, api }) {
   function view(guildId, userId, note = '') {
     const { row: person, known } = store.techniques(guildId, userId);
     const { points } = store.getMember(guildId, userId);
-    const { price, maxLevel } = config.technique;
+    const { maxLevel } = config.technique;
+    const price = priceFor(person, config.technique.price);
     const lines = known.map(({ key, exp, level }) => {
       const { grade, skill, element } = TECHNIQUES[key];
       const resonates = element && element === physiqueOf(person).element ? ', cộng hưởng thể chất' : '';
@@ -103,7 +105,7 @@ export function createTechniques({ store, api }) {
         const status = store.buyTechnique(guildId, userId, key);
         note = {
           ok: () => `Đã học **${TECHNIQUES[key].name}**. Chọn ở menu để chủ tu.`,
-          poor: () => `Không đủ linh thạch, cần **${number(config.technique.price)}**.`,
+          poor: () => `Không đủ linh thạch, cần **${number(priceFor(store.getCultivator(guildId, userId), config.technique.price))}**.`,
           will: () => `Không đủ tinh lực, học công pháp tốn **${config.technique.learnWill}**.`,
           known: () => 'Bạn đã biết công pháp này.',
           none: () => 'Công pháp này không bán.',

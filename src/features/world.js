@@ -12,7 +12,7 @@ const rewardText = ({ points, items }) =>
 
 /** Cấp độ thế giới, tăng nhờ mọi người tu luyện. */
 export function createWorld({ store, api, broadcast, heaven }) {
-  function risenEmbed({ level, reached, people }) {
+  function risenEmbed({ level, reached, people }, year) {
     const { name, speed } = worldInfo(level);
     const more = people.length > MAX_NAMES ? ` và ${people.length - MAX_NAMES} người khác` : '';
     const names = people.slice(0, MAX_NAMES).map((id) => `<@${id}>`).join(', ');
@@ -20,7 +20,7 @@ export function createWorld({ store, api, broadcast, heaven }) {
       color: COLOR,
       title: `🌏 Thế giới lên cấp ${level}: ${name}!`,
       description: [
-        `Nhờ mọi người cùng tu luyện, linh khí trời đất đậm đặc hơn: cả máy chủ được **+${speed}%** linh khí.`,
+        `Năm thứ ${number(year)}, nhờ mọi người cùng tu luyện, linh khí trời đất đậm đặc hơn: cả máy chủ được **+${speed}%** linh khí.`,
         ...(people.length
           ? ['', '🎁 Thưởng cho mỗi người:', ...reached.map((value) => `Cấp ${value}: **${rewardText(worldInfo(value))}**`), `Người nhận: ${names}${more}`]
           : []),
@@ -32,7 +32,7 @@ export function createWorld({ store, api, broadcast, heaven }) {
     /** Phát thưởng và báo những thế giới vừa lên cấp. Thưởng đã cộng nên lỗi gửi tin chỉ được ghi log. */
     async settle(now, chatChannel = null) {
       for (const risen of store.settleWorlds(now)) {
-        await broadcast(risen.guildId, chatChannel, { embeds: [risenEmbed(risen)], allowed_mentions: { parse: [] } }).catch(
+        await broadcast(risen.guildId, chatChannel, { embeds: [risenEmbed(risen, store.worldYear(risen.guildId, now))], allowed_mentions: { parse: [] } }).catch(
           (error) => console.error('Không báo được thế giới lên cấp:', error),
         );
         await heaven.note(risen.guildId, null, `🌏 Thế giới lên cấp ${risen.level}: **${worldInfo(risen.level).name}**`);
@@ -60,6 +60,7 @@ export function createWorld({ store, api, broadcast, heaven }) {
             color: COLOR,
             title: `🌏 Thế giới cấp ${level}: ${name}`,
             description: [
+              `📜 Năm thứ **${number(store.worldYear(interaction.guild_id, Date.now()))}** kể từ khai thiên, mỗi năm là ${durationText(config.worldLevel.yearDays * 86_400_000)} ngoài đời.`,
               ...progress,
               `Cả máy chủ đang được **+${speed}%** linh khí.`,
               '',

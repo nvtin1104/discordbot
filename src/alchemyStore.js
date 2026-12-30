@@ -5,6 +5,7 @@ import { sizeOf } from './gear.js';
 import { ITEMS, pillKey } from './items.js';
 import { tired, willOf } from './journeyStore.js';
 import { canMultitask } from './physiques.js';
+import { mindful } from './renown.js';
 import { REALMS, pathsFrom, quest } from './realms.js';
 
 const SCHEMA = `
@@ -122,8 +123,9 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
       bonus += extra;
       exp += gain;
     }
+    exp = mindful(row, exp, random);
     practise(row, recipe, count);
-    update(row, { alchemy_exp: row.alchemy_exp + exp });
+    update(row, { alchemy_exp: row.alchemy_exp + exp, tam_tinh: row.tam_tinh + failed * config.mind.craft });
     return {
       recipe, count, made, failed, bonus, exp, before,
       level: alchemyLevel(row.alchemy_exp), mastery: masteryLevel(mastery + count),

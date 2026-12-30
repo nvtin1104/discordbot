@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { config } from '../src/config.js';
 import { openStore } from '../src/db.js';
 import { createApi, createFeatures } from '../src/features/index.js';
-import { WORLD_LEVELS, worldInfo, worldLevel, worldRate } from '../src/world.js';
+import { WORLD_LEVELS, worldInfo, worldLevel, worldRate, worldYear } from '../src/world.js';
 
 const G = 'g';
 const NOW = Date.parse('2026-01-01T05:00:00Z');
@@ -63,6 +63,17 @@ test('thế giới: cộng linh khí của mọi người, tách theo máy chủ
   const third = store.checkIn(G, 'a', NOW).grant.amount;
   assert.equal(store.getWorld(G).qi, first + second + third);
   assert.deepEqual(store.getWorld('khac'), { qi: 0, level: 1 });
+});
+
+test('thế giới: tính năm từ dấu vết cũ nhất, sang năm lúc 0h', () => {
+  const { store } = make();
+  store.record(G, 'a', 'cũ', NOW - 3 * DAY);
+  assert.equal(store.worldYear(G, NOW), 4);
+  assert.equal(store.worldYear(G, NOW + DAY), 5);
+  assert.equal(store.worldYear('khac', NOW), 1);
+  assert.equal(store.worldYear('khac', NOW + 10 * DAY), 11);
+  const midnight = Date.parse('2026-01-02T00:00:00+07:00');
+  assert.deepEqual([worldYear(midnight - 1, midnight - 1), worldYear(midnight - 1, midnight)], [1, 2]);
 });
 
 test('thế giới: lên cấp thì linh khí tăng cho cả máy chủ', () => {

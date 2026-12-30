@@ -2,6 +2,8 @@ import { rarityOf } from './alchemy.js';
 import { config } from './config.js';
 import { blueprintPrice, isBlueprint } from './forge.js';
 import { sizeOf } from './gear.js';
+import { priceFor } from './renown.js';
+import { ITEMS } from './items.js';
 import { AUCTION, MERCHANT, goodsLabel, minBid } from './market.js';
 
 // `price` của phiên đấu giá là giá khởi điểm khi chưa ai trả, sau đó là giá cao nhất. Linh thạch của người dẫn đầu đã bị giữ.
@@ -31,6 +33,9 @@ const SCHEMA = `
   );
 `;
 
+/** Giá thương nhân bán cho một người: giảm theo danh vọng nhưng không thấp hơn giá thu mua, để không mua đi bán lại có lời. */
+export const dealPrice = (row, { item, count }, price) => Math.max(priceFor(row, price), (ITEMS[item]?.sell ?? 0) * count);
+
 /** Thương nhân lang thang và đấu giá, gặp khi lịch luyện. Nhận các hàm chung từ cultivationStore.js. */
 export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint }) {
   db.exec(SCHEMA);
@@ -57,7 +62,7 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
   function meet(row, now) {
     const { dealMs, minRate, maxRate } = config.trade;
     const { worth, ...goods } = roll(MERCHANT);
-    const deal = { id: crypto.randomUUID(), ...goods, price: Math.round(worth * (minRate + random() * (maxRate - minRate))), expires_at: now + dealMs };
+    const deal = { id: crypto.randomUUID(), ...goods, price: dealPrice(row, goods, Math.round(worth * (minRate + random() * (maxRate - minRate)))), expires_at: now + dealMs };
     sql('DELETE FROM deals WHERE expires_at <= ?').run(now);
     sql('INSERT INTO deals (id, guild_id, user_id, item, count, formula, price, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
       deal.id, row.guild_id, row.user_id, deal.item, deal.count, deal.formula, deal.price, deal.expires_at,

@@ -10,12 +10,14 @@ import { FORMULAS, RARITIES, bonusChance, brewChance, brewGrades } from '../src/
 import { BLUEPRINTS, COMMON_BLUEPRINTS, forgeBoost, forgeChance, forgeGrades, isTool, planOf } from '../src/forge.js';
 import { craftMs } from '../src/furnaceStore.js';
 import { WEAPONS, WEAPON_CLASSES, spiritPool, weaponBonus } from '../src/weapons.js';
+import { dealPrice } from '../src/marketStore.js';
 import { AUCTION, MERCHANT } from '../src/market.js';
 import { BUFFS, FOUND_GRADES, ITEMS, PILL_GRADES, isItem, pillKey, pillRealmRate } from '../src/items.js';
 import { fleeChance, willOf } from '../src/journeyStore.js';
 import { PHYSIQUES, luckOf, physiqueBonus } from '../src/physiques.js';
 import { PATHS, REALMS, ROOTS, ROOT_GRADES, STAGES, breakthroughChance, breakthroughLoss, costRate, pathGain, quest, realmCost, speed, tierCost } from '../src/realms.js';
 import { POWERS, POWER_RANKS, POWER_TYPES, focusOf, powerBonus, powerText } from '../src/powers.js';
+import { MIND, RENOWN, mindOf, renownOf } from '../src/renown.js';
 import { RECIPES } from '../src/roots.js';
 import { SKILLS, SKILL_TYPES, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
 import { WORLD_LEVELS, worldInfo } from '../src/world.js';
@@ -183,6 +185,25 @@ test('1.468 vũ khí: tên không trùng, món nào cũng luyện được, cả
   for (const [key, { minutes }] of Object.entries(FORMULAS)) assert.ok(minutes > 0, key);
 });
 
+test('danh vọng, tâm tính: bậc tăng dần, giảm giá không để mua đi bán lại có lời', () => {
+  for (const [levels, of, column] of [[RENOWN.levels, renownOf, 'danh_vong'], [MIND.levels, mindOf, 'tam_tinh']]) {
+    for (const [index, item] of levels.entries()) {
+      assert.deepEqual([of({ [column]: item.points }).level, of({ [column]: item.points }).name], [index, item.name]);
+      const before = levels[index - 1];
+      if (before) for (const key of Object.keys(item).filter((name) => name !== 'name')) assert.ok(item[key] > before[key], item.name);
+    }
+  }
+  const lowest = 1 - RENOWN.levels.at(-1).discount / 100;
+  for (const [key, { price, sell }] of Object.entries(ITEMS)) if (price && sell) assert.ok(sell <= price * lowest, key);
+  const famous = { danh_vong: RENOWN.levels.at(-1).points };
+  for (const [item, { count, price }] of Object.entries(MERCHANT)) {
+    if (!price) continue;
+    const cost = dealPrice(famous, { item, count }, Math.round(price * config.trade.minRate));
+    if (ITEMS[item]?.sell) assert.ok(ITEMS[item].sell * count <= cost, `thương nhân bán ${item}`);
+    assert.ok(cost < price, item);
+  }
+});
+
 test('catalog: mọi file có mô tả, chú thích trỏ đúng mục', () => {
   for (const [name, { moTa, chuThich, ...data }] of Object.entries(files)) {
     assert.ok(moTa, name);
@@ -201,7 +222,7 @@ test('công thức: khớp với mã', () => {
   const row = person({
     realm: 2, qi: tierCost(2, 1, 1.05) + tierCost(2, 2, 1.05), root: 3, root_grade: 1, elements: 0b11000, physique: 'hoa_thanh', technique: 'hoa_1',
     technique_exp: expOf(4), ngo_tinh: 3, can_cot: 4, khi_van: 5, the_phach: 6, dao_speed: 12, dao_hp: 25, dao_attack: 15, dao_defense: 7,
-    fails: 2, boost: 0, guard: 0, debuff_speed: 0, debuff_combat: 0, passives: [], skills: [], technique_at: 0,
+    fails: 2, boost: 0, guard: 0, debuff_speed: 0, debuff_combat: 0, tam_tinh: 600, passives: [], skills: [], technique_at: 0,
     truc_co: 2, kim_dan: 0, powers: [{ key: 'thon_linh', rank: 1, realm: 1 }, { key: 'kim_cuong', rank: 2, realm: 2 }],
   });
   const technique = bonusOf('hoa_1', row.elements, row.technique_exp);
@@ -219,7 +240,7 @@ test('công thức: khớp với mã', () => {
   same('tuLuyen.linhKhiTang', { canhGioi: 3, tang: 5, canCo: 1.4 }, tierCost(3, 5, 1.4));
   const pace = {
     canhGioi: 2, linhCan: ROOTS[3].speed, phamLinhCan: ROOT_GRADES[1].speed, daoTam: 12,
-    congPhap: technique.speed, theChat: physique.speed, thanThong: powerBonus(row, 'speed'), chiSo: 3, dan: 0, tauHoa: 1,
+    congPhap: technique.speed, theChat: physique.speed, thanThong: powerBonus(row, 'speed'), chiSo: 3, dan: 0, tamTinh: 10, tauHoa: 1,
   };
   same('tuLuyen.tocDo', pace, speed(row, NOW, 'chat'));
   same(

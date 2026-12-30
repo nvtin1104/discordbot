@@ -3,7 +3,8 @@
   "chuThich": {
     "levels": "Từ thấp đến cao. qi: tổng linh khí cả máy chủ đã tu được để đạt cấp. speed: % linh khí cộng thêm cho mọi người khi thế giới ở cấp này, không cộng dồn các cấp trước. points và items: thưởng cho mỗi người khi đạt cấp",
     "beyond": "Các cấp nối tiếp sau cấp cuối, không giới hạn. Mỗi cấp cần gấp growth lần linh khí cấp trước, cộng thêm speed % linh khí và points linh thạch so với cấp trước. items: thưởng cho mỗi người ở mỗi cấp",
-    "settings.activeMs": "Người nhắn tin hoặc treo voice trong khoảng này được nhận thưởng, mili giây (3 ngày)"
+    "settings.activeMs": "Người nhắn tin hoặc treo voice trong khoảng này được nhận thưởng, mili giây (3 ngày)",
+    "settings.yearDays": "Số ngày thật của một năm trong thế giới"
   },
   "levels": [
     { "name": "Phàm Trần", "qi": 0, "speed": 0, "points": 0, "items": {} },
@@ -19,6 +20,7 @@
   ],
   "beyond": { "name": "Thiên Ngoại Thiên", "growth": 1.5, "speed": 5, "points": 500, "items": { "boi_nguyen": 3, "pha_chuong": 1 } },
   "settings": {
-    "activeMs": 259200000
+    "activeMs": 259200000,
+    "yearDays": 1
   }
 }
