@@ -1,12 +1,10 @@
 import { config } from '../config.js';
-import { COLOR, durationText, number } from '../format.js';
+import { COLOR, durationText, mention, number, time } from '../format.js';
 import { ITEMS } from '../rules/items.js';
 import { goodsLabel, minBid } from '../rules/market.js';
 import { learnedText } from './alchemy.js';
 import { button, row } from './api.js';
 
-const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
-const mention = (id) => `<@${id}>`;
 /** Tác dụng của món hàng. Đan phương đã có tên đan nên không cần. */
 const about = ({ item, formula }) => (formula ? 'Mua được là tự học, biết rồi thì tăng thông thạo.' : `${ITEMS[item].note}.`);
 

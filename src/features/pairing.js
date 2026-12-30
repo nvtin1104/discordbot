@@ -1,9 +1,7 @@
-import { COLOR, number } from '../format.js';
+import { COLOR, mention, number, time } from '../format.js';
 import { BOND } from '../rules/npc.js';
 import { button, option, row } from './api.js';
 
-const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
-const mention = (id) => `<@${id}>`;
 const TITLE = '☯️ Song tu';
 
 /** Hai người chơi cùng vận công tu luyện. Người được mời phải bấm đồng ý. */

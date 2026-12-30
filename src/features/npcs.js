@@ -3,9 +3,8 @@ import { itemLabel } from '../rules/items.js';
 import { BOND, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm } from '../rules/npc.js';
 import { GENDERS, natureLines, natureText } from '../rules/personality.js';
 import { REALMS } from '../rules/realms.js';
-import { button, row } from './api.js';
+import { EPHEMERAL, button, row } from './api.js';
 
-const EPHEMERAL = 64;
 const signed = (value) => (value > 0 ? `+${value}` : `${value}`);
 
 /** Chuyện lớn của NPC, mỗi chuyện một dòng. */

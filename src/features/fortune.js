@@ -1,15 +1,12 @@
 import { config } from '../config.js';
-import { COLOR, number } from '../format.js';
+import { COLOR, mention, number, time } from '../format.js';
 import { PHYSIQUES, physiqueLabel, physiqueText, resonanceText } from '../rules/physiques.js';
 import { rootLabel, rootSpeed } from '../rules/realms.js';
 import { GRADES, TECHNIQUES, fitOf, techniqueLabel } from '../rules/techniques.js';
-import { button, row } from './api.js';
+import { EPHEMERAL, button, row } from './api.js';
 
-const EPHEMERAL = 64;
 /** Discord cho tối đa 5 hàng nút, một hàng dành cho phương thuốc. */
 const MAX_OFFERS = 4;
-const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
-const mention = (id) => `<@${id}>`;
 const NAMES = { physique: 'thể chất', root: 'linh căn', legacy: 'truyền thừa', body: 'thể chất' };
 /** Cơ duyên có nhiều lựa chọn, `value` là danh sách khóa. */
 const isMany = ({ kind }) => kind === 'legacy' || kind === 'body';

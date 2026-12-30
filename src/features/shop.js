@@ -6,9 +6,8 @@ import { physiqueLabel, physiqueText } from '../rules/physiques.js';
 import { PATHS, REALMS, realmName, rootLabel } from '../rules/realms.js';
 import { priceFor, renownOf } from '../rules/renown.js';
 import { techniqueLabel } from '../rules/techniques.js';
-import { button, row } from './api.js';
+import { EPHEMERAL, button, row } from './api.js';
 
-const EPHEMERAL = 64;
 const MENU = 25;
 
 /** Cửa hàng và túi đồ. `report` báo khi đan dược giúp lên tầng. */

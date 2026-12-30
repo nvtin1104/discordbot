@@ -1,16 +1,13 @@
 import { config } from '../config.js';
-import { COLOR, number } from '../format.js';
+import { COLOR, mention, number, percent, time } from '../format.js';
 import { itemLabel } from '../rules/items.js';
 import { button, option, row } from './api.js';
 
-const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
-const mention = (id) => `<@${id}>`;
 
 export function healthBar(left, total, size = 10) {
   const filled = Math.ceil((left / total) * size);
   return `${'🟥'.repeat(filled)}${'⬛'.repeat(size - filled)} ${number(left)}/${number(total)} HP`;
 }
-const percent = (value) => `${Math.round(value * 100)}%`;
 /** Các viên đan đã dùng trong trận, gộp theo loại. */
 export const pillsText = (used) => [...new Set(used)].map((item) => `${used.filter((other) => other === item).length} ${itemLabel(item)}`).join(', ');
 export const power = ({ attack, defense, haste, dodge, guard }) =>

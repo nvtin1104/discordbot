@@ -21,9 +21,8 @@ import {
 import { ITEMS, itemLabel } from '../rules/items.js';
 import { REALMS } from '../rules/realms.js';
 import { resonates, spiritOf, spiritText } from '../rules/weapons.js';
-import { button, row } from './api.js';
+import { EPHEMERAL, button, row } from './api.js';
 
-const EPHEMERAL = 64;
 const MAX_OPTIONS = 25; // giới hạn menu của Discord
 const STAT = { hp: 'HP', attack: 'công', defense: 'thủ', haste: 'tốc đánh', dodge: 'né đòn', guard: 'giảm thương', crit: 'chí mạng', energy: 'linh lực' };
 const MISSING = {

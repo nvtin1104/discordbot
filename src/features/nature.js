@@ -2,9 +2,8 @@ import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { bondLevel, bondText, npcName } from '../rules/npc.js';
 import { GENDERS, natureLines } from '../rules/personality.js';
-import { button, row } from './api.js';
+import { EPHEMERAL, button, row } from './api.js';
 
-const EPHEMERAL = 64;
 const MAX_FRIENDS = 5;
 
 /** Trang riêng: tính cách, giới tính và các lựa chọn tự động. */

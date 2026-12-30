@@ -11,3 +11,11 @@ export function durationText(ms) {
   ];
   return parts.filter(([count]) => count).map((part) => part.join(' ')).join(' ') || 'chưa đến 1 phút';
 }
+
+/** Mốc thời gian tương đối của Discord, ví dụ "5 phút nữa". */
+export const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
+export const mention = (id) => `<@${id}>`;
+/** Phần trăm làm tròn tới hàng đơn vị. */
+export const percent = (value) => `${Math.round(value * 100)}%`;
+/** Hệ số nhân, ví dụ "×1,5". */
+export const times = (rate) => `×${number(rate)}`;

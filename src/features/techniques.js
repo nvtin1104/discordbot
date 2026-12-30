@@ -5,9 +5,8 @@ import { rootLabel } from '../rules/realms.js';
 import { physiqueOf } from '../rules/physiques.js';
 import { slotsOf, skillLabel } from '../rules/skills.js';
 import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, expOf, fitOf, techniqueLabel } from '../rules/techniques.js';
-import { row } from './api.js';
+import { EPHEMERAL, row } from './api.js';
 
-const EPHEMERAL = 64;
 const LABELS = { speed: 'tốc độ', attack: 'công', defense: 'thủ', hp: 'HP', energy: 'linh lực', dodge: 'né đòn', guard: 'giảm thương' };
 const forSale = Object.keys(TECHNIQUES).filter((key) => TECHNIQUES[key].grade === 'hoang');
 

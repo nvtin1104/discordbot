@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { COLOR, number } from '../format.js';
+import { COLOR, mention, number, time } from '../format.js';
 import { gearName, gradeName } from '../rules/gear.js';
 import { itemLabel } from '../rules/items.js';
 import { healthBar, pillsText, power } from './combat.js';
@@ -8,8 +8,6 @@ import { meetGist, meetText } from './npcs.js';
 import { learnedText } from './alchemy.js';
 import { lootText } from './cultivation.js';
 
-const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
-const mention = (id) => `<@${id}>`;
 const CALM = [
   'ngồi ngắm mây trôi bên vách núi, tâm cảnh tĩnh lặng',
   'nghe một lão tiều phu kể chuyện xưa, chợt có chỗ ngộ ra',

@@ -26,7 +26,8 @@ export function createApi(request) {
   };
 }
 
-const EPHEMERAL = 64;
+/** Cờ của Discord: chỉ người bấm thấy tin. */
+export const EPHEMERAL = 64;
 export const whisper = (content) => ({ content, flags: EPHEMERAL, allowed_mentions: { parse: [] } });
 
 const STYLE = { primary: 1, secondary: 2, success: 3, danger: 4 };

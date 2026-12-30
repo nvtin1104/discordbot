@@ -1,7 +1,7 @@
 import { attendanceDays } from '../rules/attendance.js';
 import { fighter } from '../rules/combat.js';
 import { config } from '../config.js';
-import { COLOR, durationText, number } from '../format.js';
+import { COLOR, durationText, mention, number, percent, time } from '../format.js';
 import { gearName } from '../rules/gear.js';
 import { ITEMS, battlePill, formation, itemLabel, pillKey } from '../rules/items.js';
 import { insightText, learnBonus } from '../rules/insight.js';
@@ -34,18 +34,15 @@ import { RECIPES } from '../rules/roots.js';
 import { skillLabel } from '../rules/skills.js';
 import { TECHNIQUES, levelOf, techniqueLabel } from '../rules/techniques.js';
 import { worldInfo, worldRate } from '../rules/world.js';
-import { avatarUrl, button, option, row } from './api.js';
+import { EPHEMERAL, avatarUrl, button, option, row } from './api.js';
 import { createFortune, legacyText } from './fortune.js';
 import { checkInLines } from './members.js';
 import { willOf } from '../rules/journey.js';
 import { EVENT_KINDS, TRIAL_KINDS, crowdRate } from '../rules/events.js';
 import { progressBar } from './progress.js';
 
-const EPHEMERAL = 64;
 const MEDALS = ['🥇', '🥈', '🥉'];
-const percent = (value) => `${Math.round(value * 100)}%`;
 const joinedAt = (member) => Date.parse(member.joined_at) || null;
-const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
 
 /** Xếp nút thành các hàng, Discord cho tối đa 5 nút mỗi hàng. */
 const buttonRows = (buttons) =>
@@ -62,7 +59,6 @@ function progressText(progress) {
 const prize = ({ item, points }) => (item ? `1 ${itemLabel(item)}` : `${number(points)} linh thạch`);
 
 const potentials = Object.values(PATHS).flatMap((table) => Object.values(table).map(({ potential }) => potential));
-const mention = (id) => `<@${id}>`;
 const EVENT_TEXT = {
   drop: { title: '🌠 Cơ duyên', action: 'Tham gia', style: 'success' },
   secretRealm: { title: '🏯 Bí cảnh', action: 'Tiến vào', style: 'primary' },

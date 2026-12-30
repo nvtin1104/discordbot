@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { config } from '../config.js';
-import { COLOR, number } from '../format.js';
+import { COLOR, mention, number } from '../format.js';
 import {
   autoFinishTable,
   compare,
@@ -23,7 +23,6 @@ const ENDED = 'Ván này đã kết thúc hoặc đã được hoàn cược.';
 
 const show = (cards) => cards.map((card) => `\`${card.face}${card.suit}\``).join(' ');
 const summary = (cards) => KIND_NAMES[kind(cards)] ?? `${score(cards)} điểm`;
-const mention = (id) => `<@${id}>`;
 
 export const rollDice = () => [randomInt(6), randomInt(6), randomInt(6)];
 

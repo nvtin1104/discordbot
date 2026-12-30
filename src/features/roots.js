@@ -1,12 +1,11 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { ITEMS, itemLabel } from '../rules/items.js';
+import { itemLabel } from '../rules/items.js';
 import { ROOTS, ROOT_GRADES, rootLabel, rootSpeed } from '../rules/realms.js';
 import { RECIPES, applyChange, changeText, changesOf, costOf, costText } from '../rules/roots.js';
 import { TECHNIQUES, fitOf } from '../rules/techniques.js';
-import { button, row } from './api.js';
+import { EPHEMERAL, button, row } from './api.js';
 
-const EPHEMERAL = 64;
 const describe = (person) =>
   `**${rootLabel(person)}**: tốc độ ×${number(rootSpeed(person))}, ${TECHNIQUES[person.technique].name} phát huy ${Math.round(fitOf(person.technique, person.elements) * 100)}%`;
 

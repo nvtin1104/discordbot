@@ -1,9 +1,9 @@
+import { time } from '../format.js';
 import { FORMULAS, pillName } from '../rules/alchemy.js';
 import { planName, planOf } from '../rules/forge.js';
 import { ITEMS } from '../rules/items.js';
 import { button, row } from './api.js';
 
-export const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;
 /** Nhắc trong trang của cả hai nghề. */
 export const SEALED = 'Đang canh lò thì nhắn tin và treo voice không có linh khí, trừ thể chất đặc biệt';
 

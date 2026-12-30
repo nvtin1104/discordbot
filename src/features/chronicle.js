@@ -1,7 +1,6 @@
 import { COLOR } from '../format.js';
-import { button, row } from './api.js';
+import { EPHEMERAL, button, row } from './api.js';
 
-const EPHEMERAL = 64;
 const MAX_TEXT = 300;
 
 /**
