@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { config } from '../src/config.js';
 import { connect, openStore } from '../src/db.js';
 import { commandData, createApi, createFeatures, settingsSubcommands } from '../src/features/index.js';
+import { oddsText } from '../src/features/combat.js';
 import { FORMULAS, brewChance } from '../src/alchemy.js';
 import { AIDS, BLUEPRINTS, RICH, aidBit, forgeGrades, planOf } from '../src/forge.js';
 import { WEAPONS, spiritSkill } from '../src/weapons.js';
@@ -1464,6 +1465,8 @@ test('tỉ thí: không thưởng linh thạch, chỉ tăng thuần thục; đ�
   store.adjust(G, 'a', 150);
   const text = await run('a', 'tithi', { doithu: 'b', cuoc: 100 });
   assert.match(text, /Mỗi bên cược \*\*100 linh thạch/);
+  assert.match(text, /Tỉ lệ thắng ước tính: <@a> \*\*khoảng \d+%\*\*, <@b> \*\*khoảng \d+%/);
+  assert.doesNotMatch(await run('a', 'tithi', { doithu: 'b' }), /Tỉ lệ thắng/);
   const [, id] = /pk:yes:([\w:]+)/.exec(text);
   assert.match(await press('b', `pk:yes:${id}`), /<@b> không đủ/);
   assert.deepEqual(points(), [150, 0]);
@@ -1480,6 +1483,20 @@ test('tỉ thí: không thưởng linh thạch, chỉ tăng thuần thục; đ�
   const again = store.spar(G, 'a', 'b', Date.now() + config.pk.waitMs, 10);
   assert.equal(again.counted, false);
   assert.deepEqual(points(), total.map((value, index) => value + 10 + (again.win === (index === 0) ? 10 : -10)));
+});
+
+test('tỉ thí: tỉ lệ thắng ước tính theo sức mạnh, không tốn đan', () => {
+  const { store, ascend } = make();
+  for (const user of ['a', 'b', 'manh']) store.idle(G, user, 1, NOW);
+  ascend('manh', 3);
+  store.adjust(G, 'a', 1000);
+  store.buy(G, 'a', 'hoi_linh', 1);
+  const bag = store.bag(G, 'a');
+  const even = store.sparOdds(G, 'a', 'b', NOW);
+  assert.ok(even > 0.25 && even < 0.85, String(even));
+  assert.equal(store.sparOdds(G, 'manh', 'a', NOW), 1);
+  assert.deepEqual(store.bag(G, 'a'), bag);
+  assert.deepEqual([0, 0.02, 0.5, 0.74, 0.99, 1].map(oddsText), ['dưới 5%', 'dưới 5%', 'khoảng 50%', 'khoảng 75%', 'trên 95%', 'trên 95%']);
 });
 
 test('tỉ thí: mỗi người chỉ được thưởng vài trận mỗi ngày', () => {

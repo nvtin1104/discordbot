@@ -16,6 +16,12 @@ export const pillsText = (used) => [...new Set(used)].map((item) => `${used.filt
 export const power = ({ attack, defense, haste, dodge, guard }) =>
   `⚔️ ${number(attack)} công, 🛡️ ${number(defense)} thủ${haste ? `, 💨 ${number(Math.round(haste))} tốc đánh` : ''}${dodge ? `, 🍃 ${percent(dodge)} né` : ''}${guard ? `, 🧱 ${percent(guard)} giảm thương` : ''}`;
 
+/** Tỉ lệ thắng ước tính, làm tròn 5% và không bao giờ nói chắc chắn. */
+export function oddsText(rate) {
+  const value = Math.round(rate * 20) * 5;
+  return value <= 0 ? 'dưới 5%' : value >= 100 ? 'trên 95%' : `khoảng ${value}%`;
+}
+
 const CRIT = ' 💥 chí mạng';
 const pause = (ms) => new Promise((resolve) => void setTimeout(resolve, ms));
 
@@ -61,13 +67,17 @@ export function createCombat({ store, api, sleep = pause, heaven }) {
       }
       const expires = Date.now() + config.pk.answerMs;
       const id = `${from}:${to}:${expires}:${bet}`;
+      const odds = bet ? store.sparOdds(interaction.guild_id, from, to, Date.now()) : 0;
+      const wager = bet
+        ? `💰 Mỗi bên cược **${number(bet)} linh thạch**, người thắng lấy hết.\n📊 Tỉ lệ thắng ước tính: ${mention(from)} **${oddsText(odds)}**, ${mention(to)} **${oddsText(1 - odds)}**.`
+        : 'Không đặt cược, không ai mất linh thạch.';
       await api.reply(interaction, {
         content: mention(to),
         embeds: [
           {
             color: COLOR,
             title: '⚔️ Lời mời tỉ thí',
-            description: `${mention(from)} muốn tỉ thí với ${mention(to)}. ${bet ? `💰 Mỗi bên cược **${number(bet)} linh thạch**, người thắng lấy hết.` : 'Không đặt cược, không ai mất linh thạch.'}\nLời mời hết hạn ${time(expires)}.`,
+            description: `${mention(from)} muốn tỉ thí với ${mention(to)}. ${wager}\nLời mời hết hạn ${time(expires)}.`,
           },
         ],
         components: [row(button(`pk:yes:${id}`, 'Nhận lời', 'success'), button(`pk:no:${id}`, 'Từ chối', 'secondary'))],

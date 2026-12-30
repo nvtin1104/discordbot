@@ -23,7 +23,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), danh sách cảnh giới và lịch sử linh thạch |
 | `/dotpha` | Xem yêu cầu và đột phá, chọn 3 loại Trúc Cơ và 9 phẩm Kim Đan |
 | `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
-| `/tithi doithu [cuoc]` | Mời một người tỉ thí, trận đấu hiện dần từng lượt. Tăng danh vọng, tâm tính và thuần thục (thắng 30, thua 20), không thưởng linh thạch. Có thể đặt cược 10–1.000.000 linh thạch mỗi bên, người thắng lấy hết |
+| `/tithi doithu [cuoc]` | Mời một người tỉ thí, trận đấu hiện dần từng lượt. Tăng danh vọng, tâm tính và thuần thục (thắng 30, thua 20), không thưởng linh thạch. Có thể đặt cược 10–1.000.000 linh thạch mỗi bên, người thắng lấy hết, lời mời hiện tỉ lệ thắng ước tính của hai bên |
 | `/congphap` | Xem, đổi và mua công pháp |
 | `/kynang` | Xem, lắp và mua kỹ năng |
 | `/cuahang` | Xem cửa hàng, mua đan dược và bùa chú |

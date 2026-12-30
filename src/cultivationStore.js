@@ -721,6 +721,15 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         });
       },
 
+      /** Tỉ lệ thắng ước tính (0-1) của người thứ nhất nếu tỉ thí lúc này, nhờ đánh thử nhiều trận. Không tốn đan và không đổi gì. */
+      sparOdds(guildId, firstId, secondId, now) {
+        const [first, second] = transaction(() => [firstId, secondId].map((id) => battler(read(guildId, id), now)));
+        const { oddsRuns } = config.pk;
+        let wins = 0;
+        for (let i = 0; i < oddsRuns; i += 1) wins += Number(fight(first, second, Math.random).win);
+        return wins / oddsRuns;
+      },
+
       /** Tỉ thí giữa hai người đã đồng ý: { status: 'wait' | 'poor' (`userId` không đủ linh thạch cược) | 'ok', ... }. `win` là người thứ nhất thắng.
        * `counted`: trận đầu trong ngày của cặp này. `paid`: từng người có được danh vọng, tâm tính và thuần thục không, mỗi người chỉ vài trận mỗi ngày.
        * `bet`: linh thạch mỗi bên đặt cược, người thắng lấy hết. Không cược thì không ai được hay mất linh thạch. */

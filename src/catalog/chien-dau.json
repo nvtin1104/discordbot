@@ -23,6 +23,7 @@
     "settings.counter": "Hệ số sát thương khi khắc hệ đối thủ",
     "pk": "Mỗi cặp chỉ được tính danh vọng, tâm tính và thuần thục một trận mỗi ngày, mỗi người tối đa perDay trận. Trận đấu chiếu lại tối đa frames lần sửa tin, cách nhau frameMs mili giây",
     "pk.winExp": "Thuần thục công pháp chủ tu và kỹ năng đang lắp cho người thắng, loseExp cho người thua. Danh vọng và tâm tính ở danh-vong.json",
+    "pk.oddsRuns": "Số trận đánh thử để ước tính tỉ lệ thắng hiện trong lời mời có cược",
     "pk.minBet": "Linh thạch mỗi bên đặt cược, từ minBet đến maxBet. Không cược thì không ai được hay mất linh thạch"
   },
   "monsters": [
@@ -77,6 +78,7 @@
     "waitMs": 300000,
     "answerMs": 120000,
     "perDay": 3,
+    "oddsRuns": 200,
     "winExp": 30,
     "loseExp": 20,
     "minBet": 10,
