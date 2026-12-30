@@ -9,6 +9,7 @@ import { createForge } from './forgeStore.js';
 import { createAlchemy } from './alchemyStore.js';
 import { createFurnace } from './furnaceStore.js';
 import { createHeaven } from './heavenStore.js';
+import { createNpcs } from './npcStore.js';
 import { createChronicle } from './chronicleStore.js';
 import { createMarket } from './marketStore.js';
 import { INSIGHT_PILLS } from './insight.js';
@@ -620,6 +621,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   const heaven = createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate });
   const { omenOf } = heaven;
+  const npcs = createNpcs({ db, sql, transaction, random, between, pick, getOption, setOption, dueGuilds: heaven.dueGuilds });
   const { enroll, ...events } = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
     grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, luckWeight, addRenown, addMind,
@@ -649,6 +651,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     methods: {
       ...events,
       ...heaven.methods,
+      ...npcs.methods,
       ...talents.methods,
       ...gear.methods,
       ...journey.methods,

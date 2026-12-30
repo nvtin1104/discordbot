@@ -11,6 +11,7 @@ import { createFurnace } from './furnace.js';
 import { createGames } from './games.js';
 import { createMembers } from './members.js';
 import { createNature } from './nature.js';
+import { createNpcs } from './npcs.js';
 import { createOmens } from './omens.js';
 import { createPredictions } from './predictions.js';
 import { createRoots } from './roots.js';
@@ -51,6 +52,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
   const nature = createNature({ store, api });
   const omens = createOmens({ store, channels, heaven });
+  const npcs = createNpcs({ store, channels, heaven });
   const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });
   const techniques = createTechniques({ store, api });
@@ -220,6 +222,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       await quietly(market.tick(now));
       await quietly(furnace.tick(now));
       await quietly(omens.tick(now));
+      await quietly(npcs.tick(now));
       // Linh khí từ điểm danh, lịch luyện, đan dược và sự kiện cũng có thể làm thế giới lên cấp.
       await quietly(world.settle(now));
     },
