@@ -30,7 +30,7 @@ Bot chỉ online khi lệnh này đang chạy. Cảnh báo `SQLite is an experim
 | `/luyendan` | Xem đan phương và độ thông thạo, khai lò, bật tắt tự luyện |
 | `/luyenkhi` | Xem vũ khí và khí phổ, luyện vũ khí, trang bị, đồ dùng; xem và bán khoáng thạch, phân giải trang bị |
 | `/thiendao` | Nhật ký Thiên Đạo của cả máy chủ hoặc của riêng bạn |
-| `/tuido` | Xem sức chứa, dùng đan dược, bán vật phẩm nhặt được |
+| `/tuido` | Xem sức chứa, dùng đan dược, bán hoặc vứt vật phẩm |
 | `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
 | `/xidach cuoc` | Chơi xì dách với bot |
@@ -266,6 +266,7 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 - **Phẩm cấp:** Phàm, Hoàng, Huyền, Địa, Thiên, chỉ số nhân ×1, ×2, ×3, ×4, ×6, sức chứa nhân ×1, ×1,5, ×2, ×3, ×4. Phàm phẩm mua 150 linh thạch ở `/cuahang`, phẩm cao rơi khi lịch luyện hoặc tự luyện. Mặc mới Huyền, Địa, Thiên phẩm cần Trúc Cơ, Nguyên Anh, Luyện Hư; đồ đang mặc thì giữ được.
 - **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô không mất khi chết.
 - **Độ bền:** từ 120 (Phàm) đến 340 (Thiên), vũ khí hạng cao bền hơn tới ×3. Đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
+- **Bán và vứt đồ:** ở `/tuido`. Đan và món có bán ở cửa hàng được thu mua ít nhất 10% giá, đan phẩm cao được giá hơn. Món nào cũng vứt được, bot hỏi lại trước khi vứt.
 - **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, vũ khí 4, mũ và giày 3, túi và đai lưng 2, còn lại 1; khoáng thạch 0). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
 
 **Vũ khí:** có 1.468 món: 12 loại (Kiếm, Đao, Thương, Côn, Phủ, Cung, Phiến, Chung, Ấn, Cầm, Kính, Tháp) × 13 cảnh giới × 9 hệ, cộng 64 món độc bản. Xem hết ở `/luyenkhi`. Chưa đủ cảnh giới của món đó thì không dùng được.
@@ -322,7 +323,7 @@ Năm sự kiện sau (3 phút) thì mỗi người tự thử riêng và **có t
 
 Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo. Nếu chưa chọn cả hai, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
 
-**Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ), yêu thú đánh lén (thua mất 2%), bị cướp (mất 5% linh thạch, tối đa 300 × thứ tự cảnh giới), bị đánh (mất 15 tinh lực, mòn trang bị) hoặc sét đánh (mất 1,5% linh khí, mòn trang bị). Tối đa 4 lần mỗi ngày. Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5%. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
+**Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ), yêu thú đánh lén (thua mất 2%), bị cướp (mất 5% linh thạch, tối đa 300 × thứ tự cảnh giới), bị đánh (mất 15 tinh lực, mòn trang bị) hoặc sét đánh (mất 1,5% linh khí, mòn trang bị). Tối đa 4 lần mỗi ngày. Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5% linh khí của cảnh giới và không quá 30% linh khí nhận được trong ngày, tính cả khi thua sự kiện nhóm. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
 
 ## Linh thạch
 

@@ -124,6 +124,8 @@ const ADDED_COLUMNS = [
   'outfitted', 'slot_ao', 'slot_mu', 'slot_giay', 'slot_nhan', 'slot_tui', 'slot_dan', 'lure', 'lure_count',
   // Lần hoạt động gần nhất, thời điểm hết trạng thái xấu, số kiếp nạn và linh khí đã mất trong ngày.
   'active_at', 'debuff_speed', 'debuff_combat', 'woes_today', 'lost_today',
+  // Linh khí đã nhận trong ngày, giới hạn số có thể mất.
+  'earned_today',
   // Loại Trúc Cơ (1-3) và phẩm Kim Đan (1-9), 0 là chưa có. dao_nhan, dao_dia, dao_thien chỉ còn dùng để suy ra hai cột này.
   'truc_co', 'kim_dan',
   // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill) và kinh nghiệm luyện đan. boost và guard cũng lưu phẩm đan.
@@ -293,7 +295,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   function resetDay(row, now) {
     const day = vietnamDay(now);
-    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0 });
+    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0 });
   }
 
   const countItem = (guildId, userId, item) =>
@@ -328,7 +330,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   /** Cộng linh khí cho một người và cho thế giới. Chỉ gọi bên trong transaction, sau ensure(). */
   function grant(row, amount) {
     const before = progressOf(row);
-    update(row, { qi: row.qi + amount });
+    update(row, { qi: row.qi + amount, earned_today: row.earned_today + amount });
     sql(
       'INSERT INTO worlds (guild_id, qi) VALUES (?, ?) ON CONFLICT (guild_id) DO UPDATE SET qi = qi + excluded.qi',
     ).run(row.guild_id, amount);
@@ -375,11 +377,16 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   /** Người mới ở vài tầng đầu không gặp chuyện xấu. */
   const isSafe = (row) => row.realm === 0 && progressOf(row).tier <= config.woe.safeTier;
 
-  /** Trừ linh khí theo phần của cả cảnh giới, có giới hạn mỗi ngày và không tụt cảnh giới. Trả về số đã mất. */
+  /**
+   * Trừ linh khí theo phần của cả cảnh giới, không tụt cảnh giới. Mỗi ngày mất tối đa một phần cảnh giới và một phần
+   * linh khí đã nhận trong ngày, để cảnh giới cao không mất nhiều hơn kiếm được. Trả về số đã mất.
+   */
   function loseQi(row, share, now) {
     resetDay(row, now);
     const cost = realmCost(row.realm, costRate(row));
-    const room = Math.max(0, Math.round(cost * config.woe.maxLostShare) - row.lost_today);
+    const { maxLostShare, maxLostEarned } = config.woe;
+    const most = Math.min(Math.round(cost * maxLostShare), Math.round(row.earned_today * maxLostEarned));
+    const room = Math.max(0, most - row.lost_today);
     const lost = Math.min(Math.round(cost * share), room, row.qi);
     if (lost) update(row, { qi: row.qi - lost, lost_today: row.lost_today + lost });
     return lost;
@@ -469,6 +476,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   /** Cộng linh khí từ hoạt động, bình cảnh thì chuyển sang tu công pháp, rồi xét cơ duyên và kiếp nạn. Đang canh lò thì không có linh khí, thuần thục và kiếp nạn. */
   function practice(row, amount, exp, chances, now) {
+    resetDay(row, now);
     const sealed = furnace.sealed(row, now);
     const comprehended = !sealed && progressOf(row).full ? talents.comprehend(row, exp, now) : null;
     const rate = sealed ? 0 : comprehended ? hoardRate(row) : 1;
@@ -572,6 +580,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     /** Dùng trong transaction khác của store, ví dụ khi điểm danh. */
     grantCheckIn(guildId, userId, now) {
       const row = read(guildId, userId);
+      resetDay(row, now);
       return grant(row, Math.round(config.attendance.qi * gainRate(row, now)));
     },
 
@@ -760,6 +769,15 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           const points = ITEMS[item].sell * count;
           addPoints(guildId, userId, points, `Bán ${count} ${itemLabel(item)}`);
           return { count, points };
+        });
+      },
+
+      /** Vứt hết một loại vật phẩm, không được gì. Trả về số đã vứt. */
+      discardAll(guildId, userId, item) {
+        return transaction(() => {
+          const count = countItem(guildId, userId, item);
+          if (count) takeItem(guildId, userId, item, count);
+          return count;
         });
       },
 

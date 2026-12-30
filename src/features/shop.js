@@ -28,10 +28,49 @@ export function createShop({ store, api, report, heaven }) {
     emoji: { name: ITEMS[item].emoji },
   });
 
+  /** Các menu chọn một món, mỗi menu tối đa 25 món. */
+  const menus = (list, pages, id, placeholder, describe) =>
+    Array.from({ length: pages }, (_, page) => list.slice(page * MENU, (page + 1) * MENU)).flatMap((part, page) =>
+      part.length
+        ? [select(page ? `${id}:${page}` : id, page ? `${placeholder} (tiếp ${page + 1})` : placeholder, part.map((entry) => choice(entry.item, describe(entry))))]
+        : [],
+    );
+  const sellText = ({ item, count }) => `Bán ${number(count)} được ${number(count * ITEMS[item].sell)} linh thạch`;
+  /** Vật phẩm trong túi, trừ khoáng thạch vì có nhiều phẩm nên xem và bán riêng ở /luyenkhi. */
+  const pouch = (guildId, userId) => store.bag(guildId, userId).filter(({ item }) => !ITEMS[item].purity);
+
+  /** Màn hình bán hoặc vứt đồ (`mode` là 'sell' hoặc 'drop'). Có `item` thì hỏi lại trước khi vứt món đó. */
+  function clearView(guildId, userId, mode, { note = '', item = null } = {}) {
+    const bag = pouch(guildId, userId);
+    const { used, capacity } = store.gear(guildId, userId);
+    const list = mode === 'sell' ? bag.filter((entry) => ITEMS[entry.item].sell) : bag;
+    const count = bag.find((entry) => entry.item === item)?.count;
+    const text = count
+      ? `Vứt hết **${number(count)} ${itemLabel(item)}**? Vứt rồi không lấy lại được.`
+      : mode === 'sell' ? 'Chọn một loại để bán hết.' : 'Chọn một loại để vứt hết, không nhận linh thạch. Bot sẽ hỏi lại trước khi vứt.';
+    const back = button('bag:back', 'Về túi đồ', 'secondary');
+    return {
+      embeds: [
+        {
+          color: COLOR,
+          title: mode === 'sell' ? '💰 Bán vật phẩm' : '🗑️ Vứt vật phẩm',
+          description: `${note ? `${note}\n\n` : ''}${balance(guildId, userId)}\n📦 Sức chứa: **${number(used)}/${number(capacity)}**\n\n${list.length ? text : 'Không còn món nào.'}`,
+        },
+      ],
+      components: count
+        ? [row(button(`bag:toss:${item}`, 'Vứt hết', 'danger'), button('bag:drop', 'Không vứt', 'secondary'))]
+        : [
+            ...(mode === 'sell'
+              ? menus(list, 4, 'bag:trade', 'Bán hết một loại', sellText)
+              : menus(list, 4, 'bag:pick', 'Vứt hết một loại', (entry) => `Đang có ${number(entry.count)}`)),
+            row(back),
+          ],
+    };
+  }
+
   function bagView(guildId, userId, note = '') {
     const all = store.bag(guildId, userId);
-    // Khoáng thạch có nhiều phẩm nên xem và bán riêng ở /luyenkhi.
-    const bag = all.filter(({ item }) => !ITEMS[item].purity);
+    const bag = pouch(guildId, userId);
     const ores = all.filter(({ item }) => ITEMS[item].purity).reduce((sum, { count }) => sum + count, 0);
     const usable = bag.filter(({ item }) => ITEMS[item].use);
     const loot = bag.filter(({ item }) => ITEMS[item].sell);
@@ -58,18 +97,12 @@ export function createShop({ store, api, report, heaven }) {
         },
       ],
       components: [
-        // Mỗi menu tối đa 25 món, mỗi tin tối đa 5 hàng.
-        ...[0, 1, 2].flatMap((page) => {
-          const part = usable.slice(page * MENU, (page + 1) * MENU);
-          return part.length
-            ? [select(page ? `bag:use:${page}` : 'bag:use', page ? `Dùng 1 vật phẩm (tiếp ${page + 1})` : 'Dùng 1 vật phẩm', part.map(({ item }) => choice(item, ITEMS[item].note)))]
-            : [];
-        }),
-        ...[0, 1].flatMap((page) => {
-          const part = loot.slice(page * MENU, (page + 1) * MENU);
-          const options = part.map(({ item, count }) => choice(item, `Bán ${number(count)} được ${number(count * ITEMS[item].sell)} linh thạch`));
-          return part.length ? [select(page ? `bag:sell:${page}` : 'bag:sell', page ? 'Bán hết một loại (tiếp)' : 'Bán hết một loại', options)] : [];
-        }),
+        // Mỗi tin tối đa 5 hàng: 3 menu dùng, 1 menu bán, 1 hàng nút.
+        ...menus(usable, 3, 'bag:use', 'Dùng 1 vật phẩm', ({ item }) => ITEMS[item].note),
+        ...menus(loot, 1, 'bag:sell', 'Bán hết một loại', sellText),
+        ...(bag.length
+          ? [row(...(loot.length > MENU ? [button('bag:more', 'Bán thêm loại khác', 'secondary')] : []), button('bag:drop', 'Vứt đồ', 'secondary'))]
+          : []),
       ],
     };
   }
@@ -134,18 +167,29 @@ export function createShop({ store, api, report, heaven }) {
       await api.reply(interaction, { ...bagView(interaction.guild_id, interaction.member.user.id), flags: EPHEMERAL });
     },
 
-    async bagAction(interaction, action) {
+    async bagAction(interaction, action, target) {
       const { guild_id: guildId, channel_id: channelId, member } = interaction;
       const userId = member.user.id;
-      const item = interaction.data.values[0];
+      if (action === 'back') return void (await api.update(interaction, bagView(guildId, userId)));
+      if (action === 'more' || action === 'drop') {
+        return void (await api.update(interaction, clearView(guildId, userId, action === 'more' ? 'sell' : 'drop')));
+      }
+      const item = action === 'toss' ? target : interaction.data.values?.[0];
       if (!Object.hasOwn(ITEMS, item)) return;
       const label = itemLabel(item);
-      if (action === 'sell') {
+      if (action === 'pick') return void (await api.update(interaction, clearView(guildId, userId, 'drop', { item })));
+      if (action === 'toss') {
+        const count = store.discardAll(guildId, userId, item);
+        const note = count ? `Đã vứt ${number(count)} ${label}.` : 'Bạn không còn món này.';
+        await api.update(interaction, clearView(guildId, userId, 'drop', { note }));
+        return;
+      }
+      if (action === 'sell' || action === 'trade') {
         const { count, points } = ITEMS[item].sell ? store.sellAll(guildId, userId, item) : { count: 0 };
         const note = count
           ? `Đã bán ${number(count)} ${label}, được **${number(points)} linh thạch**.`
           : 'Bạn không còn món này.';
-        await api.update(interaction, bagView(guildId, userId, note));
+        await api.update(interaction, action === 'trade' ? clearView(guildId, userId, 'sell', { note }) : bagView(guildId, userId, note));
         return;
       }
       const result = store.useItem(guildId, userId, item, Date.now());

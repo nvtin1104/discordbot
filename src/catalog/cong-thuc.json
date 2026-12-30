@@ -723,13 +723,15 @@
     },
     "kiepNan": {
       "ten": "Linh khí mất vì kiếp nạn hoặc thua tập kích",
-      "congThuc": "min(lamTron(linhKhiCanhGioi * phan), max(0, lamTron(linhKhiCanhGioi * maxLostShare) - daMat), linhKhi)",
+      "congThuc": "min(lamTron(linhKhiCanhGioi * phan), max(0, min(lamTron(linhKhiCanhGioi * maxLostShare), lamTron(daNhan * maxLostEarned)) - daMat), linhKhi)",
       "so": {
-        "maxLostShare": "ky-ngo.woe.maxLostShare"
+        "maxLostShare": "ky-ngo.woe.maxLostShare",
+        "maxLostEarned": "ky-ngo.woe.maxLostEarned"
       },
       "bien": {
         "linhKhiCanhGioi": "Linh khí cả cảnh giới",
         "phan": "Phần bị mất, xem woe và raid ở ky-ngo.json",
+        "daNhan": "Linh khí đã nhận hôm nay",
         "daMat": "Đã mất hôm nay",
         "linhKhi": "Linh khí đang có"
       }

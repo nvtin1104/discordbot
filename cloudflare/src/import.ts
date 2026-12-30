@@ -102,6 +102,7 @@ const COLUMNS = {
 		"debuff_combat",
 		"woes_today",
 		"lost_today",
+		"earned_today",
 		"technique",
 		"pity",
 		"technique_at",

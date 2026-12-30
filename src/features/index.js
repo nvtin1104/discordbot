@@ -123,7 +123,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     thiendao: (interaction, [, scope, page]) => heaven.act(interaction, scope, page),
     thuongnhan: (interaction, [, id]) => market.buy(interaction, id),
     daugia: (interaction, [, id, amount]) => market.bid(interaction, id, amount),
-    bag: (interaction, [, action]) => shop.bagAction(interaction, action),
+    bag: (interaction, [, action, target]) => shop.bagAction(interaction, action, target),
   };
 
   /** Hàm xử lý tương tác này, hoặc null nếu không thuộc phần dùng chung. */

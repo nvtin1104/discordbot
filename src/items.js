@@ -3,7 +3,7 @@ import { number } from './format.js';
 
 /** Số phẩm của đan. Phẩm 1 thấp nhất, phẩm 9 cao nhất. */
 export const PILL_GRADES = 9;
-const { grades: GROWTH, battlePills, formations, ores: ORE_GRADES, oreEdge } = catalog.settings;
+const { grades: GROWTH, battlePills, formations, ores: ORE_GRADES, oreEdge, resale } = catalog.settings;
 
 /** Khóa của một loại đan theo phẩm. Phẩm 1 giữ khóa gốc nên đan có từ trước là phẩm 1. */
 export const pillKey = (base, grade) => (grade > 1 ? `${base}_p${grade}` : base);
@@ -21,6 +21,7 @@ const percent = (value) => `${number(Math.round(value * 1000) / 10)}%`;
 function graded(base, { note, price, find, ...item }, grade) {
   const rate = 1 + item.grow * (grade - 1);
   const made = { ...item, name: `${item.name} phẩm ${grade}`, base, grade, ...(grade === 1 ? { price, find } : {}) };
+  made.sell = Math.round(item.sell * rate);
   for (const key of ['chance', 'energy', 'heal']) if (item[key]) made[key] = item[key] * rate;
   if (item.keep) made.keep = item.keep / rate;
   if (item.use) {
@@ -34,7 +35,7 @@ function graded(base, { note, price, find, ...item }, grade) {
 }
 
 /**
- * Danh mục vật phẩm. `price`: bán trong cửa hàng. `sell`: giá thu mua. `find`: trọng số khi nhặt được.
+ * Danh mục vật phẩm. `price`: bán trong cửa hàng. `sell`: giá thu mua, không ghi thì tính theo `price`. `find`: trọng số khi nhặt được.
  * `use`: tác dụng khi dùng từ túi đồ. Đan không có `use` được dùng tự động khi đột phá hoặc trong trận.
  * `size`: kích thước trong túi, mặc định 1.
  * `auto`: tự dùng ngay khi nhận được, không vào túi (Thanh Tâm Đan chỉ tự dùng khi đang có trạng thái xấu).
@@ -44,7 +45,9 @@ function graded(base, { note, price, find, ...item }, grade) {
  * Mọi loại đan đều có đan phương trong luyen-dan.json.
  */
 export const ITEMS = Object.fromEntries(
-  Object.entries(catalog.items).flatMap(([key, item]) =>
+  Object.entries(catalog.items)
+    .map(([key, item]) => [key, item.sell || !item.price ? item : { ...item, sell: Math.round(item.price * resale) }])
+    .flatMap(([key, item]) =>
     item.grow
       ? Array.from({ length: PILL_GRADES }, (_, index) => [pillKey(key, index + 1), graded(key, item, index + 1)])
       : item.ore
