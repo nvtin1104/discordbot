@@ -1,5 +1,5 @@
 import { createAlchemy } from './alchemy.js';
-import { createAssistant } from './ai.js';
+import { createAssistant } from './ai/index.js';
 import { createChronicle } from './chronicle.js';
 import { createMarket } from './market.js';
 import { createChannels } from './channels.js';

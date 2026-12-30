@@ -4,7 +4,6 @@ import { checkInLines } from './members.js';
 
 /** Tu luyện khi hoạt động: nhắn tin, treo voice và điểm danh. `syncRoles` xem breakthrough.js. */
 export function createCultivation({ store, syncRoles, report, tell, journey, alchemy, events }) {
-
   return {
     /** Một tin nhắn của thành viên. */
     async chatted(guildId, userId, channelId, now) {
