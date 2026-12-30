@@ -88,11 +88,20 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
         .map(({ slot, skill }) => [slot, skill]),
     );
 
+  /** Kỹ năng đã học và các ô vừa đọc của từng `row`, để train tính tiếp mà không phải đọc lại. */
+  const loaded = new WeakMap();
+
   /** Gắn công pháp chủ tu và các kỹ năng đang dùng vào người tu luyện vừa đọc. */
   function attach(row) {
     row.technique_exp = techniqueExp(row, row.technique);
-    const known = skillRows(row);
-    const slots = [...slotRows(row)].filter(([slot, key]) => slot <= slotsOf(row.technique_exp) && known.has(key));
+    loaded.set(row, { known: skillRows(row), slots: slotRows(row) });
+    return equipSkills(row);
+  }
+
+  /** Tính các kỹ năng đang dùng và bị động từ những gì đã đọc ở attach. */
+  function equipSkills(row) {
+    const { known, slots: rows } = loaded.get(row);
+    const slots = [...rows].filter(([slot, key]) => slot <= slotsOf(row.technique_exp) && known.has(key));
     const equipped = slots.length ? slots.map(([, key]) => key) : [DEFAULT_SKILL];
     row.skills = equipped.map((key) => ({ key, level: skillLevel(known.get(key), row.technique_exp) }));
     row.passives = [...known.keys()].filter((key) => isPassive(key) && fitsTechnique(key, row.technique));
@@ -179,9 +188,14 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   /** Thuần thục từ hoạt động: công pháp chủ tu và các kỹ năng đang lắp cùng tăng. */
   function train(row, base) {
     const exp = enlightened(row, base, random);
+    const { known } = loaded.get(row);
     addTechniqueExp(row, row.technique, exp);
-    for (const { key } of row.skills) addSkillExp(row, key, exp);
-    attach(row);
+    row.technique_exp += exp;
+    for (const { key } of row.skills) {
+      addSkillExp(row, key, exp);
+      known.set(key, known.get(key) + exp);
+    }
+    equipSkills(row);
   }
 
   /**

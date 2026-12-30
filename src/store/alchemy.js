@@ -197,10 +197,12 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
       /** Có thể tự khai lò luyện một mẻ khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không luyện. */
       autoBrew: (guildId, userId, source, now, channelId) =>
         transaction(() => {
+          // Tung xúc xắc trước, vì đa số lần không luyện thì khỏi phải đọc người và túi đồ.
+          if (random() >= config.alchemy.autoChance[source]) return null;
           const row = read(guildId, userId);
           if (!autoOn(row) || furnace.burning(row)) return null;
           const recipe = chooseRecipe(row, now);
-          return recipe && random() < config.alchemy.autoChance[source] ? start(row, recipe, 1, now, channelId) : null;
+          return recipe ? start(row, recipe, 1, now, channelId) : null;
         }),
 
       setAutoBrew: (guildId, userId, on) => transaction(() => update(read(guildId, userId), { brew_off: on ? 0 : 1, brew_on: on ? 1 : 0 })),

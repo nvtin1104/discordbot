@@ -392,7 +392,9 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
        */
       tickNpcs: (now) =>
         transaction(() => {
-          const news = dueGuilds('next_npc', NPC, now).flatMap((guildId) => live(guildId, now));
+          const due = dueGuilds('next_npc', NPC, now);
+          if (!due.length) return [];
+          const news = due.flatMap((guildId) => live(guildId, now));
           sql('DELETE FROM npc_bonds WHERE npc_id IN (SELECT id FROM npcs WHERE left_at > 0 AND left_at < ?)').run(now - NPC.keepMs);
           sql('DELETE FROM npcs WHERE left_at > 0 AND left_at < ?').run(now - NPC.keepMs);
           return news;

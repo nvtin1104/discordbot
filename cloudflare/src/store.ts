@@ -39,7 +39,12 @@ export function openStore(storage: DurableObjectStorage, random = Math.random): 
 		prepare: (text: string) => ({
 			run(...params: Array<unknown>) {
 				sql.exec(text, ...params);
-				return sql.exec<{ changes: number }>("SELECT changes() AS changes").one();
+				return {
+					// Chỉ hỏi khi cần, đa số câu ghi không xem kết quả. Phải đọc ngay sau run().
+					get changes() {
+						return sql.exec<{ changes: number }>("SELECT changes() AS changes").one().changes;
+					},
+				};
 			},
 			get: (...params: Array<unknown>) => sql.exec(text, ...params).toArray()[0],
 			all: (...params: Array<unknown>) => sql.exec(text, ...params).toArray(),

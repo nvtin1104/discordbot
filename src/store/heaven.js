@@ -10,7 +10,7 @@ const SCHEMA = `
 `;
 
 /** Thiên cơ: kỳ ngộ tặng mọi người đã tu luyện và dị tượng của cả thế giới, tự đến theo giờ. Nhận các hàm chung từ cultivationStore.js. */
-export function createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate, bless }) {
+export function createHeaven({ db, sql, transaction, ensure, addPoints, setOption, between, pick, read, resetDay, grant, addItem, activityRate, bless }) {
   db.exec(SCHEMA);
 
   /** Dị tượng đang diễn ra: { kind, ends_at, ...số liệu trong OMENS }, hoặc null. */
@@ -53,12 +53,17 @@ export function createHeaven({ db, sql, transaction, ensure, addPoints, getOptio
 
   /** Các máy chủ đã đến giờ `name` và còn người hoạt động gần đây. Đặt luôn giờ kế tiếp, lần đầu chỉ hẹn giờ, bot tắt lâu cũng chỉ tính một lần. */
   function dueGuilds(name, { minWaitMs, maxWaitMs, quietMs }, now) {
-    return sql('SELECT guild_id FROM worlds').all().map(({ guild_id: guildId }) => guildId).filter((guildId) => {
-      const next = Number(getOption(guildId, name) ?? 0);
-      if (next > now) return false;
+    // Chạy mỗi vài giây nên chỉ hỏi một câu cho mọi máy chủ.
+    const due = sql(`
+      SELECT guild_id, next FROM (
+        SELECT worlds.guild_id, CAST(COALESCE(value, 0) AS INTEGER) AS next
+        FROM worlds LEFT JOIN guild_options ON guild_options.guild_id = worlds.guild_id AND name = ?
+      ) WHERE next <= ? ORDER BY guild_id
+    `).all(name, now);
+    return due.filter(({ guild_id: guildId, next }) => {
       setOption(guildId, name, now + between(minWaitMs, maxWaitMs));
       return next > 0 && Boolean(sql('SELECT 1 AS found FROM cultivators WHERE guild_id = ? AND active_at > ? LIMIT 1').get(guildId, now - quietMs));
-    });
+    }).map(({ guild_id: guildId }) => guildId);
   }
 
   return {

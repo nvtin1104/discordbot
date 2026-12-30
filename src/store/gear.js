@@ -65,7 +65,7 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
       for (const slot of STARTER) insert(row, { slot, grade: 0 }, 1);
       update(row, { outfitted: 1 });
     }
-    row.gear = all(row).filter(({ worn }) => worn);
+    row.gear = sql('SELECT * FROM gear WHERE guild_id = ? AND user_id = ? AND worn = 1 ORDER BY grade DESC, level DESC, id').all(...owner(row));
     return row;
   }
 
