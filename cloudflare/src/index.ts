@@ -7,7 +7,7 @@ import type { ImportData } from "./import.ts";
 import { KEY as DATA_VERSION_KEY, REBIRTH_MESSAGE, announceRebirth, resetOnce } from "./reset.ts";
 import { openStore } from "./store.ts";
 import { XiDach } from "./xidach.ts";
-import { vietnamDay } from "../../src/attendance.js";
+import { vietnamDay } from "../../src/rules/attendance.js";
 import { hasMembersIntent } from "../../src/features/index.js";
 
 const MINUTE_MS = 60_000;

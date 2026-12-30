@@ -1,9 +1,9 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { ITEMS, itemLabel } from '../items.js';
-import { ROOTS, ROOT_GRADES, rootLabel, rootSpeed } from '../realms.js';
-import { RECIPES, applyChange, changeText, changesOf, costOf, costText } from '../roots.js';
-import { TECHNIQUES, fitOf } from '../techniques.js';
+import { ITEMS, itemLabel } from '../rules/items.js';
+import { ROOTS, ROOT_GRADES, rootLabel, rootSpeed } from '../rules/realms.js';
+import { RECIPES, applyChange, changeText, changesOf, costOf, costText } from '../rules/roots.js';
+import { TECHNIQUES, fitOf } from '../rules/techniques.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;

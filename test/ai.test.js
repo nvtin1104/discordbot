@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { config } from '../src/config.js';
-import { openStore } from '../src/db.js';
+import { openStore } from '../src/node/db.js';
 import { linkCommands } from '../src/features/ai.js';
 import { createLookup } from '../src/features/lookup.js';
-import { ITEMS } from '../src/items.js';
-import { PHYSIQUES } from '../src/physiques.js';
-import { POWERS } from '../src/powers.js';
-import { SKILLS } from '../src/skills.js';
-import { TECHNIQUES } from '../src/techniques.js';
-import { WEAPONS } from '../src/weapons.js';
+import { ITEMS } from '../src/rules/items.js';
+import { PHYSIQUES } from '../src/rules/physiques.js';
+import { POWERS } from '../src/rules/powers.js';
+import { SKILLS } from '../src/rules/skills.js';
+import { TECHNIQUES } from '../src/rules/techniques.js';
+import { WEAPONS } from '../src/rules/weapons.js';
 import { createApi, createFeatures } from '../src/features/index.js';
 import { parseDuration } from '../src/features/predictions.js';
 

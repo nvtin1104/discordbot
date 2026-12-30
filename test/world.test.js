@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { config } from '../src/config.js';
-import { openStore } from '../src/db.js';
+import { openStore } from '../src/node/db.js';
 import { createApi, createFeatures } from '../src/features/index.js';
-import { WORLD_LEVELS, worldInfo, worldLevel, worldRate, worldYear } from '../src/world.js';
+import { WORLD_LEVELS, worldInfo, worldLevel, worldRate, worldYear } from '../src/rules/world.js';
 
 const G = 'g';
 const NOW = Date.parse('2026-01-01T05:00:00Z');

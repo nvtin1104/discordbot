@@ -1,8 +1,8 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { PHYSIQUES, physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
-import { rootLabel, rootSpeed } from '../realms.js';
-import { GRADES, TECHNIQUES, fitOf, techniqueLabel } from '../techniques.js';
+import { PHYSIQUES, physiqueLabel, physiqueText, resonanceText } from '../rules/physiques.js';
+import { rootLabel, rootSpeed } from '../rules/realms.js';
+import { GRADES, TECHNIQUES, fitOf, techniqueLabel } from '../rules/techniques.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;

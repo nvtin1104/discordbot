@@ -1,6 +1,6 @@
 import { COLOR, number } from '../format.js';
-import { GIFTS, OMENS } from '../heavenStore.js';
-import { itemLabel } from '../items.js';
+import { GIFTS, OMENS } from '../store/heaven.js';
+import { itemLabel } from '../rules/items.js';
 
 const MAX_NAMES = 15;
 

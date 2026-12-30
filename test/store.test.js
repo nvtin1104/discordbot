@@ -3,8 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { vietnamDay } from '../src/attendance.js';
-import { openStore } from '../src/db.js';
+import { vietnamDay } from '../src/rules/attendance.js';
+import { openStore } from '../src/node/db.js';
 
 const G = 'g';
 const U = 'u';

@@ -1,5 +1,5 @@
 import { COLOR, number } from '../format.js';
-import { BOND } from '../npc.js';
+import { BOND } from '../rules/npc.js';
 import { button, option, row } from './api.js';
 
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;

@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Collection, PermissionFlagsBits, PermissionsBitField } from 'discord.js';
-import { idlePeople, onMessage, tickVoice } from '../src/activity.js';
-import { requiredChannel } from '../src/channelGate.js';
-import * as caidat from '../src/commands/caidat.js';
-import * as xidach from '../src/commands/xidach.js';
+import { idlePeople, onMessage, tickVoice } from '../src/node/activity.js';
+import { requiredChannel } from '../src/node/channelGate.js';
+import * as caidat from '../src/node/commands/caidat.js';
+import * as xidach from '../src/node/commands/xidach.js';
 import { config } from '../src/config.js';
-import { openStore } from '../src/db.js';
-import { syncRealmRoles } from '../src/roles.js';
+import { openStore } from '../src/node/db.js';
+import { syncRealmRoles } from '../src/node/roles.js';
 
 const deck = (text) => text.split(' ').map((face) => ({ face, suit: '♠' })).reverse();
 

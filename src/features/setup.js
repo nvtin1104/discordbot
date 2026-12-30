@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { REALMS } from '../realms.js';
+import { REALMS } from '../rules/realms.js';
 import { button, fields, option, row, textInput } from './api.js';
 
 const ADMINISTRATOR = 1n << 3n;

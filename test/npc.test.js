@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { connect } from '../src/db.js';
+import { connect } from '../src/node/db.js';
 import { createApi, createFeatures } from '../src/features/index.js';
-import { BOND, LINES, MEET, NAMES, NPC, affinity, bondLevel, npcPower } from '../src/npc.js';
-import { ITEMS } from '../src/items.js';
-import { TRAITS } from '../src/personality.js';
-import { realmCost } from '../src/realms.js';
+import { BOND, LINES, MEET, NAMES, NPC, affinity, bondLevel, npcPower } from '../src/rules/npc.js';
+import { ITEMS } from '../src/rules/items.js';
+import { TRAITS } from '../src/rules/personality.js';
+import { realmCost } from '../src/rules/realms.js';
 
 const G = 'g';
 const NOW = Date.parse('2026-01-05T05:00:00Z');

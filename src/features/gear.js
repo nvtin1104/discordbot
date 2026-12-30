@@ -17,10 +17,10 @@ import {
   shopPiece,
   slotCost,
   slotLevel,
-} from '../gear.js';
-import { ITEMS, itemLabel } from '../items.js';
-import { REALMS } from '../realms.js';
-import { resonates, spiritOf, spiritText } from '../weapons.js';
+} from '../rules/gear.js';
+import { ITEMS, itemLabel } from '../rules/items.js';
+import { REALMS } from '../rules/realms.js';
+import { resonates, spiritOf, spiritText } from '../rules/weapons.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;

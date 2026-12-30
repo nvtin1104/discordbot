@@ -2,14 +2,14 @@ import { config } from '../config.js';
 import {
   AIDS, BLUEPRINTS, COMMON_BLUEPRINTS, RICH, aidBit, aidsFor, armorTarget, blueprintEmoji, blueprintLabel, blueprintName, forgeBoost, forgeChance,
   forgeGrades, forgeLevel, forgeMastery, gatherOres, isArmor, isBlueprint, isTool, isUnique, pickedAids, planName, planOf,
-} from '../forge.js';
+} from '../rules/forge.js';
 import { COLOR, durationText, number } from '../format.js';
-import { craftMs } from '../furnaceStore.js';
-import { GEAR_GRADES, gearName, gradeName, maxDurability, realmNeed } from '../gear.js';
-import { ITEMS, ORES, ORE_NAMES, itemLabel, oreKeys, stockOf } from '../items.js';
-import { willOf } from '../journeyStore.js';
-import { REALMS } from '../realms.js';
-import { WEAPONS, WEAPON_CLASSES, WEAPON_ELEMENTS, classOf, elementLabel, spiritPool, spiritText, weaponKey } from '../weapons.js';
+import { craftMs } from '../store/furnace.js';
+import { GEAR_GRADES, gearName, gradeName, maxDurability, realmNeed } from '../rules/gear.js';
+import { ITEMS, ORES, ORE_NAMES, itemLabel, oreKeys, stockOf } from '../rules/items.js';
+import { willOf } from '../store/journey.js';
+import { REALMS } from '../rules/realms.js';
+import { WEAPONS, WEAPON_CLASSES, WEAPON_ELEMENTS, classOf, elementLabel, spiritPool, spiritText, weaponKey } from '../rules/weapons.js';
 import { button, row } from './api.js';
 import { SEALED, cancelButton, furnaceText, time } from './furnace.js';
 import { effectLine } from './gear.js';

@@ -1,8 +1,8 @@
 import { COLOR, number } from '../format.js';
-import { itemLabel } from '../items.js';
-import { BOND, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm } from '../npc.js';
-import { GENDERS, natureLines, natureText } from '../personality.js';
-import { REALMS } from '../realms.js';
+import { itemLabel } from '../rules/items.js';
+import { BOND, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm } from '../rules/npc.js';
+import { GENDERS, natureLines, natureText } from '../rules/personality.js';
+import { REALMS } from '../rules/realms.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;

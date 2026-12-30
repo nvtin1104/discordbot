@@ -1,13 +1,13 @@
 import { fileURLToPath } from 'node:url';
 import { Client, Events, GatewayIntentBits, MessageFlags, MessageType, REST } from 'discord.js';
-import { onMessage, tickVoice } from './activity.js';
-import { guildInfo, toRaw } from './bridge.js';
-import { requiredChannel } from './channelGate.js';
-import * as caidat from './commands/caidat.js';
-import * as xidach from './commands/xidach.js';
-import { openStore } from './db.js';
+import { onMessage, tickVoice } from './node/activity.js';
+import { guildInfo, toRaw } from './node/bridge.js';
+import { requiredChannel } from './node/channelGate.js';
+import * as caidat from './node/commands/caidat.js';
+import * as xidach from './node/commands/xidach.js';
+import { openStore } from './node/db.js';
 import { commandData as sharedCommands, createApi, createFeatures, hasMembersIntent, settingsSubcommands } from './features/index.js';
-import { syncRealmRoles } from './roles.js';
+import { syncRealmRoles } from './node/roles.js';
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('Thiếu DISCORD_TOKEN trong file .env');

@@ -1,10 +1,10 @@
-import { FORMULAS, alchemyLevel, bonusChance, brewChance, brewGrades, formulaLabel, isFormula, pillName, rarityOf } from '../alchemy.js';
+import { FORMULAS, alchemyLevel, bonusChance, brewChance, brewGrades, formulaLabel, isFormula, pillName, rarityOf } from '../rules/alchemy.js';
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
-import { craftMs } from '../furnaceStore.js';
-import { isBlueprint } from '../forge.js';
-import { ITEMS, itemLabel } from '../items.js';
-import { willOf } from '../journeyStore.js';
+import { craftMs } from '../store/furnace.js';
+import { isBlueprint } from '../rules/forge.js';
+import { ITEMS, itemLabel } from '../rules/items.js';
+import { willOf } from '../store/journey.js';
 import { button, row } from './api.js';
 import { learnedBlueprint } from './forge.js';
 import { SEALED, cancelButton, furnaceText, time } from './furnace.js';

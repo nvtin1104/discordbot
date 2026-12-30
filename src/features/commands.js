@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import { REALMS } from '../realms.js';
+import { REALMS } from '../rules/realms.js';
 
 const TYPE = { sub: 1, string: 3, integer: 4, boolean: 5, user: 6, channel: 7 };
 const user = (name, description, required = true) => ({ type: TYPE.user, name, description, required });

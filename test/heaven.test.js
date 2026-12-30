@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import catalog from '../src/catalog/thien-co.json' with { type: 'json' };
-import { connect } from '../src/db.js';
+import { connect } from '../src/node/db.js';
 import { createApi, createFeatures } from '../src/features/index.js';
-import { GIFTS, OMENS } from '../src/heavenStore.js';
-import { ITEMS } from '../src/items.js';
+import { GIFTS, OMENS } from '../src/store/heaven.js';
+import { ITEMS } from '../src/rules/items.js';
 
 const G = 'g';
 const NOW = Date.parse('2026-01-01T05:00:00Z');

@@ -8,7 +8,7 @@ import {
 	settingsSubcommands,
 } from "../../src/features/index.js";
 import { config } from "../../src/config.js";
-import { REALMS } from "../../src/realms.js";
+import { REALMS } from "../../src/rules/realms.js";
 
 const TYPE = { sub: 1, integer: 4, channel: 7, role: 8 };
 const GUILD_TEXT = 0;

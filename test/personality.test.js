@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { config } from '../src/config.js';
-import { connect } from '../src/db.js';
+import { connect } from '../src/node/db.js';
 import { createApi, createFeatures } from '../src/features/index.js';
-import { AXES, TRAITS, dread, legacyChoice, natureOf, outcomesFor, rollTraits, willingPrice } from '../src/personality.js';
-import { TECHNIQUES } from '../src/techniques.js';
+import { AXES, TRAITS, dread, legacyChoice, natureOf, outcomesFor, rollTraits, willingPrice } from '../src/rules/personality.js';
+import { TECHNIQUES } from '../src/rules/techniques.js';
 
 const G = 'g';
 const NOW = Date.parse('2026-01-05T05:00:00Z');

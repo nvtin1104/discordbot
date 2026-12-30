@@ -15,7 +15,7 @@ import { Guild } from "./guild.ts";
 import type { Store } from "./store.ts";
 import type { XiDach } from "./xidach.ts";
 import { createApi, createFeatures } from "../../src/features/index.js";
-import { REALMS } from "../../src/realms.js";
+import { REALMS } from "../../src/rules/realms.js";
 
 // Tin nhắn thường, trả lời và lệnh. Các loại khác là thông báo hệ thống.
 const USER_MESSAGE_TYPES = new Set([0, 19, 20, 23]);

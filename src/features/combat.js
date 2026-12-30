@@ -1,6 +1,6 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { itemLabel } from '../items.js';
+import { itemLabel } from '../rules/items.js';
 import { button, option, row } from './api.js';
 
 const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;

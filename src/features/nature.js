@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
-import { bondLevel, bondText, npcName } from '../npc.js';
-import { GENDERS, natureLines } from '../personality.js';
+import { bondLevel, bondText, npcName } from '../rules/npc.js';
+import { GENDERS, natureLines } from '../rules/personality.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;

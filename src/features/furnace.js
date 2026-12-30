@@ -1,6 +1,6 @@
-import { FORMULAS, pillName } from '../alchemy.js';
-import { planName, planOf } from '../forge.js';
-import { ITEMS } from '../items.js';
+import { FORMULAS, pillName } from '../rules/alchemy.js';
+import { planName, planOf } from '../rules/forge.js';
+import { ITEMS } from '../rules/items.js';
 import { button, row } from './api.js';
 
 export const time = (at) => `<t:${Math.ceil(at / 1000)}:R>`;

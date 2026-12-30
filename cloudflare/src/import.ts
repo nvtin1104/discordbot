@@ -1,7 +1,7 @@
-import { QI_ROUNDING } from "../../src/cultivationStore.js";
+import { QI_ROUNDING } from "../../src/store/cultivation.js";
 import { config } from "../../src/config.js";
-import { OLD_DURABILITY_RATE } from "../../src/gearStore.js";
-import { DEFAULT_ROOT } from "../../src/realms.js";
+import { OLD_DURABILITY_RATE } from "../../src/store/gear.js";
+import { DEFAULT_ROOT } from "../../src/rules/realms.js";
 
 type Row = Record<string, string | number | null>;
 export type ImportData = {

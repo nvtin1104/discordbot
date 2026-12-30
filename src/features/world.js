@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
-import { itemLabel } from '../items.js';
-import { WORLD_LEVELS, worldInfo } from '../world.js';
+import { itemLabel } from '../rules/items.js';
+import { WORLD_LEVELS, worldInfo } from '../rules/world.js';
 import { progressBar } from './progress.js';
 
 const MAX_NAMES = 25;

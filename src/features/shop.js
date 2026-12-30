@@ -1,11 +1,11 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { SLOTS, sizeOf } from '../gear.js';
-import { ITEMS, itemLabel, pillFor, pillRange } from '../items.js';
-import { physiqueLabel, physiqueText } from '../physiques.js';
-import { PATHS, REALMS, realmName, rootLabel } from '../realms.js';
-import { priceFor, renownOf } from '../renown.js';
-import { techniqueLabel } from '../techniques.js';
+import { SLOTS, sizeOf } from '../rules/gear.js';
+import { ITEMS, itemLabel, pillFor, pillRange } from '../rules/items.js';
+import { physiqueLabel, physiqueText } from '../rules/physiques.js';
+import { PATHS, REALMS, realmName, rootLabel } from '../rules/realms.js';
+import { priceFor, renownOf } from '../rules/renown.js';
+import { techniqueLabel } from '../rules/techniques.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;

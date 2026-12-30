@@ -1,9 +1,9 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { gearName, gradeName } from '../gear.js';
-import { itemLabel } from '../items.js';
+import { gearName, gradeName } from '../rules/gear.js';
+import { itemLabel } from '../rules/items.js';
 import { healthBar, pillsText, power } from './combat.js';
-import { goodsLabel } from '../market.js';
+import { goodsLabel } from '../rules/market.js';
 import { meetGist, meetText } from './npcs.js';
 import { learnedText } from './alchemy.js';
 import { lootText } from './cultivation.js';

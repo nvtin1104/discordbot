@@ -1,15 +1,15 @@
-import { attendanceDays } from '../attendance.js';
-import { fighter } from '../combat.js';
+import { attendanceDays } from '../rules/attendance.js';
+import { fighter } from '../rules/combat.js';
 import { config } from '../config.js';
-import { EVENT_KINDS, TRIAL_KINDS, crowdRate } from '../eventStore.js';
+import { EVENT_KINDS, TRIAL_KINDS, crowdRate } from '../store/events.js';
 import { COLOR, durationText, number } from '../format.js';
-import { gearName } from '../gear.js';
-import { ITEMS, battlePill, formation, itemLabel, pillKey } from '../items.js';
-import { insightText, learnBonus } from '../insight.js';
-import { willOf } from '../journeyStore.js';
+import { gearName } from '../rules/gear.js';
+import { ITEMS, battlePill, formation, itemLabel, pillKey } from '../rules/items.js';
+import { insightText, learnBonus } from '../rules/insight.js';
+import { willOf } from '../store/journey.js';
 import { learnedText } from './alchemy.js';
 import { createJourney } from './journey.js';
-import { physiqueLabel, physiqueText, resonanceText } from '../physiques.js';
+import { physiqueLabel, physiqueText, resonanceText } from '../rules/physiques.js';
 import {
   PATHS,
   REALMS,
@@ -27,15 +27,15 @@ import {
   realmName,
   rootLabel,
   speed,
-} from '../realms.js';
-import { NPC, npcName } from '../npc.js';
-import { natureText } from '../personality.js';
-import { powerLabel, powerText } from '../powers.js';
-import { mindText, renownText } from '../renown.js';
-import { RECIPES } from '../roots.js';
-import { skillLabel } from '../skills.js';
-import { TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
-import { worldInfo, worldRate } from '../world.js';
+} from '../rules/realms.js';
+import { NPC, npcName } from '../rules/npc.js';
+import { natureText } from '../rules/personality.js';
+import { powerLabel, powerText } from '../rules/powers.js';
+import { mindText, renownText } from '../rules/renown.js';
+import { RECIPES } from '../rules/roots.js';
+import { skillLabel } from '../rules/skills.js';
+import { TECHNIQUES, levelOf, techniqueLabel } from '../rules/techniques.js';
+import { worldInfo, worldRate } from '../rules/world.js';
 import { avatarUrl, button, option, row } from './api.js';
 import { createFortune, legacyText } from './fortune.js';
 import { checkInLines } from './members.js';

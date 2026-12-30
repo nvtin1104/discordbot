@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Client, InteractionType } from 'discord.js';
-import { guildInfo, toRaw } from '../src/bridge.js';
+import { guildInfo, toRaw } from '../src/node/bridge.js';
 import { config } from '../src/config.js';
-import { openStore } from '../src/db.js';
+import { openStore } from '../src/node/db.js';
 import { createApi, createFeatures, hasMembersIntent } from '../src/features/index.js';
 import { baucuaPayout, taixiuPayout } from '../src/features/games.js';
 import { parseDuration, parseForm } from '../src/features/predictions.js';

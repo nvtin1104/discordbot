@@ -1,21 +1,21 @@
-import { FORMULAS, RARITIES, alchemyLevel, brewChance, masteryLevel, pillName } from '../alchemy.js';
-import { fighter } from '../combat.js';
+import { FORMULAS, RARITIES, alchemyLevel, brewChance, masteryLevel, pillName } from '../rules/alchemy.js';
+import { fighter } from '../rules/combat.js';
 import { config } from '../config.js';
 import { durationText, number } from '../format.js';
-import { BLUEPRINTS, armorTarget, blueprintName, forgeChance, forgeLevel, forgeMastery, isArmor, isTool, isUnique, planOf } from '../forge.js';
-import { GEAR_GRADES, SLOTS, gearName, gradeName, maxDurability, realmNeed } from '../gear.js';
-import { ITEMS, battlePill, formation, stockOf } from '../items.js';
-import { willOf } from '../journeyStore.js';
-import { AUCTION, MERCHANT } from '../market.js';
-import { PHYSIQUES, PHYSIQUE_GRADES, physiqueLabel, physiqueText } from '../physiques.js';
-import { POWERS, powerLabel, powerText } from '../powers.js';
-import { REALMS, STATS, activeBuffs, progressOf, realmName, rootLabel, speed } from '../realms.js';
-import { RECIPES } from '../roots.js';
-import { mindText, renownText } from '../renown.js';
-import { SKILLS, SKILL_TYPES, priceOf, skillText } from '../skills.js';
-import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, levelOf } from '../techniques.js';
-import { WEAPONS, WEAPON_ELEMENTS, WEAPON_TYPES, classOf, elementLabel, elementName, spiritOf, spiritPool, spiritText } from '../weapons.js';
-import { worldRate } from '../world.js';
+import { BLUEPRINTS, armorTarget, blueprintName, forgeChance, forgeLevel, forgeMastery, isArmor, isTool, isUnique, planOf } from '../rules/forge.js';
+import { GEAR_GRADES, SLOTS, gearName, gradeName, maxDurability, realmNeed } from '../rules/gear.js';
+import { ITEMS, battlePill, formation, stockOf } from '../rules/items.js';
+import { willOf } from '../store/journey.js';
+import { AUCTION, MERCHANT } from '../rules/market.js';
+import { PHYSIQUES, PHYSIQUE_GRADES, physiqueLabel, physiqueText } from '../rules/physiques.js';
+import { POWERS, powerLabel, powerText } from '../rules/powers.js';
+import { REALMS, STATS, activeBuffs, progressOf, realmName, rootLabel, speed } from '../rules/realms.js';
+import { RECIPES } from '../rules/roots.js';
+import { mindText, renownText } from '../rules/renown.js';
+import { SKILLS, SKILL_TYPES, priceOf, skillText } from '../rules/skills.js';
+import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, levelOf } from '../rules/techniques.js';
+import { WEAPONS, WEAPON_ELEMENTS, WEAPON_TYPES, classOf, elementLabel, elementName, spiritOf, spiritPool, spiritText } from '../rules/weapons.js';
+import { worldRate } from '../rules/world.js';
 import { effectLine } from './gear.js';
 
 const MAX_KINDS = 60; // số loại đồ liệt kê trong túi

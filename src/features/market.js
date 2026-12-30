@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
-import { ITEMS } from '../items.js';
-import { goodsLabel, minBid } from '../market.js';
+import { ITEMS } from '../rules/items.js';
+import { goodsLabel, minBid } from '../rules/market.js';
 import { learnedText } from './alchemy.js';
 import { button, row } from './api.js';
 

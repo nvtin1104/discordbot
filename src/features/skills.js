@@ -1,8 +1,8 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
-import { priceFor } from '../renown.js';
-import { SKILLS, SKILL_TYPES, fitsTechnique, isPassive, priceOf, skillExpOf, skillLabel, skillText } from '../skills.js';
-import { ELEMENTS, TECHNIQUES, levelOf, techniqueLabel } from '../techniques.js';
+import { priceFor } from '../rules/renown.js';
+import { SKILLS, SKILL_TYPES, fitsTechnique, isPassive, priceOf, skillExpOf, skillLabel, skillText } from '../rules/skills.js';
+import { ELEMENTS, TECHNIQUES, levelOf, techniqueLabel } from '../rules/techniques.js';
 import { row } from './api.js';
 
 const EPHEMERAL = 64;

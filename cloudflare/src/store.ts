@@ -1,4 +1,4 @@
-import { createStore } from "../../src/store.js";
+import { createStore } from "../../src/store/index.js";
 
 export type MemberRow = { points: number; streak: number; last_day: string };
 export type Cultivator = {

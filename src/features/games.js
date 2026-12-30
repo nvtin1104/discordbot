@@ -11,7 +11,7 @@ import {
   tableHit,
   tableStand,
   tieRefund,
-} from '../games/blackjack.js';
+} from '../rules/blackjack.js';
 import { button, option, row } from './api.js';
 import { ANIMALS, SIDES } from './commands.js';
 

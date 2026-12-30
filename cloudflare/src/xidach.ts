@@ -13,7 +13,7 @@ import {
 	score,
 	stand,
 	startGame,
-} from "../../src/games/blackjack.js";
+} from "../../src/rules/blackjack.js";
 
 type Card = { face: string; suit: string };
 type Game = { deck: Array<Card>; player: Array<Card>; dealer: Array<Card>; over: boolean };

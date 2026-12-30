@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { autoFinish, canStand, compare, hit, kind, payout, score, shuffledDeck, stand, startGame } from '../src/games/blackjack.js';
+import { autoFinish, canStand, compare, hit, kind, payout, score, shuffledDeck, stand, startGame } from '../src/rules/blackjack.js';
 
 const c = (text) => text.split(' ').map((face) => ({ face, suit: '♠' }));
 // Bài được rút từ cuối: 2 lá người chơi, 2 lá nhà cái, rồi các lá tiếp theo.

@@ -1,10 +1,10 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
-import { priceFor } from '../renown.js';
-import { rootLabel } from '../realms.js';
-import { physiqueOf } from '../physiques.js';
-import { slotsOf, skillLabel } from '../skills.js';
-import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, expOf, fitOf, techniqueLabel } from '../techniques.js';
+import { priceFor } from '../rules/renown.js';
+import { rootLabel } from '../rules/realms.js';
+import { physiqueOf } from '../rules/physiques.js';
+import { slotsOf, skillLabel } from '../rules/skills.js';
+import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, expOf, fitOf, techniqueLabel } from '../rules/techniques.js';
 import { row } from './api.js';
 
 const EPHEMERAL = 64;
