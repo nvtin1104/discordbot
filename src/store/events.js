@@ -1,7 +1,7 @@
+import { EVENT_KINDS, TRIAL_KINDS, crowdRate, trialChance } from '../rules/events.js';
 import { fighter, powerOf } from '../rules/combat.js';
 import { config } from '../config.js';
 import { BOND, NPC, bondLevel } from '../rules/npc.js';
-import { luckOf } from '../rules/physiques.js';
 import { REALMS } from '../rules/realms.js';
 import { split } from '../rules/share.js';
 
@@ -30,22 +30,8 @@ const ADDED_COLUMNS = {
   host: 'INTEGER NOT NULL DEFAULT 0',
   allies: "TEXT NOT NULL DEFAULT ''",
 };
-/** Loại sự kiện nhóm. Khóa cũng là tên mục trong config. */
-export const EVENT_KINDS = ['drop', 'secretRealm', 'raid', 'cave', 'legacy', 'body', 'trial', 'mentor'];
-/** Sự kiện mà mỗi người tự thử riêng, có thể thất bại. */
-export const TRIAL_KINDS = ['cave', 'legacy', 'body', 'trial', 'mentor'];
-
 /** Sự kiện cả nhóm cùng đánh, có NPC tham gia. */
 const GROUP_KINDS = new Set(['secretRealm', 'raid']);
-
-/** Tỉ lệ thành công của một người trong một sự kiện thuộc TRIAL_KINDS. */
-export function trialChance(row, kind) {
-  const { chance, stat, statChance, maxChance } = config[kind];
-  return Math.min(maxChance, chance + (stat === 'khi_van' ? luckOf(row) : row[stat]) * statChance);
-}
-
-/** Hệ số nhân quỹ thưởng chung của bí cảnh và tập kích theo số người: đông thì quỹ lớn hơn nhưng phần mỗi người vẫn giảm nhẹ. */
-export const crowdRate = (count) => Math.max(count, 1) ** config.world.crowd;
 
 /** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {

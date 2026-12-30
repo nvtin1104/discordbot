@@ -1,7 +1,7 @@
 import { attendanceDays, attendancePoints, serverBonus } from '../rules/attendance.js';
 import { config } from '../config.js';
 import { createAiStore } from './ai.js';
-import { createCultivation } from './cultivation.js';
+import { createCultivation } from './cultivation/index.js';
 
 // Cột `xp` và bảng `level_roles` thuộc hệ level cũ, giữ lại để không mất dữ liệu nhưng không còn dùng.
 const SCHEMA = `

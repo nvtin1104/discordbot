@@ -1,4 +1,4 @@
-import { QI_ROUNDING } from "../../src/store/cultivation.js";
+import { QI_ROUNDING } from "../../src/store/cultivation/schema.js";
 import { config } from "../../src/config.js";
 import { OLD_DURABILITY_RATE } from "../../src/store/gear.js";
 import { DEFAULT_ROOT } from "../../src/rules/realms.js";

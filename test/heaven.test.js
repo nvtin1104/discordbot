@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import catalog from '../src/catalog/thien-co.json' with { type: 'json' };
 import { connect } from '../src/node/db.js';
 import { createApi, createFeatures } from '../src/features/index.js';
-import { GIFTS, OMENS } from '../src/store/heaven.js';
+import { GIFTS, OMENS } from '../src/rules/heaven.js';
 import { ITEMS } from '../src/rules/items.js';
 
 const G = 'g';

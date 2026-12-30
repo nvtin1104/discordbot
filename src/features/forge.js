@@ -4,14 +4,14 @@ import {
   forgeGrades, forgeLevel, forgeMastery, gatherOres, isArmor, isBlueprint, isTool, isUnique, pickedAids, planName, planOf,
 } from '../rules/forge.js';
 import { COLOR, durationText, number } from '../format.js';
-import { craftMs } from '../store/furnace.js';
 import { GEAR_GRADES, gearName, gradeName, maxDurability, realmNeed } from '../rules/gear.js';
 import { ITEMS, ORES, ORE_NAMES, itemLabel, oreKeys, stockOf } from '../rules/items.js';
-import { willOf } from '../store/journey.js';
 import { REALMS } from '../rules/realms.js';
 import { WEAPONS, WEAPON_CLASSES, WEAPON_ELEMENTS, classOf, elementLabel, spiritPool, spiritText, weaponKey } from '../rules/weapons.js';
 import { button, row } from './api.js';
 import { SEALED, cancelButton, furnaceText, time } from './furnace.js';
+import { willOf } from '../rules/journey.js';
+import { craftMs } from '../rules/furnace.js';
 import { effectLine } from './gear.js';
 
 const EPHEMERAL = 64;

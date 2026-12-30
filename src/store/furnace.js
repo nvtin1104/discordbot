@@ -15,13 +15,6 @@ const SCHEMA = `
   );
 `;
 
-/** Thời gian luyện, mili giây. `settings` là phần settings của nghề, `over` là số phẩm cao hơn yêu cầu. */
-export function craftMs({ levelSpeed, masterySpeed, maxSpeed }, minutes, count, over, mastery) {
-  const faster = Math.min(Math.max(0, over) * levelSpeed + (mastery - 1) * masterySpeed, maxSpeed);
-  return Math.round(minutes * 60_000 * count * (1 - faster));
-}
-
-// Thêm sau khi bảng đã chạy thật. Khoáng và phụ trợ đã bỏ vào lò, dạng JSON: { used, boost }. Trống là lò của bản trước hoặc lò luyện đan.
 const ADDED_COLUMN = 'extra';
 
 /** Lò luyện. Nhận các hàm chung từ cultivationStore.js. */

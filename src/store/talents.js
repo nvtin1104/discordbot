@@ -1,6 +1,5 @@
 import { config } from '../config.js';
 import { enlightened } from '../rules/insight.js';
-import { tired, willOf } from './journey.js';
 import { PHYSIQUES } from '../rules/physiques.js';
 import { legacyChoice } from '../rules/personality.js';
 import { priceFor } from '../rules/renown.js';
@@ -16,6 +15,7 @@ import {
   skillLevel,
   slotsOf,
 } from '../rules/skills.js';
+import { tired, willOf } from '../rules/journey.js';
 import { DEFAULT_TECHNIQUE, ELEMENTS, GRADES, TECHNIQUES, elementsOf, fitOf, isTechnique, levelOf } from '../rules/techniques.js';
 
 const SCHEMA = `

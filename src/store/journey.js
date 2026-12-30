@@ -1,38 +1,15 @@
-import { fight, fighter, monster } from '../rules/combat.js';
+import { ARMOR, fleeChance, tired, willOf } from '../rules/journey.js';
+import { fight, monster } from '../rules/combat.js';
 import { config } from '../config.js';
 import { LURES, SLOTS } from '../rules/gear.js';
 import { ITEMS, oreKey, oreWeights } from '../rules/items.js';
 import { BOND } from '../rules/npc.js';
-import { luckOf } from '../rules/physiques.js';
 import { dread, outcomesFor } from '../rules/personality.js';
 import { luckRate } from '../rules/renown.js';
 import { WEAPON_ELEMENTS, WEAPON_TYPES, weaponKey } from '../rules/weapons.js';
 
-export const ARMOR = ['vu_khi', 'ao', 'mu', 'giay', 'dai', 'ngoc'];
 /** Tự ném khi gặp yêu thú mạnh. */
 const BOMB = 'phich_lich';
-
-/** Tinh lực hiện có và lúc hồi đầy: { now, max, fullAt }. */
-export function willOf(row, now) {
-  const { will, willRealm, willTier, regenMs } = config.journey;
-  const max = will + row.realm * willRealm + (row.best_tier - 1) * willTier;
-  const back = Math.max(0, Math.floor((now - row.will_at) / regenMs));
-  const used = Math.max(0, row.will_used - back);
-  const at = used ? row.will_at + back * regenMs : now;
-  return { now: max - used, used, at, max, fullAt: at + used * regenMs };
-}
-
-/** Các cột cần đổi khi tốn thêm tinh lực, không xuống dưới 0. */
-export function tired(row, amount, now) {
-  const { used, at, max } = willOf(row, now);
-  return { will_used: Math.min(max, used + amount), will_at: at };
-}
-
-/** Tỉ lệ chạy thoát: tốc đánh (giày, công pháp) và khí vận giúp chạy dễ hơn. */
-export const fleeChance = (row, kind, now) => {
-  const { kinds, luckFlee, maxFlee } = config.journey;
-  return Math.min(kinds[kind].flee + (fighter(row, now).haste - 100) / 100 + luckOf(row) * luckFlee, maxFlee);
-};
 
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {

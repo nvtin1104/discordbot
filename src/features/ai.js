@@ -3,7 +3,6 @@ import { attendanceDays } from '../rules/attendance.js';
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { GEAR_GRADES, SLOTS } from '../rules/gear.js';
-import { GIFTS, HEAVEN, OMENS } from '../store/heaven.js';
 import { INSIGHT_PILLS } from '../rules/insight.js';
 import { BOND, NPC } from '../rules/npc.js';
 import { TRAITS } from '../rules/personality.js';
@@ -20,6 +19,7 @@ import { forgeRules } from './forge.js';
 import { commandData } from './commands.js';
 import { eventProblem } from './cultivation.js';
 import { createLookup } from './lookup.js';
+import { GIFTS, HEAVEN, OMENS } from '../rules/heaven.js';
 import { parseDuration, parseForm } from './predictions.js';
 
 const MAX_DRAFTS = 3;

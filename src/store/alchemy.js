@@ -1,11 +1,11 @@
 import { FORMULAS, RARITIES, alchemyLevel, bonusChance, brewChance, brewGrades, isFormula, masteryLevel, rarityOf } from '../rules/alchemy.js';
 import { config } from '../config.js';
-import { craftMs } from './furnace.js';
 import { sizeOf } from '../rules/gear.js';
 import { ITEMS, pillKey } from '../rules/items.js';
-import { tired, willOf } from './journey.js';
 import { canMultitask } from '../rules/physiques.js';
 import { enlightened } from '../rules/insight.js';
+import { tired, willOf } from '../rules/journey.js';
+import { craftMs } from '../rules/furnace.js';
 import { REALMS, pathsFrom, quest } from '../rules/realms.js';
 
 const SCHEMA = `

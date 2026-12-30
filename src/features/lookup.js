@@ -5,7 +5,6 @@ import { durationText, number } from '../format.js';
 import { BLUEPRINTS, armorTarget, blueprintName, forgeChance, forgeLevel, forgeMastery, isArmor, isTool, isUnique, planOf } from '../rules/forge.js';
 import { GEAR_GRADES, SLOTS, gearName, gradeName, maxDurability, realmNeed } from '../rules/gear.js';
 import { ITEMS, battlePill, formation, stockOf } from '../rules/items.js';
-import { willOf } from '../store/journey.js';
 import { AUCTION, MERCHANT } from '../rules/market.js';
 import { PHYSIQUES, PHYSIQUE_GRADES, physiqueLabel, physiqueText } from '../rules/physiques.js';
 import { POWERS, powerLabel, powerText } from '../rules/powers.js';
@@ -16,6 +15,7 @@ import { SKILLS, SKILL_TYPES, priceOf, skillText } from '../rules/skills.js';
 import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, levelOf } from '../rules/techniques.js';
 import { WEAPONS, WEAPON_ELEMENTS, WEAPON_TYPES, classOf, elementLabel, elementName, spiritOf, spiritPool, spiritText } from '../rules/weapons.js';
 import { worldRate } from '../rules/world.js';
+import { willOf } from '../rules/journey.js';
 import { effectLine } from './gear.js';
 
 const MAX_KINDS = 60; // số loại đồ liệt kê trong túi

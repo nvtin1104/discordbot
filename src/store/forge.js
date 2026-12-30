@@ -4,10 +4,10 @@ import {
   BLUEPRINTS, COMMON_BLUEPRINTS, NO_BOOST, RICH, armorTarget, forgeBoost, forgeChance, forgeGrades, forgeLevel, forgeMastery, gatherOres, isUnique,
   pickedAids, planOf,
 } from '../rules/forge.js';
-import { craftMs } from './furnace.js';
 import { SLOTS, sizeOf } from '../rules/gear.js';
 import { ITEMS, oreKey, oreWeights } from '../rules/items.js';
-import { tired, willOf } from './journey.js';
+import { tired, willOf } from '../rules/journey.js';
+import { craftMs } from '../rules/furnace.js';
 import { WEAPONS } from '../rules/weapons.js';
 
 const SCHEMA = `

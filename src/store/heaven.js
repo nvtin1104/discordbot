@@ -1,4 +1,4 @@
-import catalog from '../catalog/thien-co.json' with { type: 'json' };
+import { GIFTS, HEAVEN, OMENS } from '../rules/heaven.js';
 import { config } from '../config.js';
 
 const SCHEMA = `
@@ -8,9 +8,6 @@ const SCHEMA = `
     ends_at INTEGER NOT NULL
   );
 `;
-export const HEAVEN = catalog.settings;
-export const GIFTS = catalog.gifts;
-export const OMENS = catalog.omens;
 
 /** Thiên cơ: kỳ ngộ tặng mọi người đã tu luyện và dị tượng của cả thế giới, tự đến theo giờ. Nhận các hàm chung từ cultivationStore.js. */
 export function createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate, bless }) {
