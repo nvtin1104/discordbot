@@ -449,16 +449,6 @@
         "power": "power của loại yêu thú ở lich-luyen.json",
         "realmPower": "realmPower của loại yêu thú ở cảnh giới người gặp"
       }
-    },
-    "thuongTiThi": {
-      "ten": "Linh thạch người thắng tỉ thí",
-      "congThuc": "points * (canhGioi + 1)",
-      "so": {
-        "points": "chien-dau.pk.points"
-      },
-      "bien": {
-        "canhGioi": "Cảnh giới người thắng, Luyện Khí là 0"
-      }
     }
   },
   "luyenKhi": {

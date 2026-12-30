@@ -1451,6 +1451,53 @@ test('tỉ thí: chỉ người được mời nhận, mỗi cặp tính một t
   assert.match(await press('b', 'pk:yes:a:b:1'), /hết hạn/);
 });
 
+test('tỉ thí: không thưởng linh thạch, chỉ tăng thuần thục; đặt cược thì người thắng lấy hết', async () => {
+  const { store, run, press } = make();
+  const points = () => ['a', 'b'].map((user) => store.getMember(G, user).points);
+  const exp = () => ['a', 'b'].map((user) => store.getCultivator(G, user).technique_exp).sort((x, y) => x - y);
+  store.spar(G, 'a', 'b', NOW);
+  assert.deepEqual(points(), [0, 0]);
+  assert.deepEqual(exp(), [config.pk.loseExp, config.pk.winExp]);
+
+  // Người mời thiếu linh thạch, rồi người nhận thiếu: không ai mất gì.
+  assert.match(await run('a', 'tithi', { doithu: 'b', cuoc: 100 }), /không đủ/);
+  store.adjust(G, 'a', 150);
+  const text = await run('a', 'tithi', { doithu: 'b', cuoc: 100 });
+  assert.match(text, /Mỗi bên cược \*\*100 linh thạch/);
+  const [, id] = /pk:yes:([\w:]+)/.exec(text);
+  assert.match(await press('b', `pk:yes:${id}`), /<@b> không đủ/);
+  assert.deepEqual(points(), [150, 0]);
+  store.adjust(G, 'b', 100);
+  const winsBefore = store.getCultivator(G, 'a').pk_wins;
+  await press('b', `pk:yes:${id}`);
+  const won = store.getCultivator(G, 'a').pk_wins > winsBefore;
+  assert.deepEqual(points(), won ? [250, 0] : [50, 200]);
+
+  // Cược vẫn tính khi trận đó không còn tăng điểm.
+  const total = points();
+  store.adjust(G, 'a', 10);
+  store.adjust(G, 'b', 10);
+  const again = store.spar(G, 'a', 'b', Date.now() + config.pk.waitMs, 10);
+  assert.equal(again.counted, false);
+  assert.deepEqual(points(), total.map((value, index) => value + 10 + (again.win === (index === 0) ? 10 : -10)));
+});
+
+test('tỉ thí: mỗi người chỉ được thưởng vài trận mỗi ngày', () => {
+  const { store } = make();
+  const { perDay, waitMs } = config.pk;
+  const stats = () => {
+    const { danh_vong: fame, tam_tinh: mind } = store.getCultivator(G, U);
+    return [fame, mind, store.getMember(G, U).points];
+  };
+  for (let i = 0; i < perDay; i += 1) assert.equal(store.spar(G, U, `ban${i}`, NOW + i * waitMs).paid[0], true);
+  const before = stats();
+  const extra = store.spar(G, U, 'moi', NOW + perDay * waitMs);
+  assert.deepEqual([extra.counted, extra.paid], [true, [false, true]]); // đối thủ còn lượt thì vẫn được thưởng
+  assert.deepEqual(stats(), before);
+  assert.ok(store.getCultivator(G, 'moi').danh_vong > 0);
+  assert.equal(store.spar(G, U, 'moi', NOW + DAY).paid[0], true);
+});
+
 test('đan tăng linh khí có giới hạn mỗi ngày, mua cần đủ linh thạch', () => {
   const { store } = make();
   assert.equal(store.buy(G, U, 'tu_khi', 1), 'poor');

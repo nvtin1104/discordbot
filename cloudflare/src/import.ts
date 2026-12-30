@@ -105,6 +105,7 @@ const COLUMNS = {
 		"earned_today",
 		"danh_vong",
 		"tam_tinh",
+		"spars_today",
 		"technique",
 		"pity",
 		"technique_at",

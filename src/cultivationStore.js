@@ -129,6 +129,8 @@ const ADDED_COLUMNS = [
   'earned_today',
   // Danh vọng và tâm tính (xem renown.js).
   'danh_vong', 'tam_tinh',
+  // Số trận tỉ thí đã được thưởng trong ngày.
+  'spars_today',
   // Loại Trúc Cơ (1-3) và phẩm Kim Đan (1-9), 0 là chưa có. dao_nhan, dao_dia, dao_thien chỉ còn dùng để suy ra hai cột này.
   'truc_co', 'kim_dan',
   // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill) và kinh nghiệm luyện đan. boost và guard cũng lưu phẩm đan.
@@ -319,7 +321,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   function resetDay(row, now) {
     const day = vietnamDay(now);
-    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0 });
+    if (row.day !== day) update(row, { day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0, spars_today: 0 });
   }
 
   const countItem = (guildId, userId, item) =>
@@ -719,8 +721,10 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
         });
       },
 
-      /** Tỉ thí giữa hai người đã đồng ý: { status: 'wait' | 'ok', ... }. `win` là người thứ nhất thắng. */
-      spar(guildId, firstId, secondId, now) {
+      /** Tỉ thí giữa hai người đã đồng ý: { status: 'wait' | 'poor' (`userId` không đủ linh thạch cược) | 'ok', ... }. `win` là người thứ nhất thắng.
+       * `counted`: trận đầu trong ngày của cặp này. `paid`: từng người có được danh vọng, tâm tính và thuần thục không, mỗi người chỉ vài trận mỗi ngày.
+       * `bet`: linh thạch mỗi bên đặt cược, người thắng lấy hết. Không cược thì không ai được hay mất linh thạch. */
+      spar(guildId, firstId, secondId, now, bet = 0) {
         return transaction(() => {
           const people = [firstId, secondId].map((id) => {
             ensure(guildId, id);
@@ -728,6 +732,11 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
           });
           const busy = people.find((row) => row.pk_at > now);
           if (busy) return { status: 'wait', userId: busy.user_id, at: busy.pk_at };
+          if (bet) {
+            const poor = [firstId, secondId].find((id) => sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(guildId, id).points < bet);
+            if (poor) return { status: 'poor', userId: poor };
+            for (const id of [firstId, secondId]) takePoints(guildId, id, bet, 'Cược tỉ thí');
+          }
           const [first, second] = people.map((row) => battler(row, now));
           const battle = { status: 'ok', first, second, ...fight(first, second, random) };
           people.forEach((row, index) => spendPills(row, battle.used[index]));
@@ -737,25 +746,26 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
             ON CONFLICT (guild_id, first_id, second_id) DO UPDATE SET day = excluded.day WHERE day <> excluded.day
           `).run(guildId, ...[firstId, secondId].sort(), day);
           const counted = changes > 0;
-          const { waitMs, points } = config.pk;
-          let reward = 0;
+          const { waitMs, perDay, winExp, loseExp } = config.pk;
+          const paid = [];
           for (const [index, row] of people.entries()) {
             const won = battle.win === (index === 0);
+            resetDay(row, now);
+            paid[index] = counted && row.spars_today < perDay;
             update(row, {
               pk_at: now + waitMs,
               pk_wins: row.pk_wins + Number(won),
               pk_losses: row.pk_losses + Number(!won),
+              spars_today: row.spars_today + Number(paid[index]),
             });
-            if (counted) {
+            if (paid[index]) {
               addRenown(row, config.renown[won ? 'sparWin' : 'sparLose']);
               addMind(row, config.mind[won ? 'sparWin' : 'sparLose']);
-            }
-            if (won && counted) {
-              reward = points * (row.realm + 1);
-              addPoints(guildId, row.user_id, reward, 'Thắng tỉ thí');
+              talents.train(row, won ? winExp : loseExp);
             }
           }
-          return { ...battle, counted, reward };
+          if (bet) addPoints(guildId, battle.win ? firstId : secondId, bet * 2, 'Thắng cược tỉ thí');
+          return { ...battle, counted, paid, bet };
         });
       },
 
