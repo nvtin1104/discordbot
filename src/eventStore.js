@@ -37,10 +37,13 @@ export function trialChance(row, kind) {
   return Math.min(maxChance, chance + (stat === 'khi_van' ? luckOf(row) : row[stat]) * statChance);
 }
 
+/** Hệ số nhân quỹ thưởng chung của bí cảnh và tập kích theo số người: đông thì quỹ lớn hơn nhưng phần mỗi người vẫn giảm nhẹ. */
+export const crowdRate = (count) => Math.max(count, 1) ** config.world.crowd;
+
 /** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
-  const { read, grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight, addRenown, addMind } = tools;
+  const { read, grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight, addRenown, addMind } = tools;
 
   db.exec(SCHEMA);
   const existing = sql("SELECT name FROM pragma_table_info('world_events')").all().map(({ name }) => name);
@@ -51,6 +54,15 @@ export function createEvents(tools) {
   const powerFor = (row, now) => powerOf(fighter(row, now));
   /** Căn bậc hai để người cảnh giới cao không lấy gần hết phần của người mới. */
   const powerWeight = (row, now) => Math.sqrt(powerFor(row, now));
+  const totalPower = (people, now) => people.reduce((sum, row) => sum + powerFor(row, now), 0);
+  /** Độ khó của bí cảnh hoặc tập kích với nhóm này: theo tổng chiến lực, thêm mỗi người thì dễ hơn một chút. */
+  function difficulty(kind, people, now) {
+    const { power, soloPower } = config[kind];
+    const { crowdEase, maxEase } = config.world;
+    if (!people.length) return Math.round(powerOf(REALMS[0].stats) * soloPower);
+    const rate = people.length > 1 ? power * (1 - Math.min((people.length - 1) * crowdEase, maxEase)) : soloPower;
+    return Math.round(totalPower(people, now) * rate);
+  }
   const average = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
 
   const enter = (id, userId) =>
@@ -70,14 +82,11 @@ export function createEvents(tools) {
       event.qi = settings.maxQi ? between(settings.minQi, settings.maxQi) : 0;
     } else if (kind !== 'drop') {
       const realm = people.length ? average(people.map((row) => row.realm)) : 0;
-      const power = people.length
-        ? average(people.map((row) => powerFor(row, now)))
-        : powerOf(REALMS[0].stats);
       const bonus = 1 + realm * config.find.realmBonus;
       event.item = null;
       event.points = Math.round(between(settings.minPoints, settings.maxPoints) * bonus);
       event.qi = between(settings.minQi, settings.maxQi);
-      event.power = Math.round(power * (people.length > 1 ? people.length * settings.power : settings.soloPower));
+      event.power = difficulty(kind, people, now);
     }
     sql(
       'INSERT INTO world_events (id, guild_id, channel_id, points, item, expires_at, kind, qi, power) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -91,21 +100,24 @@ export function createEvents(tools) {
       .all(id)
       .map(({ user_id: userId }) => userId);
 
-  /** Phạt một người, trừ người mới và người có Hộ Thân Phù. */
-  function punish(row, share, now) {
-    if (isSafe(row)) return { userId: row.user_id, lost: 0 };
+  /** Phạt một người, trừ người mới và người có Hộ Thân Phù. Không mất gì thì không tốn phù. */
+  function punish(row, amount, now) {
+    if (isSafe(row) || !lossOf(row, amount, now)) return { userId: row.user_id, lost: 0 };
     if (shielded(row)) return { userId: row.user_id, lost: 0, blocked: true };
-    return { userId: row.user_id, lost: loseQi(row, share, now) };
+    return { userId: row.user_id, lost: takeQi(row, amount, now) };
   }
 
   /** Linh khí một người thực nhận từ sự kiện nhóm: theo tốc độ tu luyện, cảnh giới càng cao càng nhiều. */
   const eventQi = (row, qi, now) => Math.round(qi * gainRate(row, now) * config.world.realmQi ** row.realm);
 
+  /** Phần của từng người trong quỹ `amount`, theo chiến lực. Quỹ tăng theo số người. */
+  const portions = (amount, people, rate, now) =>
+    split(Math.round(amount * rate * crowdRate(people.length)), people.map((row) => powerWeight(row, now)));
+
   /** Chia linh thạch và linh khí cho cả nhóm theo chiến lực. */
   function sharePrize(event, people, rate, reason, now) {
-    const weights = people.map((row) => powerWeight(row, now));
-    const points = split(Math.round(event.points * rate), weights);
-    const qi = split(Math.round(event.qi * rate), weights);
+    const points = portions(event.points, people, rate, now);
+    const qi = portions(event.qi, people, rate, now);
     return people.map((row, index) => {
       addPoints(event.guild_id, row.user_id, points[index], reason);
       const gained = grant(row, eventQi(row, qi[index], now));
@@ -115,14 +127,14 @@ export function createEvents(tools) {
 
   /** Từng người tự thử: qua thì nhận thưởng từ `reward`, không qua thì vào `fails` và có thể mất linh khí. */
   function attempt(event, people, now, reward) {
-    const { lostShare = 0 } = config[event.kind];
+    const { lostShare = 0, lostQi = event.qi * lostShare } = config[event.kind];
     const shares = [];
     const fails = [];
     for (const row of people) {
       if (random() < trialChance(row, event.kind)) shares.push({ userId: row.user_id, points: 0, qi: 0, items: [], ...reward(row) });
       else {
         addMind(row, config.mind.trial);
-        fails.push({ userId: row.user_id, lost: lostShare && !isSafe(row) ? loseQi(row, lostShare, now) : 0 });
+        fails.push({ userId: row.user_id, lost: lostQi && !isSafe(row) ? takeQi(row, eventQi(row, lostQi, now), now) : 0 });
       }
     }
     return { shares, fails };
@@ -178,8 +190,8 @@ export function createEvents(tools) {
 
     secretRealm(event, people, now) {
       const { low, high, lootChance, bookChance } = config.secretRealm;
-      const strength = people.reduce((sum, row) => sum + powerFor(row, now), 0) * (0.8 + random() * 0.4);
-      const ratio = strength / event.power;
+      const strength = totalPower(people, now) * (0.8 + random() * 0.4);
+      const ratio = strength / difficulty(event.kind, people, now);
       const rate = ratio < low ? 0.5 : ratio < high ? 1 : 1.5;
       const shares = sharePrize(event, people, rate, 'Bí cảnh', now);
       for (const row of people) addRenown(row, config.renown.secretRealm);
@@ -195,11 +207,12 @@ export function createEvents(tools) {
     },
 
     raid(event, people, now) {
-      const strength = people.reduce((sum, row) => sum + powerFor(row, now), 0) * (0.8 + random() * 0.4);
-      const win = strength >= event.power;
+      const strength = totalPower(people, now) * (0.8 + random() * 0.4);
+      const win = strength >= difficulty(event.kind, people, now);
       if (!win) {
         for (const row of people) addMind(row, config.mind.trial);
-        return { win, victims: people.map((row) => punish(row, config.raid.lostShare, now)) };
+        const qi = portions(event.qi, people, config.raid.lostShare, now);
+        return { win, victims: people.map((row, index) => punish(row, eventQi(row, qi[index], now), now)) };
       }
       for (const row of people) addRenown(row, config.renown.raid);
       const shares = sharePrize(event, people, 1, 'Đẩy lùi yêu thú', now);
@@ -214,6 +227,12 @@ export function createEvents(tools) {
   };
 
   return {
+    /** Ghi danh người vừa hoạt động vào các sự kiện đang mở. Gọi bên trong transaction. */
+    enroll(row, now) {
+      sql('INSERT OR IGNORE INTO event_members (event_id, user_id) SELECT id, ? FROM world_events WHERE guild_id = ? AND expires_at > ?')
+        .run(row.user_id, row.guild_id, now);
+    },
+
     /** Mở sự kiện nhóm nếu đã đến giờ, hoặc null. Lần đầu chỉ hẹn giờ. */
     rollEvent(guildId, channelId, now) {
       const next = Number(getOption(guildId, 'next_drop') ?? 0);
@@ -252,16 +271,16 @@ export function createEvents(tools) {
         if (!event) return { status: 'gone' };
         ensure(guildId, userId);
         read(guildId, userId);
-        return {
-          status: enter(id, userId) ? 'ok' : 'joined',
-          event: { ...event, expiresAt: event.expires_at },
-          members: membersOf(id),
-        };
+        const status = enter(id, userId) ? 'ok' : 'joined';
+        const members = membersOf(id);
+        // Độ khó chốt theo nhóm cuối cùng, số này để hiển thị.
+        const power = event.power ? difficulty(event.kind, members.map((member) => read(guildId, member)), now) : 0;
+        return { status, event: { ...event, power, expiresAt: event.expires_at }, members };
       });
     },
 
     /**
-     * Chốt các sự kiện hết giờ, mỗi sự kiện đúng một lần. Ai hoạt động trong lúc sự kiện mở cũng được tính. Mỗi kết quả là
+     * Chốt các sự kiện hết giờ, mỗi sự kiện đúng một lần. Mỗi kết quả là
      * { event, empty, rate?, win?, shares?: [{ userId, points, qi, grant?, items, offer? }],
      *   victims?: [{ userId, lost, blocked? }], fails?: [{ userId, lost }] }.
      */
@@ -270,8 +289,6 @@ export function createEvents(tools) {
       return due.map(({ id }) =>
         transaction(() => {
           const event = sql('DELETE FROM world_events WHERE id = ? RETURNING *').get(id);
-          const openedAt = event.expires_at - config[event.kind].openMs;
-          for (const { user_id: userId } of activePeople(event.guild_id, now, now - openedAt)) enter(id, userId);
           const people = membersOf(id).map((userId) => read(event.guild_id, userId));
           sql('DELETE FROM event_members WHERE event_id = ?').run(id);
           if (people.length) return { event, empty: false, ...finish[event.kind](event, people, now) };

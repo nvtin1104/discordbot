@@ -1,7 +1,7 @@
 import { attendanceDays } from '../attendance.js';
 import { fighter } from '../combat.js';
 import { config } from '../config.js';
-import { EVENT_KINDS, TRIAL_KINDS } from '../eventStore.js';
+import { EVENT_KINDS, TRIAL_KINDS, crowdRate } from '../eventStore.js';
 import { COLOR, durationText, number } from '../format.js';
 import { gearName } from '../gear.js';
 import { ITEMS, battlePill, formation, itemLabel, pillKey } from '../items.js';
@@ -194,15 +194,17 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
 
   function eventView(event, members = event.members ?? []) {
     const { title, action, style } = EVENT_TEXT[event.kind];
-    const { chance, stat, lostShare } = config[event.kind];
+    const { chance, stat, lostShare = 0, lostQi = Math.round(event.qi * lostShare) } = config[event.kind];
     const odds = TRIAL_KINDS.includes(event.kind)
-      ? `\nMỗi người tự thử riêng, tỉ lệ thành công từ **${percent(chance)}**, ${STATS[stat].emoji} ${STATS[stat].name} càng cao càng dễ. ${lostShare ? `Thất bại mất ${number(lostShare * 100)}% linh khí của cảnh giới.` : 'Thất bại thì không mất gì.'}`
+      ? `\nMỗi người tự thử riêng, tỉ lệ thành công từ **${percent(chance)}**, ${STATS[stat].emoji} ${STATS[stat].name} càng cao càng dễ. ${lostQi ? `Thất bại mất khoảng **${number(lostQi)}** linh khí, cũng nhân với tốc độ tu luyện và cảnh giới.` : 'Thất bại thì không mất gì.'}`
       : '';
     const qiNote = ', linh khí nhân với tốc độ tu luyện và cảnh giới';
+    // Quỹ chung của bí cảnh và tập kích lớn dần theo số người.
+    const pool = (amount) => number(Math.round(amount * crowdRate(members.length)));
     const body = {
       drop: `Linh quang lóe lên, **${prize(event)}** rơi xuống nơi này!\n${event.item ? 'Bốc thăm một người, khí vận cao dễ trúng hơn' : 'Chia theo khí vận và cảnh giới của người tham gia'}.`,
-      secretRealm: `Cổng bí cảnh mở ra, bên trong có **${number(event.points)} linh thạch** và **${number(event.qi)} linh khí**.\nCần khoảng **${number(event.power)}** chiến lực, càng đông càng dễ vượt ải. Thưởng chia theo chiến lực${qiNote}.`,
-      raid: `Bầy yêu thú **${number(event.power)}** chiến lực đang kéo tới!\nThắng thì chia **${number(event.points)} linh thạch**, **${number(event.qi)} linh khí** và Yêu Đan theo chiến lực${qiNote}. Thua thì người tham chiến mất linh khí.`,
+      secretRealm: `Cổng bí cảnh mở ra, bên trong có **${pool(event.points)} linh thạch** và **${pool(event.qi)} linh khí**, càng đông càng nhiều.\nCần khoảng **${number(event.power)}** chiến lực, đông người thì dễ vượt ải hơn. Thưởng chia theo chiến lực${qiNote}.`,
+      raid: `Bầy yêu thú **${number(event.power)}** chiến lực đang kéo tới!\nThắng thì chia **${pool(event.points)} linh thạch**, **${pool(event.qi)} linh khí** (càng đông càng nhiều) và Yêu Đan theo chiến lực${qiNote}. Thua thì mỗi người mất ${percent(config.raid.lostShare)} phần linh khí đáng lẽ được chia.`,
       cave: `Một động phủ thượng cổ hé mở, bên trong có thiên tài địa bảo và khoảng **${number(event.points)} linh thạch** cho mỗi người, nhưng cấm chế trùng trùng.`,
       legacy: `Tàn hồn đại năng tìm người kế thừa. Vượt qua khảo nghiệm thì được chọn 1 trong ${config.legacy.choices} **công pháp**.`,
       body: `Linh tuyền tẩy tủy phạt mao tuôn trào. Chịu được thì được chọn 1 trong ${config.body.choices} **thể chất**, hoặc giữ thể chất cũ.`,

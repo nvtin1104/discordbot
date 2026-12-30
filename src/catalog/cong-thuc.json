@@ -717,12 +717,44 @@
     },
     "doKho": {
       "ten": "Độ khó bí cảnh hoặc yêu thú tập kích",
-      "congThuc": "lamTron(chienLucTrungBinh * power)",
-      "so": {},
+      "congThuc": "lamTron(tongChienLuc * power * (1 - min((soNguoi - 1) * crowdEase, maxEase)))",
+      "so": {
+        "crowdEase": "ky-ngo.world.crowdEase",
+        "maxEase": "ky-ngo.world.maxEase"
+      },
       "bien": {
-        "chienLucTrungBinh": "Trung bình của những người vừa hoạt động",
-        "power": "power, hoặc soloPower khi chỉ có một người"
+        "tongChienLuc": "Tổng chiến lực những người tham gia, tính lúc kết thúc",
+        "power": "power, hoặc soloPower khi chỉ có một người",
+        "soNguoi": "Số người tham gia"
       }
+    },
+    "quyNhom": {
+      "ten": "Quỹ linh thạch hoặc linh khí của bí cảnh và tập kích",
+      "congThuc": "lamTron(quy * heSo * soNguoi ** crowd)",
+      "so": {
+        "crowd": "ky-ngo.world.crowd"
+      },
+      "bien": {
+        "quy": "Linh thạch hoặc linh khí của sự kiện",
+        "heSo": "0.5, 1 hoặc 1.5 ở bí cảnh, 1 khi thắng tập kích, raid.lostShare khi thua tập kích",
+        "soNguoi": "Số người tham gia"
+      },
+      "ghiChu": "Quỹ chia theo trongSoChienLuc, phần linh khí của mỗi người nhân tiếp theo linhKhiSuKien. Thua tập kích thì phần đó là số bị mất"
+    },
+    "matThuThach": {
+      "ten": "Linh khí mất khi thất bại ở động phủ hoặc thí luyện",
+      "congThuc": "lamTron(goc * tocDo * suKien * theGioi * realmQi ** canhGioi)",
+      "so": {
+        "realmQi": "ky-ngo.world.realmQi"
+      },
+      "bien": {
+        "goc": "cave.lostQi, hoặc linh khí của thí luyện nhân trial.lostShare",
+        "tocDo": "Tốc độ tu luyện",
+        "suKien": "Hệ số sự kiện nhân linh khí của máy chủ",
+        "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json",
+        "canhGioi": "Cảnh giới, Luyện Khí là 0"
+      },
+      "ghiChu": "Vẫn chịu giới hạn mất mỗi ngày như kiepNan"
     },
     "linhKhiSuKien": {
       "ten": "Linh khí mỗi người nhận từ sự kiện nhóm",
@@ -759,7 +791,7 @@
       }
     },
     "kiepNan": {
-      "ten": "Linh khí mất vì kiếp nạn hoặc thua tập kích",
+      "ten": "Linh khí mất vì kiếp nạn",
       "congThuc": "min(lamTron(linhKhiCanhGioi * phan), max(0, min(lamTron(linhKhiCanhGioi * maxLostShare), lamTron(daNhan * maxLostEarned)) - daMat), linhKhi)",
       "so": {
         "maxLostShare": "ky-ngo.woe.maxLostShare",
@@ -767,7 +799,7 @@
       },
       "bien": {
         "linhKhiCanhGioi": "Linh khí cả cảnh giới",
-        "phan": "Phần bị mất, xem woe và raid ở ky-ngo.json",
+        "phan": "Phần bị mất, xem woe ở ky-ngo.json",
         "daNhan": "Linh khí đã nhận hôm nay",
         "daMat": "Đã mất hôm nay",
         "linhKhi": "Linh khí đang có"

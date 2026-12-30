@@ -399,17 +399,19 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 **Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. **Ai nhắn tin hoặc treo voice từ 10 phút trước khi mở đến lúc kết thúc đều tự động tham gia**, người khác vẫn bấm nút được. Bot không đọc trạng thái online của Discord, nên chỉ mở Discord mà không hoạt động thì không được tính. Hết giờ thì chia theo chỉ số từng người. Linh khí nhận được nhân với tốc độ tu luyện và thêm ×1,4 sau mỗi cảnh giới:
 
 - **Cơ duyên** (3 phút): linh thạch chia theo khí vận và cảnh giới, vật phẩm thì bốc thăm một người.
-- **Bí cảnh** (5 phút): độ khó theo tổng chiến lực những người tự động tham gia, thêm người thì dễ hơn, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
-- **Yêu thú tập kích** (5 phút): thắng thì chia thưởng và Yêu Đan. Thua thì người tham gia mất 1% linh khí của cảnh giới.
+- **Bí cảnh** (5 phút): độ khó theo tổng chiến lực cả nhóm lúc kết thúc, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
+- **Yêu thú tập kích** (5 phút): thắng thì chia thưởng và Yêu Đan. Thua thì mỗi người mất 40% phần linh khí đáng lẽ được chia, có Hộ Thân Phù thì được che chở.
+
+Bí cảnh và tập kích càng đông càng có lợi: mỗi người từ người thứ hai giảm 2% độ khó (tối đa 10%), quỹ thưởng nhân với số người mũ 0,7. Ví dụ 4 người thì quỹ lớn gấp khoảng 2,6 lần.
 
 Năm sự kiện sau (3 phút) thì mỗi người tự thử riêng và **có thể thất bại**. Mỗi điểm chỉ số tương ứng thêm 1% thành công:
 
 | Sự kiện | Thành công | Chỉ số | Được | Thất bại |
 | --- | --- | --- | --- | --- |
-| Động phủ | 55%, tối đa 85% | Khí vận | Thiên tài địa bảo, linh thạch, 25% thêm một vật phẩm | Mất 0,5% linh khí |
+| Động phủ | 55%, tối đa 85% | Khí vận | Thiên tài địa bảo, linh thạch, 25% thêm một vật phẩm | Mất 3.000 linh khí, nhân như trên |
 | Truyền thừa | 30%, tối đa 70% | Ngộ tính | Chọn 1 trong 3 công pháp, sau 6 giờ chưa chọn thì tự nhận cái đầu | Không mất gì |
 | Tẩy thể | 20%, tối đa 60% | Căn cốt | Chọn 1 trong 3 thể chất trong 24 giờ, hoặc giữ thể chất cũ | Không mất gì |
-| Thí luyện | 50%, tối đa 85% | Thể phách | Linh khí, linh thạch, 35% thêm vật phẩm truyền thừa (Bí Tịch, Ngọc Giản, Đan Phương, Khí Phổ, Linh Căn Cổ Phương) | Mất 0,5% linh khí |
+| Thí luyện | 50%, tối đa 85% | Thể phách | Linh khí, linh thạch, 35% thêm vật phẩm truyền thừa (Bí Tịch, Ngọc Giản, Đan Phương, Khí Phổ, Linh Căn Cổ Phương) | Mất 40% phần linh khí đáng lẽ được nhận |
 | Đại năng giảng đạo | 60%, tối đa 90% | Ngộ tính | 8.000–20.000 linh khí, nhân như trên | Không mất gì |
 
 Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo. Nếu chưa chọn cả hai, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.

@@ -15,7 +15,7 @@ import { ITEMS, ORES, oreKeys, oreWeights } from '../src/items.js';
 import { LURES, SLOTS, capacityOf, gearCost, maxDurability } from '../src/gear.js';
 import { willOf } from '../src/journeyStore.js';
 import { fight, fighter, monster } from '../src/combat.js';
-import { TRIAL_KINDS, trialChance } from '../src/eventStore.js';
+import { TRIAL_KINDS, crowdRate, trialChance } from '../src/eventStore.js';
 import { PHYSIQUES, physiqueBonus } from '../src/physiques.js';
 import { SKILLS, fitsTechnique, isPassive, skillAt, skillExpOf, skillLevel } from '../src/skills.js';
 import { split } from '../src/share.js';
@@ -2096,7 +2096,7 @@ test('bí cảnh: người mạnh được nhiều hơn, tổng khớp, càng đ
   dice.value = 0.9;
   const [result] = store.settleEvents(event.expiresAt);
   assert.ok([0.5, 1, 1.5].includes(result.rate));
-  assert.equal(result.shares.reduce((sum, { points }) => sum + points, 0), Math.round(event.points * result.rate));
+  assert.equal(result.shares.reduce((sum, { points }) => sum + points, 0), Math.round(event.points * result.rate * crowdRate(2)));
   assert.ok(result.shares[0].points > result.shares[1].points);
   assert.equal(store.getMember(G, U).points, before + result.shares[0].points + result.shares[0].grant.reward);
   assert.deepEqual(store.settleEvents(event.expiresAt), []);
@@ -2127,7 +2127,8 @@ test('yêu thú tập kích: người đang hoạt động tự ra đánh, thắ
   await features.tick(lost.expiresAt);
   dice.value = 0.5;
   assert.match(sent.at(-1).body, /Thất thủ.*<@u>: mất/);
-  assert.equal(before - qi(), Math.round(realmCost(0) * config.raid.lostShare));
+  const gain = speed(store.getCultivator(G, U), at) * worldRate(store.getWorld(G).level);
+  assert.equal(before - qi(), Math.round(Math.round(lost.qi * config.raid.lostShare) * gain));
 
   const won = raid();
   for (const user of [U, 'a', 'b', 'c']) store.joinEvent(won.id, G, user, at);
@@ -2442,8 +2443,56 @@ test('sự kiện nhóm: linh khí tăng theo tốc độ và cảnh giới ngư
     assert.equal(parts.length, 2, kind);
     const near = (value, wanted) => assert.ok(Math.abs(value - wanted) < 2, `${kind}: ${value} ${wanted}`);
     if (kind === 'mentor' || kind === 'trial') parts.forEach((part) => near(part, event.qi));
-    else near(parts[0] + parts[1], event.qi);
+    else near(parts[0] + parts[1], event.qi * crowdRate(2));
   }
+});
+
+test('sự kiện nhóm: độ khó tính theo nhóm lúc kết thúc, người vào sau không làm chắc thắng', () => {
+  const { store, dice } = make();
+  store.idle(G, U, 1, NOW);
+  const event = store.addEvent(G, 'c', { kind: 'raid' }, NOW);
+  const { event: joined, members } = store.joinEvent(event.id, G, 'v', NOW);
+  assert.equal(members.length, 2);
+  assert.ok(joined.power > event.power * 1.5);
+  dice.value = 0; // nhóm phát huy kém nhất
+  assert.equal(store.settleEvents(event.expiresAt)[0].win, false);
+});
+
+test('sự kiện nhóm: càng đông thì quỹ càng lớn nhưng không vượt số người', () => {
+  assert.equal(crowdRate(0), 1);
+  assert.equal(crowdRate(1), 1);
+  for (const count of [2, 5, 20]) assert.ok(crowdRate(count) > crowdRate(count - 1) && crowdRate(count) < count);
+});
+
+test('sự kiện nhóm: chốt muộn không tính người chỉ hoạt động sau khi đã đóng', () => {
+  const { store } = make();
+  store.idle(G, 'trong', 1, NOW);
+  const event = store.addEvent(G, 'c', { points: 300 }, NOW);
+  store.idle(G, 'trong', 1, event.expiresAt + MINUTE); // hoạt động lại vẫn giữ chỗ
+  store.idle(G, 'sau', 1, event.expiresAt + MINUTE);
+  const [{ shares }] = store.settleEvents(event.expiresAt + 2 * MINUTE);
+  assert.deepEqual(shares.map(({ userId }) => userId), ['trong']);
+});
+
+test('thua tập kích: không mất linh khí thì không tốn Hộ Thân Phù', () => {
+  const { store, db, dice, fill, earn } = make();
+  fill();
+  const count = () => db.prepare("SELECT count FROM inventory WHERE user_id = ? AND item = 'ho_than'").get(U).count;
+  db.prepare("INSERT INTO inventory (guild_id, user_id, item, count) VALUES (?, ?, 'ho_than', 1)").run(G, U);
+  const lose = () => {
+    const event = store.addEvent(G, 'c', { kind: 'raid' }, NOW);
+    store.joinEvent(event.id, G, U, NOW);
+    dice.value = 0;
+    const [{ victims }] = store.settleEvents(event.expiresAt);
+    dice.value = 0.5;
+    return victims.find(({ userId }) => userId === U);
+  };
+  db.prepare('UPDATE cultivators SET earned_today = 0 WHERE user_id = ?').run(U);
+  assert.deepEqual(lose(), { userId: U, lost: 0 });
+  assert.equal(count(), 1);
+  earn();
+  assert.deepEqual(lose(), { userId: U, lost: 0, blocked: true });
+  assert.equal(count(), 0);
 });
 
 test('tỉ lệ thành công tăng theo chỉ số và có giới hạn', () => {

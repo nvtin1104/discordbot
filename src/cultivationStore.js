@@ -418,19 +418,25 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   const isSafe = (row) => row.realm === 0 && progressOf(row).tier <= config.woe.safeTier;
 
   /**
-   * Trừ linh khí theo phần của cả cảnh giới, không tụt cảnh giới. Mỗi ngày mất tối đa một phần cảnh giới và một phần
-   * linh khí đã nhận trong ngày, để cảnh giới cao không mất nhiều hơn kiếm được. Trả về số đã mất.
+   * Số linh khí thật sự mất nếu bị trừ `amount`, không tụt cảnh giới. Mỗi ngày mất tối đa một phần cảnh giới và một phần
+   * linh khí đã nhận trong ngày, để cảnh giới cao không mất nhiều hơn kiếm được.
    */
-  function loseQi(row, share, now) {
+  function lossOf(row, amount, now) {
     resetDay(row, now);
-    const cost = realmCost(row.realm, costRate(row));
     const { maxLostShare, maxLostEarned } = config.woe;
-    const most = Math.min(Math.round(cost * maxLostShare), Math.round(row.earned_today * maxLostEarned));
-    const room = Math.max(0, most - row.lost_today);
-    const lost = Math.min(Math.round(cost * share), room, row.qi);
+    const most = Math.min(Math.round(realmCost(row.realm, costRate(row)) * maxLostShare), Math.round(row.earned_today * maxLostEarned));
+    return Math.min(Math.round(amount), Math.max(0, most - row.lost_today), row.qi);
+  }
+
+  /** Trừ linh khí trong giới hạn của lossOf. Trả về số đã mất. */
+  function takeQi(row, amount, now) {
+    const lost = lossOf(row, amount, now);
     if (lost) update(row, { qi: row.qi - lost, lost_today: row.lost_today + lost });
     return lost;
   }
+
+  /** Trừ linh khí theo phần của cả cảnh giới. Trả về số đã mất. */
+  const loseQi = (row, share, now) => takeQi(row, realmCost(row.realm, costRate(row)) * share, now);
 
   /** Vật phẩm trong túi theo thứ tự danh mục: [{ item, count }]. */
   const bagOf = (guildId, userId) => {
@@ -522,6 +528,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     const rate = sealed ? 0 : comprehended ? hoardRate(row) : 1;
     const gained = grant(row, Math.round(amount * rate));
     update(row, { active_at: now });
+    enroll(row, now);
     if (!sealed) talents.train(row, exp);
     const luck = find(row, chances.find, now);
     if (luck) luck.offer = tryFortune(row, config.fortune.find, now, { pity: true });
@@ -601,9 +608,9 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return { max: false, row, progress, need, has, pill, activities, waiting, paths, focus: focusOf(row, now, joinedAt), loss: breakthroughLoss(row) };
   }
 
-  const events = createEvents({
+  const { enroll, ...events } = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
-    grant, gainRate, receive, activePeople, isSafe, loseQi, shielded, tryFortune, rollExotic, rollTreasure, luckWeight, addRenown, addMind,
+    grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, luckWeight, addRenown, addMind,
     offerLegacy: talents.offerLegacy, offerBody: talents.offerBody,
   });
   const alchemy = createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace });
