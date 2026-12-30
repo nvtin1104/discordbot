@@ -515,14 +515,17 @@ Ván nhóm và dự đoán được lưu lại, bot khởi động lại vẫn c
 
 | Đường dẫn | Nội dung |
 |---|---|
-| `src/index.js` | Khởi động bản Node.js |
+| `src/index.js`, `src/node/` | Khởi động bản Node.js và phần chỉ bản này dùng: discord.js, SQLite, `/xidach`, `/caidat` |
 | `src/features/` | Lệnh, nút bấm và tin nhắn của từng tính năng, dùng chung cho hai bản |
-| `src/*Store.js`, `src/store.js` | Đọc và ghi dữ liệu |
+| `src/rules/` | Luật chơi và công thức: hàm thuần, không đọc hay ghi dữ liệu |
+| `src/store/` | Đọc và ghi dữ liệu, mọi câu SQL nằm ở đây. `store/cultivation/` là phần tu luyện, `index.js` trong đó nối các mảng lại |
 | `src/catalog/` | Con số và danh mục của hệ thống tu tiên |
 | `src/config.js` | Các con số còn lại: điểm danh, linh khí khi hoạt động, game, AI |
 | `cloudflare/` | Bản Cloudflare: kết nối Discord, Durable Object, nhập và reset dữ liệu |
 | `docs/thiet-ke-tu-tien.md` | Bản thiết kế ban đầu của thể chất, linh căn, công pháp, kỹ năng. Số đang dùng xem ở `src/catalog` |
-| `test/`, `cloudflare/test/` | Test của phần chung và của bản Cloudflare |
+| `test/`, `cloudflare/test/` | Test của phần chung và của bản Cloudflare. `test/helpers.js` là phần dùng chung |
+
+Thêm một tính năng thường đi theo thứ tự: số liệu ở `catalog`, công thức ở `rules`, đọc ghi ở `store`, tin nhắn và nút ở `features`, rồi nối lệnh trong `src/features/index.js`. `test/structure.test.js` báo lỗi nếu `rules` gọi tới dữ liệu hoặc `features` tự viết SQL.
 
 ## Dữ liệu và test
 

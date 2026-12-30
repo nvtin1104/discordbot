@@ -20,7 +20,7 @@ const SCHEMA = `
   );
 `;
 
-/** Khí phổ và luyện khí. Nhận các hàm chung từ cultivationStore.js. */
+/** Khí phổ và luyện khí. Nhận các hàm chung từ cultivation/index.js. */
 export function createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace }) {
   db.exec(SCHEMA);
 

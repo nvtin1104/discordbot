@@ -33,7 +33,7 @@ const ADDED_COLUMNS = {
 /** Sự kiện cả nhóm cùng đánh, có NPC tham gia. */
 const GROUP_KINDS = new Set(['secretRealm', 'raid']);
 
-/** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivationStore.js. */
+/** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivation/index.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
   const { read, grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, npcs, luckWeight, addRenown, addMind } = tools;

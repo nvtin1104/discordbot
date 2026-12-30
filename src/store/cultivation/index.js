@@ -30,6 +30,7 @@ import { createWorld } from './world.js';
 export function createCultivation(base) {
   const existing = migrate(base);
   const tools = { ...base };
+  /** @type {any} Các hàm được góp dần nên TypeScript của bản Cloudflare không tự suy ra được. */
   const methods = {};
   /** Thêm một phần: hàm dùng chung vào `tools`, `methods` ra ngoài store. */
   function add({ methods: more = {}, ...shared }) {

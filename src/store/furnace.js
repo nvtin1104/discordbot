@@ -17,7 +17,7 @@ const SCHEMA = `
 
 const ADDED_COLUMN = 'extra';
 
-/** Lò luyện. Nhận các hàm chung từ cultivationStore.js. */
+/** Lò luyện. Nhận các hàm chung từ cultivation/index.js. */
 export function createFurnace({ db, sql, transaction, read }) {
   db.exec(SCHEMA);
   if (!sql("SELECT 1 FROM pragma_table_info('furnaces') WHERE name = ?").get(ADDED_COLUMN)) db.exec(`ALTER TABLE furnaces ADD COLUMN ${ADDED_COLUMN} TEXT`);

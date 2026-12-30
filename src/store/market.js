@@ -40,7 +40,7 @@ const ADDED_COLUMNS = { deals: ['worth', 'seen'], auctions: ['worth', 'auto'] };
 /** Giá thương nhân bán cho một người: giảm theo danh vọng nhưng không thấp hơn giá thu mua, để không mua đi bán lại có lời. */
 export const dealPrice = (row, { item, count }, price) => Math.max(priceFor(row, price), (ITEMS[item]?.sell ?? 0) * count);
 
-/** Thương nhân lang thang và đấu giá, gặp khi lịch luyện. Nhận các hàm chung từ cultivationStore.js. */
+/** Thương nhân lang thang và đấu giá, gặp khi lịch luyện. Nhận các hàm chung từ cultivation/index.js. */
 export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint, update, resetDay, activePeople }) {
   db.exec(SCHEMA);
   for (const [table, names] of Object.entries(ADDED_COLUMNS)) {

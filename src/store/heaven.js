@@ -9,7 +9,7 @@ const SCHEMA = `
   );
 `;
 
-/** Thiên cơ: kỳ ngộ tặng mọi người đã tu luyện và dị tượng của cả thế giới, tự đến theo giờ. Nhận các hàm chung từ cultivationStore.js. */
+/** Thiên cơ: kỳ ngộ tặng mọi người đã tu luyện và dị tượng của cả thế giới, tự đến theo giờ. Nhận các hàm chung từ cultivation/index.js. */
 export function createHeaven({ db, sql, transaction, ensure, addPoints, setOption, between, pick, read, resetDay, grant, addItem, activityRate, bless }) {
   db.exec(SCHEMA);
 

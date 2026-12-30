@@ -177,7 +177,7 @@ Trận PK hiện thêm hiệu ứng: thiêu đốt, khiên, hồi máu, làm ch�
 
 Bản đang có trong máy chưa deploy và hai file dữ liệu trong `data/` chưa có bảng tu luyện, nên sửa thẳng được mà không cần chuyển đổi thể chất cũ. Nếu bản hiện tại được deploy trước, phải thêm bước đưa mọi người về Phàm Thể. File nhập dữ liệu của Cloudflare cần thêm các cột và bảng này. Không tăng `DATA_VERSION`.
 
-**Mã:** thêm `src/physiques.js`, `src/skills.js`, `src/features/skills.js`; sửa `combat.js`, `techniques.js`, `realms.js`, `cultivationStore.js`, `eventStore.js` và các file trong `features/`.
+**Mã (đường dẫn lúc thiết kế, nay xem mục Cấu trúc mã nguồn trong README):** thêm `src/physiques.js`, `src/skills.js`, `src/features/skills.js`; sửa `combat.js`, `techniques.js`, `realms.js`, `cultivationStore.js`, `eventStore.js` và các file trong `features/`.
 
 ## 9. Thứ tự làm
 

@@ -11,7 +11,7 @@ import { WEAPON_ELEMENTS, WEAPON_TYPES, weaponKey } from '../rules/weapons.js';
 /** Tự ném khi gặp yêu thú mạnh. */
 const BOMB = 'phich_lich';
 
-/** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
+/** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivation/index.js. */
 export function createJourney(tools) {
   const { transaction, ensure, addPoints, random, between, pick, read, update, takeItem } = tools;
   const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind, npcs } = tools;
@@ -126,7 +126,7 @@ export function createJourney(tools) {
     ambush: (row, now) => battle(row, pick(Object.entries(config.journey.ambushers)), undefined, now, { ambush: true }),
   };
 
-  /** Đi một chuyến, có thể gặp NPC (event 'npc', xem npcStore.js) nếu không đi cùng ai: { event, lured?, will, ... }, hoặc null nếu không đủ tinh lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
+  /** Đi một chuyến, có thể gặp NPC (event 'npc', xem npcs.js) nếu không đi cùng ai: { event, lured?, will, ... }, hoặc null nếu không đủ tinh lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
   function travel(row, now) {
     if (willOf(row, now).now < config.journey.cost) return null;
     tire(row, config.journey.cost, now);

@@ -55,7 +55,7 @@ const LECTURES = new Set(['rise', 'late']);
 
 /**
  * NPC: tu sĩ tự tu luyện theo tính cách, có giới hạn mỗi ngày, tự qua lại với nhau.
- * Nằm ở bảng riêng nên không lẫn vào bảng xếp hạng, quà và linh khí thế giới. Nhận các hàm chung từ cultivationStore.js.
+ * Nằm ở bảng riêng nên không lẫn vào bảng xếp hạng, quà và linh khí thế giới. Nhận các hàm chung từ cultivation/index.js.
  */
 export function createNpcs({ db, sql, transaction, ensure, random, between, pick, getOption, setOption, dueGuilds, read, update, resetDay, grant, activityRate, gainRate, addPoints, takePoints, stow }) {
   db.exec(SCHEMA);

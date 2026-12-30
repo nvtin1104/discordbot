@@ -222,7 +222,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       await quietly(cultivation.chatted(guildId, userId, channelId, now));
       await quietly(world.settle(now, channelId));
     },
-    /** Gọi khi thành viên tag bot, xem `ask` trong ai.js. */
+    /** Gọi khi thành viên tag bot, xem `ask` trong ai/index.js. */
     asked: (question, now) => quietly(assistant.ask(question, now)),
     /** Gọi mỗi phút với những người đang treo voice, dạng [{ id, rate, talk, live }]. */
     async idled(guildId, people, now = Date.now()) {

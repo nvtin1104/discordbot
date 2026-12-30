@@ -39,7 +39,7 @@ const ADDED_COLUMNS = { model: 'TEXT', spirit: 'INTEGER NOT NULL DEFAULT 0', ski
 /** Độ bền tối đa đã tăng bấy nhiêu lần khi có vũ khí, đồ có từ trước được nhân theo một lần. */
 export const OLD_DURABILITY_RATE = 2;
 
-/** Trang bị và sức chứa của túi. Nhận các hàm chung từ cultivationStore.js. */
+/** Trang bị và sức chứa của túi. Nhận các hàm chung từ cultivation/index.js. */
 export function createGear({ db, sql, transaction, ensure, addPoints, takePoints, random, read, update, addItem, countItem, takeItem }) {
   db.exec(SCHEMA);
   const existing = new Set(sql("SELECT name FROM pragma_table_info('gear')").all().map(({ name }) => name));

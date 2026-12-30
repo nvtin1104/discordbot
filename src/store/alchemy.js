@@ -24,7 +24,7 @@ const OLD_FORMULAS = [
 const PILLS = new Set(REALMS.map(({ pill }) => pill));
 const RANKS = Object.keys(RARITIES);
 
-/** Đan phương và luyện đan. Nhận các hàm chung từ cultivationStore.js. */
+/** Đan phương và luyện đan. Nhận các hàm chung từ cultivation/index.js. */
 export function createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace }) {
   const isNew = !sql("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'formulas'").get();
   db.exec(SCHEMA);

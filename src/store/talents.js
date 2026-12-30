@@ -58,7 +58,7 @@ const SCHEMA = `
 `;
 const KEYS = Object.keys(ELEMENTS);
 
-/** Công pháp, kỹ năng và cơ duyên nhận thể chất, linh căn. Nhận các hàm chung từ cultivationStore.js. */
+/** Công pháp, kỹ năng và cơ duyên nhận thể chất, linh căn. Nhận các hàm chung từ cultivation/index.js. */
 export function createTalents({ db, sql, transaction, ensure, takePoints, random, pick, read, update, stow, countItem, takeItem }) {
   db.exec(SCHEMA);
   const choose = (items) => items[Math.floor(random() * items.length)];

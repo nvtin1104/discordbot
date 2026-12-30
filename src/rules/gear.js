@@ -47,7 +47,7 @@ export const pieceBonus = (row, item) =>
 export const pieceCapacity = (row, item) =>
   Math.round((SLOTS[item.slot].capacity ?? 0) * factor(row, item, GEAR_GRADES[item.grade].capacity));
 
-/** Tổng phần trăm từ trang bị đang mặc. `row.gear` do gearStore.js gắn vào. */
+/** Tổng phần trăm từ trang bị đang mặc. `row.gear` do store/gear.js gắn vào. */
 export const gearBonus = (row, key) => row.gear.reduce((sum, item) => sum + (pieceBonus(row, item)[key] ?? 0), 0);
 export const capacityOf = (row) => config.gear.baseCapacity + row.gear.reduce((sum, item) => sum + pieceCapacity(row, item), 0);
 export const lureCapacity = (row) => config.gear.lures + slotLevel(row, 'dan');
