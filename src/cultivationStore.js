@@ -8,6 +8,7 @@ import { ARMOR, createJourney, tired, willOf } from './journeyStore.js';
 import { createForge } from './forgeStore.js';
 import { createAlchemy } from './alchemyStore.js';
 import { createFurnace } from './furnaceStore.js';
+import { createHeaven } from './heavenStore.js';
 import { createChronicle } from './chronicleStore.js';
 import { createMarket } from './marketStore.js';
 import { INSIGHT_PILLS } from './insight.js';
@@ -246,7 +247,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return born;
   }
   const gainRate = (row, now, source) =>
-    speed(row, now, source) * (getBoost(row.guild_id, now)?.rate ?? 1) * worldRate(getWorld(row.guild_id).level);
+    speed(row, now, source) * (getBoost(row.guild_id, now)?.rate ?? 1) * (omenOf(row.guild_id, now)?.qi ?? 1) * worldRate(getWorld(row.guild_id).level);
   /** Hệ số linh khí của tin nhắn và voice, cảnh giới càng cao càng nhiều. */
   const activityRate = (row, now, source) => gainRate(row, now, source) * config.activity.realmQi ** row.realm;
 
@@ -524,15 +525,17 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   function practice(row, amount, exp, chances, now) {
     resetDay(row, now);
     const sealed = furnace.sealed(row, now);
+    const omen = omenOf(row.guild_id, now);
+    exp *= omen?.exp ?? 1;
     const comprehended = !sealed && progressOf(row).full ? talents.comprehend(row, exp, now) : null;
     const rate = sealed ? 0 : comprehended ? hoardRate(row) : 1;
     const gained = grant(row, Math.round(amount * rate));
     update(row, { active_at: now });
     enroll(row, now);
     if (!sealed) talents.train(row, exp);
-    const luck = find(row, chances.find, now);
+    const luck = find(row, chances.find * (omen?.find ?? 1), now);
     if (luck) luck.offer = tryFortune(row, config.fortune.find, now, { pity: true });
-    const trouble = sealed ? null : woe(row, chances.woe, now);
+    const trouble = sealed || omen?.calm ? null : woe(row, chances.woe, now);
     if (trouble && !trouble.blocked) addMind(row, config.mind.woe);
     const result = {
       ...gained,
@@ -608,6 +611,8 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return { max: false, row, progress, need, has, pill, activities, waiting, paths, focus: focusOf(row, now, joinedAt), loss: breakthroughLoss(row) };
   }
 
+  const heaven = createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate });
+  const { omenOf } = heaven;
   const { enroll, ...events } = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
     grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, luckWeight, addRenown, addMind,
@@ -636,6 +641,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
     methods: {
       ...events,
+      ...heaven.methods,
       ...talents.methods,
       ...gear.methods,
       ...journey.methods,

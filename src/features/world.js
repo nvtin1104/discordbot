@@ -41,6 +41,7 @@ export function createWorld({ store, api, broadcast, heaven }) {
 
     async open(interaction) {
       const { level, qi } = store.getWorld(interaction.guild_id);
+      const omen = store.getOmen(interaction.guild_id, Date.now());
       const { name, speed, qi: start } = worldInfo(level);
       const next = worldInfo(level + 1);
       const progress = [
@@ -63,6 +64,7 @@ export function createWorld({ store, api, broadcast, heaven }) {
               `📜 Năm thứ **${number(store.worldYear(interaction.guild_id, Date.now()))}** kể từ khai thiên, mỗi năm là ${durationText(config.worldLevel.yearDays * 86_400_000)} ngoài đời.`,
               ...progress,
               `Cả máy chủ đang được **+${speed}%** linh khí.`,
+              ...(omen ? [`${omen.emoji} **${omen.name}**: ${omen.text} Kết thúc <t:${Math.ceil(omen.ends_at / 1000)}:R>.`] : []),
               '',
               ...levels,
               `♾️ Sau cấp ${WORLD_LEVELS.length}, thế giới còn lên cấp mãi.`,

@@ -62,7 +62,7 @@ export function resetOnce(storage: DurableObjectStorage): boolean {
 			}
 		}
 		if (tables.has("guild_options")) {
-			sql.exec("DELETE FROM guild_options WHERE name = 'next_drop'"); // lịch sự kiện, không phải cài đặt
+			sql.exec("DELETE FROM guild_options WHERE name IN ('next_drop', 'next_heaven', 'next_npc')"); // lịch sự kiện, không phải cài đặt
 		}
 		for (const [key] of Array.from(kv.list())) {
 			if (!KEEP.has(key)) {

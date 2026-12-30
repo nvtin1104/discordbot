@@ -1,0 +1,23 @@
+{
+  "moTa": "Thiên cơ: kỳ ngộ tặng mọi người đã tu luyện, kể cả khi không hoạt động, và dị tượng ảnh hưởng cả thế giới.",
+  "chuThich": {
+    "settings.minWaitMs": "Chờ ít nhất giữa hai lần, mili giây (2 giờ)",
+    "settings.maxWaitMs": "Chờ nhiều nhất giữa hai lần, mili giây (4 giờ)",
+    "settings.quietMs": "Cả máy chủ không ai hoạt động lâu hơn mức này thì thiên cơ tạm ngưng, mili giây (7 ngày)",
+    "gifts": "Kỳ ngộ tặng ngay. weight: trọng số gặp, chung với omens. minQi, maxQi: linh khí, nhân như khi nhắn tin. minPoints, maxPoints: linh thạch, thêm find.realmBonus ở ky-ngo.json mỗi cảnh giới. items: bốc một loại theo trọng số weight, ai cũng nhận count món",
+    "omens": "Dị tượng kéo dài từ minMs đến maxMs, mỗi lúc chỉ một. qi: hệ số linh khí, find: hệ số tỉ lệ gặp cơ duyên riêng, exp: hệ số thuần thục khi nhắn tin và treo voice, calm: không gặp kiếp nạn"
+  },
+  "settings": { "minWaitMs": 7200000, "maxWaitMs": 14400000, "quietMs": 604800000 },
+  "gifts": {
+    "linh_vu": { "name": "Linh vũ giáng thế", "emoji": "🌧️", "weight": 32, "minQi": 3500, "maxQi": 6500, "text": "Mây ngũ sắc che kín trời, linh vũ rơi khắp nhân gian, thấm vào kinh mạch của mọi tu sĩ." },
+    "thach_vu": { "name": "Mưa linh thạch", "emoji": "💎", "weight": 20, "minPoints": 90, "maxPoints": 170, "text": "Một tòa linh sơn trên chín tầng trời nứt vỡ, linh thạch rơi xuống như mưa." },
+    "ban_dan": { "name": "Tiên nhân ban đan", "emoji": "🧧", "weight": 12, "items": { "hoi_huyet": { "weight": 30, "count": 1 }, "hoi_linh": { "weight": 30, "count": 1 }, "linh_thao": { "weight": 40, "count": 3 } }, "text": "Tiên nhân cưỡi hạc bay ngang, vung tay áo ban phúc cho kẻ hữu tâm hướng đạo." },
+    "phat_loc": { "name": "Thương hội phát lộc", "emoji": "🏮", "weight": 10, "minPoints": 30, "maxPoints": 70, "items": { "huyen_thiet": { "weight": 50, "count": 2 }, "linh_thao": { "weight": 50, "count": 2 } }, "text": "Vạn Bảo thương hội mừng ngày khai trương, gửi quà đến từng động phủ." }
+  },
+  "omens": {
+    "linh_trieu": { "name": "Linh triều dâng", "emoji": "🌊", "weight": 9, "minMs": 3600000, "maxMs": 7200000, "qi": 1.25, "text": "Địa mạch rung chuyển, linh khí cuồn cuộn dâng lên. Mọi linh khí nhận được tăng 25%." },
+    "thien_co": { "name": "Thiên cơ hiển lộ", "emoji": "🔯", "weight": 6, "minMs": 3600000, "maxMs": 7200000, "find": 1.5, "text": "Sao Tử Vi sáng rực giữa ban ngày. Tỉ lệ gặp cơ duyên riêng tăng 50%." },
+    "dao_am": { "name": "Đại đạo minh âm", "emoji": "🔔", "weight": 6, "minMs": 3600000, "maxMs": 7200000, "exp": 1.5, "text": "Tiếng chuông cổ vọng khắp đất trời. Thuần thục khi nhắn tin và treo voice tăng 50%." },
+    "an_hoa": { "name": "Thiên địa an hòa", "emoji": "🕊️", "weight": 5, "minMs": 3600000, "maxMs": 7200000, "calm": true, "text": "Gió yên mây lặng, sát khí tiêu tan. Không ai gặp kiếp nạn." }
+  }
+}

@@ -9,9 +9,9 @@ export const INSIGHT_PILLS = Object.keys(ITEMS).filter((key) => ITEMS[key].use?.
 export const learnBonus = (row) => row.ngo_tinh * config.stats.learn;
 /** Thuần thục sau khi cộng theo ngộ tính. Phần lẻ thành tỉ lệ được thêm 1. */
 export function enlightened(row, exp, random) {
-  const extra = Math.round(exp * learnBonus(row) * 1e6) / 1e6;
-  const whole = Math.floor(extra);
-  return exp + whole + (extra > whole && random() < extra - whole ? 1 : 0);
+  const total = Math.round(exp * (1 + learnBonus(row)) * 1e6) / 1e6;
+  const whole = Math.floor(total);
+  return whole + (total > whole && random() < total - whole ? 1 : 0);
 }
 
 /** Số viên đã dùng của các loại đan ngộ tính. */

@@ -300,6 +300,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     const gains = `+${person.dao_speed}% tốc độ, +${person.dao_hp}% HP, +${person.dao_attack}% công, +${person.dao_defense}% thủ`;
     const will = willOf(person, now);
     const boost = store.getBoost(guildId, now);
+    const omen = store.getOmen(guildId, now);
     const { level } = store.getWorld(guildId);
     const buffs = [...activeBuffs(person, now), battlePill(person, now), formation(person, now)].filter(Boolean).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
     const { yesterday } = attendanceDays(now);
@@ -317,7 +318,7 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
         { name: 'Công pháp', value: `${techniqueLabel(person.technique)} cấp ${levelOf(person.technique_exp)}\nKỹ năng: ${person.skills.map(({ key, level }) => `${skillLabel(key)} ${level}`).join(', ')}`, inline: true },
         { name: 'Trang bị', value: person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`).join('\n') || 'Không mặc gì', inline: true },
         { name: 'Tinh lực', value: `${will.now}/${will.max}`, inline: true },
-        { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1) * worldRate(level)), inline: true },
+        { name: 'Tốc độ tu luyện', value: percent(speed(person, now) * (boost?.rate ?? 1) * (omen?.qi ?? 1) * worldRate(level)), inline: true },
         { name: 'Thế giới', value: `Cấp ${level}: ${worldInfo(level).name} (+${worldInfo(level).speed}% linh khí)`, inline: true },
         { name: 'Chuỗi điểm danh', value: `${number(streak)} ngày`, inline: true },
         { name: 'Điểm tiềm năng', value: number(person.potential), inline: true },
@@ -332,7 +333,9 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
         { name: 'Chỉ số', value: stats.join('\n'), inline: true },
         { name: 'Căn cơ', value: [...(foundations.length ? foundations : ['Chưa Trúc Cơ']), gains].join('\n'), inline: true },
         ...(person.powers.length ? [{ name: 'Thần thông', value: person.powers.map(powerLabel).join('\n') }] : []),
-        ...(boost ? [{ name: 'Sự kiện', value: `🎊 Linh khí ${times(boost.rate)}, hết ${time(boost.ends_at)}` }] : []),
+        ...(boost || omen
+          ? [{ name: 'Sự kiện', value: [boost && `🎊 Linh khí ${times(boost.rate)}, hết ${time(boost.ends_at)}`, omen && `${omen.emoji} ${omen.name}, hết ${time(omen.ends_at)}`].filter(Boolean).join('\n') }]
+          : []),
         ...(buffs.length ? [{ name: 'Đan đang có tác dụng', value: buffs.join('\n') }] : []),
         ...(debuffs.length ? [{ name: 'Trạng thái xấu', value: debuffs.join('\n') }] : []),
       ],

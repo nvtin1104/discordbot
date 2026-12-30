@@ -1736,6 +1736,7 @@ test('cơ duyên chung: thả ở kênh đang chat, người đang hoạt độn
   t.after(() => void (config.drop.weight = weight));
   const { store, features, sent, press } = make();
   store.setChannel(G, 'bot');
+  for (const name of ['next_heaven', 'next_npc']) store.setOption(G, name, NOW + 10_000 * DAY); // chỉ thử sự kiện nhóm
   await features.chatted(G, U, 'chat', NOW); // chỉ hẹn giờ
   assert.equal(sent.length, 0);
   const later = Date.now() + config.world.maxWaitMs;
