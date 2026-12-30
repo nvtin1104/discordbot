@@ -1,15 +1,23 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
+import { bondLevel, bondText, npcName } from '../npc.js';
 import { GENDERS, natureLines } from '../personality.js';
 import { button, row } from './api.js';
 
 const EPHEMERAL = 64;
+const MAX_FRIENDS = 5;
 
 /** Trang riêng: tính cách, giới tính và các lựa chọn tự động. */
 export function createNature({ store, api }) {
   function view(guildId, userId) {
     const person = store.nature(guildId, userId, Date.now());
     const { trade } = config.personality;
+    const friends = store
+      .acquaintances(guildId, userId)
+      .filter(({ bond }) => bond.partner || bondLevel(bond.points) > 0)
+      .slice(0, MAX_FRIENDS)
+      .map(({ npc, bond }) => `${npcName(npc)} ${bondText(bond)}`)
+      .join(', ');
     return {
       embeds: [
         {
@@ -23,6 +31,7 @@ export function createNature({ store, api }) {
             `Giới tính: **${GENDERS[person.gioi_tinh].emoji} ${GENDERS[person.gioi_tinh].name}** (chỉ đổi cách xưng hô)`,
             `Tự mua bán: **${person.trade_off ? 'tắt' : 'bật'}**. Khi bật, còn ${durationText(trade.dealMs)} mà bạn chưa quyết thì tự mua hàng của thương nhân nếu hợp giá, và tự trả giá ở ${durationText(trade.auctionMs)} cuối phiên đấu giá.${person.trade_off ? '' : ` Hôm nay còn được tự tiêu **${number(person.auto_budget)} linh thạch** (tối đa ${trade.share * 100}% số có lúc đầu ngày).`}`,
             `Lời mời song tu: **${person.songtu_off ? 'từ chối hết' : 'nhận'}**`,
+            `\nNPC thân thiết: ${friends || 'chưa có, dùng `/npc` để làm quen'}`,
           ].join('\n'),
         },
       ],

@@ -2,6 +2,7 @@ import { fight, fighter, monster } from './combat.js';
 import { config } from './config.js';
 import { LURES, SLOTS } from './gear.js';
 import { ITEMS, oreKey, oreWeights } from './items.js';
+import { BOND } from './npc.js';
 import { luckOf } from './physiques.js';
 import { dread, outcomesFor } from './personality.js';
 import { luckRate } from './renown.js';
@@ -36,15 +37,22 @@ export const fleeChance = (row, kind, now) => {
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivationStore.js. */
 export function createJourney(tools) {
   const { transaction, ensure, addPoints, random, between, pick, read, update, takeItem } = tools;
-  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind, npcs } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
+  /** Người ra trận, mạnh hơn khi có NPC đồng hành (`row.companion`, chỉ có trong một chuyến). */
+  function warrior(row, now) {
+    const me = battler(row, now);
+    if (!row.companion) return me;
+    const rate = 1 + BOND.company.boost;
+    return { ...me, hp: Math.round(me.hp * rate), attack: Math.round(me.attack * rate) };
+  }
 
   /** Có nên đánh không: thử một trận không may rủi, mọi xúc xắc ở mức trung bình. Tính cách làm yêu thú trông yếu hơn hoặc mạnh hơn. */
   function promising(row, kind, now) {
     const average = () => 0.5;
     const enemy = monster(row, kind, average);
     const fear = dread(row);
-    return fight(battler(row, now), { ...enemy, hp: enemy.hp * fear, attack: enemy.attack * fear }, average).win;
+    return fight(warrior(row, now), { ...enemy, hp: enemy.hp * fear, attack: enemy.attack * fear }, average).win;
   }
 
   const tire = (row, amount, now) => update(row, tired(row, amount, now));
@@ -70,7 +78,7 @@ export function createJourney(tools) {
   function battle(row, kind, name, now, { surprised = false, ambush = false } = {}) {
     const { kinds, ambushAttack, lostWill, gearWear, gearWearLost } = config.journey;
     const prize = kinds[kind];
-    const me = { ...battler(row, now), delay: surprised || ambush ? 1 : 0 };
+    const me = { ...warrior(row, now), delay: surprised || ambush ? 1 : 0 };
     const enemy = monster(row, kind, random, name);
     if (ambush) enemy.attack = Math.round(enemy.attack * ambushAttack);
     const bombed = kind !== 'thuong' && takeItem(...owner(row), BOMB);
@@ -141,16 +149,20 @@ export function createJourney(tools) {
     ambush: (row, now) => battle(row, pick(Object.entries(config.journey.ambushers)), undefined, now, { ambush: true }),
   };
 
-  /** Đi một chuyến: { event, lured?, will, ... }, hoặc null nếu không đủ tinh lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
+  /** Đi một chuyến, có thể gặp NPC (event 'npc', xem npcStore.js) nếu không đi cùng ai: { event, lured?, will, ... }, hoặc null nếu không đủ tinh lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
   function travel(row, now) {
     if (willOf(row, now).now < config.journey.cost) return null;
     tire(row, config.journey.cost, now);
+    row.companion = npcs.companionOf(row);
+    const met = row.lure_count || row.companion ? null : npcs.meet(row, now);
+    if (met) return { event: 'npc', ...met, will: willOf(row, now) };
     const lured = row.lure_count ? LURES[row.lure] : undefined;
     const event = lured ? 'beast' : pick(Object.entries(outcomesFor(row, { ...config.journey.outcomes, merchant: config.journey.outcomes.merchant * luckRate(row) })));
     if (lured) update(row, { lure_count: row.lure_count - 1, lure: row.lure_count > 1 ? row.lure : 0 });
     const kind = lured && Object.keys(config.journey.kinds).find((key) => config.journey.kinds[key].lure === lured);
     const result = events[event](row, now, kind);
-    return { event, lured, ...result, will: willOf(row, now) };
+    if (row.companion) npcs.travelled(row.companion, row);
+    return { event, lured, ...result, companion: row.companion, will: willOf(row, now) };
   }
   const start = (guildId, userId) => {
     ensure(guildId, userId);

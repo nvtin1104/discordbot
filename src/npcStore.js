@@ -1,6 +1,8 @@
 import { vietnamDay } from './attendance.js';
 import { natureOf, rollTraits } from './personality.js';
-import { BOND, NAMES, NPC, affinity } from './npc.js';
+import { fight, fighter } from './combat.js';
+import { config } from './config.js';
+import { BOND, MEET, NAMES, NPC, affinity, bondLevel, giftPrice, npcFighter } from './npc.js';
 import { REALMS, realmCost, tierFromQi } from './realms.js';
 
 const SCHEMA = `
@@ -38,6 +40,13 @@ const SCHEMA = `
     times INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (npc_id, user_id)
   );
+  CREATE TABLE IF NOT EXISTS user_bonds (
+    guild_id TEXT NOT NULL,
+    first TEXT NOT NULL,
+    second TEXT NOT NULL,
+    points INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, first, second)
+  );
 `;
 const TOP_REALM = REALMS.length - 1;
 const TIE_LIMIT = 100;
@@ -46,7 +55,7 @@ const TIE_LIMIT = 100;
  * NPC: tu sĩ tự tu luyện theo tính cách, có giới hạn mỗi ngày, tự qua lại với nhau.
  * Nằm ở bảng riêng nên không lẫn vào bảng xếp hạng, quà và linh khí thế giới. Nhận các hàm chung từ cultivationStore.js.
  */
-export function createNpcs({ db, sql, transaction, random, between, pick, getOption, setOption, dueGuilds }) {
+export function createNpcs({ db, sql, transaction, ensure, random, between, pick, getOption, setOption, dueGuilds, read, update, resetDay, grant, activityRate, gainRate, addPoints, takePoints, stow }) {
   db.exec(SCHEMA);
 
   const save = (npc, changes) => {
@@ -213,8 +222,135 @@ export function createNpcs({ db, sql, transaction, random, between, pick, getOpt
       .filter(({ points, lover }) => lover || points >= NPC.tie.friend || points <= NPC.tie.foe)
       .map(({ first, second, points, lover }) => ({ npc: sql('SELECT * FROM npcs WHERE id = ?').get(first === npc.id ? second : first), points, lover }));
 
+  /** Điểm tương tác của một người chơi với một NPC: { points, partner, trips, day, times }. */
+  const bondOf = (npc, userId) =>
+    sql('SELECT points, partner, trips, day, times FROM npc_bonds WHERE npc_id = ? AND user_id = ?').get(npc.id, userId) ?? { points: 0, partner: 0, trips: 0, day: '', times: 0 };
+  function saveBond(npc, userId, changes) {
+    const { points, partner, trips, day, times } = { ...bondOf(npc, userId), ...changes };
+    const next = { points: Math.max(BOND.min, points), partner, trips, day, times };
+    sql(`
+      INSERT INTO npc_bonds (guild_id, npc_id, user_id, points, partner, trips, day, times) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (npc_id, user_id) DO UPDATE SET points = excluded.points, partner = excluded.partner, trips = excluded.trips, day = excluded.day, times = excluded.times
+    `).run(npc.guild_id, npc.id, userId, next.points, partner, trips, day, times);
+    return next;
+  }
+  const addBond = (npc, userId, points) => saveBond(npc, userId, { points: bondOf(npc, userId).points + points });
+
+  /** NPC đang đồng hành với người này, hoặc null. */
+  function companionOf(row) {
+    const npc = sql('SELECT n.*, b.trips FROM npc_bonds b JOIN npcs n ON n.id = b.npc_id WHERE b.guild_id = ? AND b.user_id = ? AND b.trips > 0 AND n.left_at = 0 LIMIT 1').get(row.guild_id, row.user_id);
+    return npc ?? null;
+  }
+  /** Xong một chuyến đi cùng. */
+  const travelled = (npc, row) => saveBond(npc, row.user_id, { trips: npc.trips - 1, points: bondOf(npc, row.user_id).points + BOND.company.trip });
+
+  /** Chuyện xảy ra khi gặp NPC trên đường. Tính cách hai bên quyết định: { what, npc, change, bond, item?, count?, grant?, win?, points? }. */
+  const encounters = {
+    befriend: () => ({}),
+    quarrel: () => ({}),
+    trade(row) {
+      const item = pick(Object.entries(MEET.items));
+      return { item, count: stow(row, item, 2) };
+    },
+    rescue(row) {
+      const item = pick(Object.entries(MEET.items));
+      return { item, count: stow(row, item, 1) };
+    },
+    teach: (row, npc, now) => ({ grant: grant(row, Math.round(MEET.teachQi * gainRate(row, now))) }),
+    spar(row, npc, now) {
+      const { win } = fight(fighter(row, now), npcFighter(npc), random);
+      if (!win) return { win };
+      const { min, max } = MEET.sparPoints;
+      const points = Math.round(between(min, max) * (1 + row.realm * config.find.realmBonus));
+      addPoints(row.guild_id, row.user_id, points, `Thắng ${npc.name} tỉ thí`);
+      return { win, points };
+    },
+  };
+
+  /** Có thể gặp một NPC khi đang lịch luyện, người quen dễ gặp hơn. Null nếu không gặp. */
+  function meet(row, now) {
+    if (!MEET.chance || random() >= MEET.chance * Math.max(0.3, 1 + natureOf(row).warmth * MEET.warmth)) return null;
+    const npc = pick(living(row.guild_id).map((one) => [one, 1 + bondLevel(bondOf(one, row.user_id).points)]));
+    const [mine, theirs] = [natureOf(row), natureOf(npc)];
+    const what = pick(
+      Object.entries(MEET.outcomes).map(([key, weight]) => [key, weight * Math.max(0.2, 1 + Object.entries(MEET.traits[key]).reduce((sum, [axis, rate]) => sum + ((mine[axis] + theirs[axis]) / 2) * rate, 0))]),
+    );
+    const result = encounters[what](row, npc, now);
+    // Hợp tính thì thân nhanh hơn, xung đột thì đỡ giận hơn.
+    const liking = affinity(row, npc);
+    const change = Math.round(MEET.bond[what] * (MEET.bond[what] > 0 ? 0.5 + liking : 1.5 - liking));
+    return { what, npc, change, bond: addBond(npc, row.user_id, change), ...result };
+  }
+
+  /** Song tu: linh khí nhân như khi nhắn tin. */
+  const dualGain = (row, rate, now) => {
+    update(row, { dual_today: row.dual_today + 1 });
+    return grant(row, Math.round(BOND.dual.qi * activityRate(row, now) * rate));
+  };
+
+  /** Các việc người chơi làm với NPC. Trả về { status, ... }, chỉ 'ok' mới tính lượt. */
+  const deeds = {
+    talk(row, npc) {
+      const { min, max } = BOND.talk;
+      return { status: 'ok', change: Math.max(1, Math.round(between(min, max) * (0.5 + affinity(row, npc)))), line: random() };
+    },
+    gift(row, npc) {
+      const price = giftPrice(npc);
+      if (!takePoints(row.guild_id, row.user_id, price, `Tặng quà ${npc.name}`)) return { status: 'poor', price };
+      return { status: 'ok', price, change: between(BOND.gift.min, BOND.gift.max) };
+    },
+    invite(row, npc, bond) {
+      const { level, trips } = BOND.company;
+      if (!bond.partner && bondLevel(bond.points) < level) return { status: 'low', level };
+      if (bond.trips) return { status: 'with' };
+      sql('UPDATE npc_bonds SET trips = 0 WHERE guild_id = ? AND user_id = ?').run(row.guild_id, row.user_id);
+      return { status: 'ok', change: 0, trips };
+    },
+    dual(row, npc, bond, now) {
+      const { level, perDay, points, partner } = BOND.dual;
+      if (!bond.partner && bondLevel(bond.points) < level) return { status: 'low', level };
+      if (row.dual_today >= perDay) return { status: 'done' };
+      gain(npc, 2);
+      return { status: 'ok', change: points, grant: dualGain(row, bond.partner ? partner : 1, now) };
+    },
+    /** Kết đạo lữ: mỗi người một đạo lữ, NPC đã có đôi thì không nhận lời. */
+    vow(row, npc, bond) {
+      if (bond.partner) return { status: 'already' };
+      if (bond.points < BOND.partner) return { status: 'far' };
+      if (sql('SELECT 1 AS found FROM npc_bonds WHERE guild_id = ? AND user_id = ? AND partner = 1 LIMIT 1').get(row.guild_id, row.user_id)) return { status: 'have' };
+      if (attached(npc)) return { status: 'taken' };
+      return { status: 'ok', change: 0, partner: 1 };
+    },
+    /** Chia tay: trở về mức bằng hữu. */
+    part(row, npc, bond) {
+      if (!bond.partner) return { status: 'none' };
+      return { status: 'ok', change: BOND.levels[BOND.company.level].points - bond.points, partner: 0 };
+    },
+  };
+  /** Chia tay không tốn lượt. */
+  const FREE = new Set(['part']);
+
+  const start = (guildId, userId, now) => {
+    ensure(guildId, userId);
+    const row = read(guildId, userId);
+    resetDay(row, now);
+    return row;
+  };
+  const find = (guildId, id) => sql('SELECT * FROM npcs WHERE id = ? AND guild_id = ? AND left_at = 0').get(id, guildId);
+  const pairOfUsers = (a, b) => (a < b ? [a, b] : [b, a]);
+  const closeness = (guildId, a, b) => sql('SELECT points FROM user_bonds WHERE guild_id = ? AND first = ? AND second = ?').get(guildId, ...pairOfUsers(a, b))?.points ?? 0;
+  /** Có song tu được không, `people` là người mời và người được mời. */
+  function checkPair([from, to]) {
+    if (to.songtu_off) return { status: 'off' };
+    const done = [from, to].find((row) => row.dual_today >= BOND.dual.perDay);
+    return done ? { status: 'done', userId: done.user_id } : { status: 'ok' };
+  }
+
   return {
     living,
+    companionOf,
+    travelled,
+    meet,
     methods: {
       /**
        * Cho NPC của các máy chủ đã đến giờ hoạt động một lượt. Trả về các chuyện lớn { guildId, kind, npc, other?, told }.
@@ -229,7 +365,66 @@ export function createNpcs({ db, sql, transaction, random, between, pick, getOpt
         }),
       /** Mọi NPC đang có mặt, mạnh nhất trước. */
       npcs: (guildId) => transaction(() => living(guildId)),
+      /** Mọi NPC kèm quan hệ với người này, thân nhất trước: [{ npc, bond }]. */
+      acquaintances: (guildId, userId) =>
+        transaction(() =>
+          living(guildId)
+            .map((npc) => ({ npc, bond: bondOf(npc, userId) }))
+            .sort((a, b) => b.bond.partner - a.bond.partner || b.bond.points - a.bond.points),
+        ),
+      /** Một NPC: { npc, bond, ties, used, total, dual }, hoặc null nếu đã rời đi. `used`, `total`: lượt đã dùng hôm nay với NPC này và với mọi NPC. */
+      npcInfo: (guildId, userId, id, now) =>
+        transaction(() => {
+          const npc = find(guildId, id);
+          if (!npc) return null;
+          const row = start(guildId, userId, now);
+          const bond = bondOf(npc, userId);
+          return { npc, bond, ties: tiesOf(npc), used: bond.day === vietnamDay(now) ? bond.times : 0, total: row.npc_today, dual: row.dual_today };
+        }),
+
+      /**
+       * Người chơi làm một việc với NPC, xem `deeds`. Kết quả { status, npc, change, bond, ... }.
+       * status: ok, gone (đã rời đi), tired (hết lượt với NPC này), limit (hết lượt hôm nay), hoặc lý do riêng của từng việc.
+       */
+      befriend: (guildId, userId, id, deed, now) =>
+        transaction(() => {
+          const npc = find(guildId, id);
+          if (!npc) return { status: 'gone' };
+          const row = start(guildId, userId, now);
+          const bond = bondOf(npc, userId);
+          const today = vietnamDay(now);
+          const used = bond.day === today ? bond.times : 0;
+          const free = FREE.has(deed);
+          if (!free && used >= BOND.perNpc) return { status: 'tired', npc };
+          if (!free && row.npc_today >= BOND.perDay) return { status: 'limit', npc };
+          const result = deeds[deed](row, npc, bond, now);
+          if (result.status !== 'ok') return { ...result, npc };
+          if (!free) update(row, { npc_today: row.npc_today + 1 });
+          const next = saveBond(npc, userId, {
+            points: bond.points + result.change,
+            partner: result.partner ?? bond.partner,
+            ...(result.trips && { trips: result.trips }),
+            ...(!free && { day: today, times: used + 1 }),
+          });
+          return { ...result, npc, bond: next, levelUp: result.change > 0 && bondLevel(next.points) > bondLevel(bond.points) };
+        }),
+
+      /** Điểm tương tác giữa hai người chơi. */
+      closeness,
+      /** Có mời được không: { status: 'ok' | 'off' (người được mời từ chối hết) | 'done' (kèm userId của người đã song tu hôm nay) }. */
+      canPair: (guildId, from, to, now) => transaction(() => checkPair([from, to].map((userId) => start(guildId, userId, now)))),
+      /** Hai người chơi song tu, chỉ gọi khi người được mời đã đồng ý: như canPair, 'ok' thì kèm { grants: [linh khí người mời, người được mời], points }. */
+      pair: (guildId, from, to, now) =>
+        transaction(() => {
+          const people = [from, to].map((userId) => start(guildId, userId, now));
+          const check = checkPair(people);
+          if (check.status !== 'ok') return check;
+          const { closeStep, closeMax, points: more } = BOND.dual;
+          const rate = 1 + Math.min(closeness(guildId, from, to) * closeStep, closeMax);
+          const grants = people.map((row) => dualGain(row, rate, now));
+          sql('INSERT INTO user_bonds (guild_id, first, second, points) VALUES (?, ?, ?, ?) ON CONFLICT (guild_id, first, second) DO UPDATE SET points = points + excluded.points').run(guildId, ...pairOfUsers(from, to), more);
+          return { status: 'ok', grants, points: closeness(guildId, from, to), change: more };
+        }),
     },
-    tiesOf,
   };
 }

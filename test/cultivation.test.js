@@ -11,6 +11,7 @@ import { oddsText } from '../src/features/combat.js';
 import { FORMULAS, brewChance } from '../src/alchemy.js';
 import { AIDS, BLUEPRINTS, RICH, aidBit, forgeGrades, planOf } from '../src/forge.js';
 import { WEAPONS, spiritSkill } from '../src/weapons.js';
+import { MEET } from '../src/npc.js';
 import { ITEMS, ORES, oreKeys, oreWeights } from '../src/items.js';
 import { LURES, SLOTS, capacityOf, gearCost, maxDurability } from '../src/gear.js';
 import { willOf } from '../src/journeyStore.js';
@@ -33,6 +34,7 @@ const NOW = Date.parse('2026-01-01T05:00:00Z');
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 const JOINED = NOW - 1000 * DAY;
+MEET.chance = 0;
 config.personality.enabled = false; // xúc xắc ở đây tính theo người trung tính, tính cách có test riêng
 
 /** Store với bộ sinh ngẫu nhiên điều khiển được. Mặc định 0,5: không nhặt được gì, đột phá đầu thành công. */

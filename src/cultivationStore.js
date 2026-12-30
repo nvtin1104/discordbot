@@ -147,6 +147,8 @@ const ADDED_COLUMNS = [
   'slot_dai', 'slot_ngoc', 'tran', 'tran_until',
   // Tính cách chính, phụ và giới tính (xem personality.js), 0 là chưa có hoặc ẩn. Số linh thạch còn được tự tiêu hôm nay.
   'tinh_cach', 'tinh_cach_phu', 'gioi_tinh', 'trade_off', 'songtu_off', 'auto_budget',
+  // Số lượt đã tương tác với NPC và số lần song tu hôm nay.
+  'npc_today', 'dual_today',
   // Số viên đã dùng cả đời của từng loại đan ngộ tính.
   ...INSIGHT_PILLS,
 ];
@@ -344,7 +346,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     if (row.day === day) return;
     const points = sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(row.guild_id, row.user_id)?.points ?? 0;
     const budget = Math.floor(points * config.personality.trade.share);
-    update(row, { auto_budget: budget, day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0, spars_today: 0 });
+    update(row, { auto_budget: budget, day, pills_today: 0, finds_today: 0, will_pills: 0, woes_today: 0, lost_today: 0, earned_today: 0, spars_today: 0, npc_today: 0, dual_today: 0 });
   }
 
   const countItem = (guildId, userId, item) =>
@@ -621,7 +623,10 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
 
   const heaven = createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate });
   const { omenOf } = heaven;
-  const npcs = createNpcs({ db, sql, transaction, random, between, pick, getOption, setOption, dueGuilds: heaven.dueGuilds });
+  const npcs = createNpcs({
+    db, sql, transaction, ensure, random, between, pick, getOption, setOption, dueGuilds: heaven.dueGuilds,
+    read, update, resetDay, grant, activityRate, gainRate, addPoints, takePoints, stow: gear.stow,
+  });
   const { enroll, ...events } = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
     grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, luckWeight, addRenown, addMind,
@@ -637,7 +642,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   const journey = createJourney({
     db, sql, transaction, ensure, addPoints, random, between, pick, read, update, takeItem,
     grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, addRenown, addMind,
-    readFormula: alchemy.readFormula, readBlueprint: forge.readBlueprint, market, sealed: furnace.sealed,
+    readFormula: alchemy.readFormula, readBlueprint: forge.readBlueprint, market, sealed: furnace.sealed, npcs,
   });
 
   return {

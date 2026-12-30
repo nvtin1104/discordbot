@@ -89,3 +89,129 @@ test('NPC: máy chủ vắng lâu thì nghỉ', () => {
   store.tickNpcs(NOW + NPC.quietMs + DAY);
   assert.equal(db.prepare('SELECT COUNT(*) AS count FROM npcs WHERE acts_today > 0').get().count, 0);
 });
+
+/** Đặt điểm tương tác giữa người chơi `a` và một NPC. */
+const bond = (db, npc, points, partner = 0) =>
+  db.prepare("INSERT OR REPLACE INTO npc_bonds (guild_id, npc_id, user_id, points, partner) VALUES (?, ?, 'a', ?, ?)").run(G, npc.id, points, partner);
+
+test('NPC với người chơi: trò chuyện, tặng quà, giới hạn lượt mỗi ngày', () => {
+  const { store } = make();
+  const [npc, other] = store.npcs(G);
+  assert.equal(store.befriend(G, 'a', npc.id, 'gift', NOW).status, 'poor');
+  const talk = store.befriend(G, 'a', npc.id, 'talk', NOW);
+  assert.ok(talk.status === 'ok' && talk.bond.points > 0);
+  assert.equal(store.befriend(G, 'a', npc.id, 'invite', NOW).status, 'low');
+  assert.equal(store.befriend(G, 'a', npc.id, 'dual', NOW).status, 'low');
+  assert.equal(store.befriend(G, 'a', npc.id, 'vow', NOW).status, 'far');
+  for (let i = 1; i < BOND.perNpc; i += 1) assert.equal(store.befriend(G, 'a', npc.id, 'talk', NOW).status, 'ok');
+  assert.equal(store.befriend(G, 'a', npc.id, 'talk', NOW).status, 'tired');
+  assert.equal(store.befriend(G, 'a', other.id, 'talk', NOW).status, 'ok');
+  assert.equal(store.befriend(G, 'a', npc.id, 'talk', NOW + DAY).status, 'ok');
+  assert.equal(store.befriend('khac', 'a', npc.id, 'talk', NOW).status, 'gone'); // NPC của máy chủ khác
+  const all = store.npcs(G);
+  let ok = 0;
+  for (const one of all) for (let i = 0; i < BOND.perNpc; i += 1) ok += store.befriend(G, 'a', one.id, 'talk', NOW + 2 * DAY).status === 'ok';
+  assert.equal(ok, BOND.perDay);
+});
+
+test('đồng hành: đi đủ số chuyến rồi thôi', () => {
+  const { store, db } = make();
+  const [npc] = store.npcs(G);
+  bond(db, npc, BOND.levels[2].points);
+  assert.equal(store.befriend(G, 'a', npc.id, 'invite', NOW).status, 'ok');
+  assert.equal(store.befriend(G, 'a', npc.id, 'invite', NOW).status, 'with');
+  for (let i = 0; i < BOND.company.trips; i += 1) {
+    const trip = store.roam(G, 'a', NOW + i * DAY);
+    assert.equal(trip.companion.id, npc.id);
+    assert.notEqual(trip.event, 'npc');
+  }
+  assert.equal(store.npcInfo(G, 'a', npc.id, NOW).bond.trips, 0);
+  assert.equal(store.roam(G, 'a', NOW + 9 * DAY).companion ?? null, null);
+});
+
+test('song tu với NPC: cần Tri kỷ, mỗi ngày một lần, đạo lữ được nhiều hơn', () => {
+  const { store, db } = make();
+  const [npc] = store.npcs(G);
+  bond(db, npc, BOND.levels[3].points);
+  const qi = store.getCultivator(G, 'a').qi;
+  const first = store.befriend(G, 'a', npc.id, 'dual', NOW);
+  assert.equal(first.status, 'ok');
+  assert.equal(store.getCultivator(G, 'a').qi, qi + first.grant.amount);
+  assert.equal(store.befriend(G, 'a', npc.id, 'dual', NOW).status, 'done');
+  bond(db, npc, BOND.partner, 1);
+  const second = store.befriend(G, 'a', npc.id, 'dual', NOW + DAY);
+  assert.ok(second.grant.amount > first.grant.amount);
+});
+
+test('đạo lữ: phải xác nhận, mỗi người một đạo lữ, giữ chân được NPC, chia tay được', async () => {
+  const { store, db, press } = make();
+  const [npc, other] = store.npcs(G);
+  bond(db, npc, BOND.partner);
+  bond(db, other, BOND.partner);
+  assert.match(await press('a', `npc:askvow:${npc.id}`), /Xác nhận/);
+  assert.equal(store.npcInfo(G, 'a', npc.id, NOW).bond.partner, 0);
+  assert.match(await press('a', `npc:vow:${npc.id}`), /kết thành đạo lữ/);
+  assert.equal(store.npcInfo(G, 'a', npc.id, NOW).bond.partner, 1);
+  assert.equal(store.befriend(G, 'a', other.id, 'vow', NOW + DAY).status, 'have');
+  assert.equal(store.befriend(G, 'a', npc.id, 'part', NOW).bond.partner, 0);
+});
+
+test('song tu giữa người chơi: người kia phải đồng ý, mỗi ngày một lần, từ chối được', async () => {
+  const { store, run, press, sent } = make();
+  store.idle(G, 'b', 1, Date.now());
+  const options = [{ name: 'daohuu', value: 'b' }];
+  const invite = async () => /songtu:yes:[^"\\]+/.exec(await run('a', 'songtu', options))?.[0];
+  const customId = await invite();
+  const qi = (user) => store.getCultivator(G, user).qi;
+  const before = [qi('a'), qi('b')];
+  assert.match(await press('a', customId), /không dành cho bạn/);
+  assert.match(await press('c', customId), /không dành cho bạn/);
+  assert.deepEqual([qi('a'), qi('b')], before);
+  assert.match(await press('b', customId), /Điểm tương tác \+/);
+  assert.ok(qi('a') > before[0] && qi('b') > before[1]);
+  const after = [qi('a'), qi('b')];
+  assert.match(await press('b', customId), /đã song tu rồi/);
+  assert.deepEqual([qi('a'), qi('b')], after);
+  assert.equal(store.closeness(G, 'b', 'a'), BOND.dual.points);
+  assert.match(await run('a', 'songtu', [{ name: 'daohuu', value: 'a' }]), /thành viên khác/);
+  store.setNature(G, 'd', 'songtu_off', 1);
+  assert.match(await run('c', 'songtu', [{ name: 'daohuu', value: 'd' }]), /không nhận lời mời/);
+  assert.match(await press('b', `songtu:yes:a:b:${Date.now() - 1}`), /hết hạn/);
+  assert.ok(sent.length);
+});
+
+test('lịch luyện gặp NPC: mọi chuyện đều kể được, đổi điểm tương tác', async () => {
+  const { chance } = MEET;
+  MEET.chance = 100;
+  try {
+    const { store, db, features, sent } = make(3);
+    store.setChannel(G, 'c');
+    const seen = new Set();
+    for (let i = 0; i < 80; i += 1) {
+      const trip = store.roam(G, 'a', NOW + i * DAY);
+      assert.equal(trip.event, 'npc');
+      assert.ok(trip.change !== 0);
+      seen.add(trip.what);
+    }
+    assert.equal(seen.size, Object.keys(MEET.outcomes).length);
+    assert.ok(db.prepare('SELECT MIN(points) AS low FROM npc_bonds').get().low >= BOND.min);
+    for (let i = 0; i < 200; i += 1) await features.idled(G, [{ id: 'a', rate: 1 }], NOW + (100 + i) * DAY);
+    assert.ok(sent.some(({ body }) => body.includes('Hữu duyên thiên lý')));
+    assert.ok(!sent.some(({ body }) => /undefined|NaN/.test(body)));
+  } finally {
+    MEET.chance = chance;
+  }
+});
+
+test('/npc: mở danh sách, xem và bấm mọi nút đều được', async () => {
+  const { store, db, run, press } = make();
+  assert.match(await run('a', 'npc'), /Tu sĩ trong vùng/);
+  const [npc] = store.npcs(G);
+  bond(db, npc, BOND.partner);
+  assert.ok((await press('a', 'npc:pick', [String(npc.id)])).includes(npc.name));
+  store.adjust(G, 'a', 100_000);
+  for (const deed of ['talk', 'gift', 'invite']) assert.match(await press('a', `npc:${deed}:${npc.id}`), /[💬🎁🧭]/u);
+  assert.match(await press('a', `npc:talk:${npc.id}`), /mai hãy quay lại/);
+  assert.match(await press('a', 'npc:view:999999'), /đã rời khỏi/);
+  assert.match(await press('a', 'hoso:tinhcach'), /NPC thân thiết/);
+});

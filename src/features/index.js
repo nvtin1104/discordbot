@@ -19,6 +19,7 @@ import { createSetup, isAdmin } from './setup.js';
 import { createShop } from './shop.js';
 import { createSkills } from './skills.js';
 import { createTechniques } from './techniques.js';
+import { createPairing } from './pairing.js';
 import { createWorld } from './world.js';
 
 export { createApi } from './api.js';
@@ -52,7 +53,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
   const nature = createNature({ store, api });
   const omens = createOmens({ store, channels, heaven });
-  const npcs = createNpcs({ store, channels, heaven });
+  const npcs = createNpcs({ store, api, channels, heaven, report: cultivation.report });
+  const pairing = createPairing({ store, api, heaven, report: cultivation.report });
   const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });
   const techniques = createTechniques({ store, api });
@@ -89,6 +91,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     dotpha: cultivation.breakthroughInfo,
     trangbi: gear.open,
     tithi: combat.challenge,
+    npc: npcs.open,
+    songtu: pairing.invite,
     congphap: techniques.open,
     kynang: skills.open,
     cuahang: shop.open,
@@ -118,6 +122,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     hoso: (interaction, [, page]) => profilePages[page](interaction),
     stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
     tinhcach: (interaction, [, action, value]) => nature.act(interaction, action, value),
+    npc: (interaction, [, action, id]) => npcs.act(interaction, action, id),
+    songtu: (interaction, [, action, ...rest]) => pairing.answer(interaction, action, ...rest),
     drop: (interaction, [, , id]) => cultivation.joinEvent(interaction, id),
     offer: (interaction, [, action, id, index]) => cultivation.answerOffer(interaction, action, id, index),
     linhcan: (interaction, [, action, ...rest]) => roots.act(interaction, action, ...rest),

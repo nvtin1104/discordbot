@@ -7,11 +7,11 @@ export const TRAITS = catalog.traits;
 const KEYS = Object.keys(TRAITS);
 export const AXES = ['courage', 'greed', 'study', 'warmth', 'caution'];
 
-/** Giới tính, theo số lưu ở cột gioi_tinh. Người chơi chưa chọn thì ẩn. `they` là cách gọi. */
+/** Giới tính, theo số lưu ở cột gioi_tinh. Người chơi chưa chọn thì ẩn. `call` là cách NPC gọi người đó. */
 export const GENDERS = [
-  { name: 'Ẩn', emoji: '🎭', they: 'đạo hữu' },
-  { name: 'Nam', emoji: '♂️', they: 'chàng' },
-  { name: 'Nữ', emoji: '♀️', they: 'nàng' },
+  { name: 'Ẩn', emoji: '🎭', call: 'đạo hữu' },
+  { name: 'Nam', emoji: '♂️', call: 'huynh đài' },
+  { name: 'Nữ', emoji: '♀️', call: 'cô nương' },
 ];
 
 /** Bốc tính cách chính và phụ khác nhau: { tinh_cach, tinh_cach_phu }. */

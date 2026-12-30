@@ -37,6 +37,8 @@ export const commandData = [
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
   { name: 'trangbi', description: 'Xem, thay, nâng cấp, sửa trang bị và ô trang bị' },
   { name: 'tithi', description: 'Mời một thành viên tỉ thí để rèn luyện, có thể đặt cược linh thạch', options: [user('doithu', 'Đối thủ'), { ...points('cuoc', 'Số linh thạch mỗi bên cược (mặc định không cược)', config.pk.minBet, config.pk.maxBet), required: false }] },
+  { name: 'npc', description: 'Gặp các NPC trong vùng: trò chuyện, tặng quà, mời đồng hành, song tu' },
+  { name: 'songtu', description: 'Mời một thành viên cùng vận công tu luyện, cả hai đều được linh khí', options: [user('daohuu', 'Người muốn mời')] },
   { name: 'congphap', description: 'Xem, đổi và mua công pháp tu luyện' },
   { name: 'kynang', description: 'Xem, lắp và mua kỹ năng theo hệ của công pháp' },
   { name: 'cuahang', description: 'Mở cửa hàng đan dược và bùa chú' },

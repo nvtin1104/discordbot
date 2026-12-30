@@ -4,6 +4,7 @@ import { gearName, gradeName } from '../gear.js';
 import { itemLabel } from '../items.js';
 import { healthBar, pillsText, power } from './combat.js';
 import { goodsLabel } from '../market.js';
+import { meetGist, meetText } from './npcs.js';
 import { learnedText } from './alchemy.js';
 import { lootText } from './cultivation.js';
 
@@ -50,6 +51,7 @@ export function createJourney({ store, heaven, market, report }) {
   function story(result) {
     const { event, lured, points, grant, loot, gear, enemy, fled, caught, win, herb, ore, learned, deal } = result;
     if (deal) return ['🛒 Thương nhân lang thang', market.dealView(deal).lines];
+    if (event === 'npc') return ['👥 Hữu duyên thiên lý', [meetText(result)]];
     if (event === 'beast' || event === 'ambush') {
       const intro =
         event === 'ambush' ? 'Yêu thú lao ra từ bóng tối, không kịp bỏ chạy!'
@@ -74,7 +76,9 @@ export function createJourney({ store, heaven, market, report }) {
   }
 
   /** Một dòng kể lại chuyến đi cho nhật ký. */
-  function gist({ event, points, grant, loot = [], gear, enemy, fled, win, herb, ore, learned, deal, auction }) {
+  function gist(result) {
+    const { event, points, grant, loot = [], gear, enemy, fled, win, herb, ore, learned, deal, auction } = result;
+    if (event === 'npc') return meetGist(result);
     if (enemy) {
       if (fled) return `gặp **${enemy.name}**, chạy thoát`;
       if (!win) return `thua **${enemy.name}**${event === 'ambush' ? ' khi bị tập kích' : ''}`;
@@ -97,7 +101,7 @@ export function createJourney({ store, heaven, market, report }) {
       const result = store.wander(guildId, userId, source, now);
       if (!result) return;
       const [title, lines] = story(result);
-      const description = [mention(userId), ...lines, '', `${willText(result.will)} (chuyến này tốn ${config.journey.cost})`].join('\n');
+      const description = [mention(userId), ...lines, ...(result.companion ? [`🤝 **${result.companion.name}** đồng hành${result.companion.trips > 1 ? `, còn ${result.companion.trips - 1} chuyến` : ', chuyến này là chuyến cuối'}.`] : []), '', `${willText(result.will)} (chuyến này tốn ${config.journey.cost})`].join('\n');
       const { deal, auction } = result;
       await heaven.tell(
         guildId,
