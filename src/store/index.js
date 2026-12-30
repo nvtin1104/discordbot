@@ -2,6 +2,8 @@ import { attendanceDays, attendancePoints, serverBonus } from '../rules/attendan
 import { config } from '../config.js';
 import { createAiStore } from './ai.js';
 import { createCultivation } from './cultivation/index.js';
+import { createGameStore } from './games.js';
+import { createPredictionStore } from './predictions.js';
 
 // Cột `xp` và bảng `level_roles` thuộc hệ level cũ, giữ lại để không mất dữ liệu nhưng không còn dùng.
 const SCHEMA = `
@@ -25,13 +27,6 @@ const SCHEMA = `
     role_id TEXT NOT NULL,
     PRIMARY KEY (guild_id, level)
   );
-  CREATE TABLE IF NOT EXISTS hands (
-    id TEXT PRIMARY KEY,
-    guild_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    bet INTEGER NOT NULL,
-    UNIQUE (guild_id, user_id)
-  );
   CREATE TABLE IF NOT EXISTS guild_options (
     guild_id TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -52,41 +47,10 @@ const SCHEMA = `
     at INTEGER NOT NULL
   );
   CREATE INDEX IF NOT EXISTS history_member ON history (guild_id, user_id, id);
-  CREATE TABLE IF NOT EXISTS games (
-    id TEXT PRIMARY KEY,
-    guild_id TEXT NOT NULL,
-    kind TEXT NOT NULL,
-    state TEXT NOT NULL,
-    deadline INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS stakes (
-    guild_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    game_id TEXT NOT NULL,
-    amount INTEGER NOT NULL,
-    PRIMARY KEY (guild_id, user_id)
-  );
-  CREATE TABLE IF NOT EXISTS predictions (
-    id TEXT PRIMARY KEY,
-    guild_id TEXT NOT NULL,
-    question TEXT NOT NULL,
-    options TEXT NOT NULL,
-    reward INTEGER NOT NULL,
-    closes_at INTEGER NOT NULL,
-    status TEXT NOT NULL DEFAULT 'open',
-    channel_id TEXT NOT NULL,
-    message_id TEXT
-  );
-  CREATE TABLE IF NOT EXISTS guesses (
-    prediction_id TEXT NOT NULL,
-    user_id TEXT NOT NULL,
-    choice INTEGER NOT NULL,
-    PRIMARY KEY (prediction_id, user_id)
-  );
 `;
 
 /**
- * Mọi câu SQL của bot chỉ nằm trong file này, cultivationStore.js và aiStore.js, dùng chung cho Node và Cloudflare.
+ * Mọi câu SQL của bot chỉ nằm trong thư mục này, dùng chung cho Node và Cloudflare. File này giữ linh thạch, điểm danh và cài đặt.
  * `db` là driver: exec(text), prepare(text) -> { run, get, all }, transaction(work), close().
  */
 export function createStore(db, random = Math.random) {
@@ -173,21 +137,6 @@ export function createStore(db, random = Math.random) {
     return { ...status, streak, bonus, done: true, reached: true };
   }
 
-  const parseGame = (row) => row && { ...row, state: JSON.parse(row.state) };
-  const parsePrediction = (row) => row && { ...row, options: JSON.parse(row.options) };
-
-  function stake(gameId, guildId, userId, amount, reason) {
-    if (sql('SELECT 1 FROM stakes WHERE guild_id = ? AND user_id = ?').get(guildId, userId)) return 'busy';
-    if (!takePoints(guildId, userId, amount, reason)) return 'poor';
-    sql('INSERT INTO stakes (guild_id, user_id, game_id, amount) VALUES (?, ?, ?, ?)').run(
-      guildId,
-      userId,
-      gameId,
-      amount,
-    );
-    return 'ok';
-  }
-
   /** Đặt cài đặt, hoặc xóa nếu value là null. */
   function setOption(guildId, name, value) {
     if (value === null) {
@@ -218,6 +167,8 @@ export function createStore(db, random = Math.random) {
 
     ...cultivation.methods,
     ...createAiStore({ db, sql, transaction }),
+    ...createGameStore({ db, sql, transaction, ensure, addPoints, takePoints }),
+    ...createPredictionStore({ db, sql, transaction, ensure, addPoints }),
 
     /** Trả về null nếu hôm nay đã điểm danh. */
     checkIn(guildId, userId, now) {
@@ -246,36 +197,6 @@ export function createStore(db, random = Math.random) {
       sql(
         'SELECT user_id, points FROM members WHERE guild_id = ? AND points > 0 ORDER BY points DESC, user_id LIMIT ?',
       ).all(guildId, config.topSize),
-
-    /** Trừ cược và tạo ván: 'ok', 'busy' (đang có ván) hoặc 'poor' (thiếu linh thạch). */
-    openHand(id, guildId, userId, bet) {
-      return transaction(() => {
-        if (sql('SELECT 1 FROM hands WHERE guild_id = ? AND user_id = ?').get(guildId, userId)) return 'busy';
-        if (!takePoints(guildId, userId, bet, 'Cược xì dách')) return 'poor';
-        sql('INSERT INTO hands (id, guild_id, user_id, bet) VALUES (?, ?, ?, ?)').run(id, guildId, userId, bet);
-        return 'ok';
-      });
-    },
-
-    /** Xóa ván và trả thưởng. Trả về false nếu ván đã được xử lý trước đó. */
-    settleHand(id, payout) {
-      return transaction(() => {
-        const hand = sql('DELETE FROM hands WHERE id = ? RETURNING guild_id, user_id').get(id);
-        if (!hand) return false;
-        addPoints(hand.guild_id, hand.user_id, payout, 'Trả thưởng xì dách');
-        return true;
-      });
-    },
-
-    /** Hoàn cược các ván dở từ lần chạy trước. Trả về số ván. */
-    refundOpenHands() {
-      return transaction(() => {
-        const hands = sql('SELECT guild_id, user_id, bet FROM hands').all();
-        for (const hand of hands) addPoints(hand.guild_id, hand.user_id, hand.bet, 'Hoàn cược');
-        sql('DELETE FROM hands').run();
-        return hands.length;
-      });
-    },
 
     getChannel(guildId) {
       return sql('SELECT channel_id FROM settings WHERE guild_id = ?').get(guildId)?.channel_id ?? null;
@@ -322,145 +243,6 @@ export function createStore(db, random = Math.random) {
         const change = Math.max(amount, -read(guildId, userId).points);
         addPoints(guildId, userId, change, 'Quản trị điều chỉnh');
         return change;
-      });
-    },
-
-    /** Trò chơi có kết quả ngay: trừ cược rồi cộng `payout` (đã gồm tiền cược). False nếu thiếu linh thạch. */
-    play(guildId, userId, bet, payout, name) {
-      return transaction(() => {
-        if (!takePoints(guildId, userId, bet, `Cược ${name}`)) return false;
-        addPoints(guildId, userId, payout, `Trả thưởng ${name}`);
-        return true;
-      });
-    },
-
-    /** Tạo ván nhiều người và trừ cược người mở: 'ok', 'busy' hoặc 'poor'. */
-    openGame({ id, guildId, kind, state, deadline, userId, bet }) {
-      return transaction(() => {
-        const status = stake(id, guildId, userId, bet, 'Cược ván nhóm');
-        if (status !== 'ok') return status;
-        sql('INSERT INTO games (id, guild_id, kind, state, deadline) VALUES (?, ?, ?, ?, ?)').run(
-          id,
-          guildId,
-          kind,
-          JSON.stringify(state),
-          deadline,
-        );
-        return 'ok';
-      });
-    },
-
-    getGame: (id) => parseGame(sql('SELECT * FROM games WHERE id = ?').get(id)) ?? null,
-
-    saveGame(id, state, deadline) {
-      sql('UPDATE games SET state = ?, deadline = ? WHERE id = ?').run(JSON.stringify(state), deadline, id);
-    },
-
-    joinGame(id, guildId, userId, bet) {
-      return transaction(() => stake(id, guildId, userId, bet, 'Cược ván nhóm'));
-    },
-
-    /** Hoàn cược cho một người rời ván. */
-    leaveGame(id, userId) {
-      return transaction(() => {
-        const row = sql('DELETE FROM stakes WHERE game_id = ? AND user_id = ? RETURNING guild_id, amount').get(
-          id,
-          userId,
-        );
-        if (row) addPoints(row.guild_id, userId, row.amount, 'Hoàn cược');
-        return Boolean(row);
-      });
-    },
-
-    /** Xóa ván và trả thưởng theo { userId: linh thạch }, hoặc hoàn cược mọi người nếu không truyền payouts. */
-    finishGame(id, payouts = null) {
-      return transaction(() => {
-        const game = sql('DELETE FROM games WHERE id = ? RETURNING guild_id').get(id);
-        if (!game) return false;
-        for (const row of sql('SELECT user_id, amount FROM stakes WHERE game_id = ?').all(id)) {
-          const amount = payouts ? (payouts[row.user_id] ?? 0) : row.amount;
-          addPoints(game.guild_id, row.user_id, amount, payouts ? 'Trả thưởng ván nhóm' : 'Hoàn cược');
-        }
-        sql('DELETE FROM stakes WHERE game_id = ?').run(id);
-        return true;
-      });
-    },
-
-    dueGames: (now) => sql('SELECT * FROM games WHERE deadline <= ?').all(now).map(parseGame),
-
-    createPrediction({ id, guildId, question, options, reward, closesAt, channelId }) {
-      sql(
-        'INSERT INTO predictions (id, guild_id, question, options, reward, closes_at, channel_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      ).run(id, guildId, question, JSON.stringify(options), reward, closesAt, channelId);
-    },
-
-    setPredictionMessage(id, messageId) {
-      sql('UPDATE predictions SET message_id = ? WHERE id = ?').run(messageId, id);
-    },
-
-    deletePrediction(id) {
-      sql('DELETE FROM predictions WHERE id = ?').run(id);
-    },
-
-    getPrediction: (id) => parsePrediction(sql('SELECT * FROM predictions WHERE id = ?').get(id)) ?? null,
-
-    /** Các dự đoán chưa có kết quả, cũ nhất trước. */
-    pendingPredictions(guildId) {
-      return sql("SELECT * FROM predictions WHERE guild_id = ? AND status IN ('open', 'closed') ORDER BY closes_at")
-        .all(guildId)
-        .map(parsePrediction);
-    },
-
-    /** Số người chọn từng phương án, theo thứ tự phương án. */
-    guessCounts(id, size) {
-      const counts = Array(size).fill(0);
-      const rows = sql(
-        'SELECT choice, COUNT(*) AS count FROM guesses WHERE prediction_id = ? GROUP BY choice',
-      ).all(id);
-      for (const { choice, count } of rows) counts[choice] = count;
-      return counts;
-    },
-
-    /** Chọn hoặc đổi phương án. False nếu đã hết giờ. */
-    guess(id, userId, choice, now) {
-      return transaction(() => {
-        const row = sql("SELECT 1 FROM predictions WHERE id = ? AND status = 'open' AND closes_at > ?").get(id, now);
-        if (!row) return false;
-        sql(
-          'INSERT INTO guesses (prediction_id, user_id, choice) VALUES (?, ?, ?) ON CONFLICT (prediction_id, user_id) DO UPDATE SET choice = excluded.choice',
-        ).run(id, userId, choice);
-        return true;
-      });
-    },
-
-    /** Đóng các dự đoán hết giờ và trả về chúng, mỗi dự đoán chỉ một lần. */
-    closeDuePredictions(now) {
-      return transaction(() => {
-        const rows = sql("SELECT * FROM predictions WHERE status = 'open' AND closes_at <= ?").all(now);
-        for (const row of rows) sql("UPDATE predictions SET status = 'closed' WHERE id = ?").run(row.id);
-        return rows.map((row) => parsePrediction({ ...row, status: 'closed' }));
-      });
-    },
-
-    /** Chốt kết quả và cộng linh thạch cho người đoán đúng; choice là null thì hủy. Trả về người thắng, hoặc null nếu đã chốt. */
-    resolvePrediction(id, choice) {
-      return transaction(() => {
-        const row = sql(
-          "UPDATE predictions SET status = 'done' WHERE id = ? AND status IN ('open', 'closed') RETURNING guild_id, reward",
-        ).get(id);
-        if (!row) return null;
-        const winners =
-          choice === null
-            ? []
-            : sql('SELECT user_id FROM guesses WHERE prediction_id = ? AND choice = ?')
-                .all(id, choice)
-                .map((guess) => guess.user_id);
-        for (const userId of winners) {
-          ensure(row.guild_id, userId);
-          addPoints(row.guild_id, userId, row.reward, 'Dự đoán đúng');
-        }
-        sql('DELETE FROM guesses WHERE prediction_id = ?').run(id);
-        return winners;
       });
     },
 
