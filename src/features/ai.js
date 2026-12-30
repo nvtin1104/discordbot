@@ -17,7 +17,7 @@ import { WORLD_LEVELS, worldInfo } from '../rules/world.js';
 import { button, row } from './api.js';
 import { forgeRules } from './forge.js';
 import { commandData } from './commands.js';
-import { eventProblem } from './cultivation.js';
+import { eventProblem } from './events.js';
 import { createLookup } from './lookup.js';
 import { GIFTS, HEAVEN, OMENS } from '../rules/heaven.js';
 import { parseDuration, parseForm } from './predictions.js';
@@ -190,7 +190,7 @@ function rules() {
 const vietnamTime = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'full', timeStyle: 'short' });
 
 /** Trợ lý AI: trả lời khi được tag và soạn bản nháp cho quản trị xác nhận. */
-export function createAssistant({ store, api, setup, predictions, cultivation, runAi }) {
+export function createAssistant({ store, api, setup, predictions, events, runAi }) {
   const lookup = createLookup({ store });
   const busy = new Set();
   /** Vài câu gần nhất của từng người ở từng kênh: { at, turns: [[hỏi, đáp]] }. */
@@ -377,10 +377,10 @@ export function createAssistant({ store, api, setup, predictions, cultivation, r
     if (error) return { error };
     return {
       title: event.kind === 'stop' ? 'Kết thúc sự kiện' : 'Tạo sự kiện',
-      text: cultivation.describeEvent(guildId, event, now),
+      text: events.describeEvent(guildId, event, now),
       draft,
       async run(userId) {
-        const what = await cultivation.startEvent(guildId, event, channelId, now);
+        const what = await events.startEvent(guildId, event, channelId, now);
         await setup.notify(guildId, `📝 <@${userId}> ${what} (qua AI)`);
         return { ok: true, message: event.kind === 'stop' ? 'Đã kết thúc sự kiện.' : 'Sự kiện đã bắt đầu.' };
       },

@@ -4,7 +4,13 @@ import { createChronicle } from './chronicle.js';
 import { createMarket } from './market.js';
 import { createChannels } from './channels.js';
 import { createCombat } from './combat.js';
+import { createBreakthrough } from './breakthrough.js';
 import { createCultivation } from './cultivation.js';
+import { createEvents } from './events.js';
+import { createFortune } from './fortune.js';
+import { createJourney } from './journey.js';
+import { createProfile } from './profile.js';
+import { createReport } from './report.js';
 import { createGear } from './gear.js';
 import { createForge } from './forge.js';
 import { createFurnace } from './furnace.js';
@@ -30,7 +36,7 @@ const SETTINGS = new Set(['setup', 'thiendao', 'linhthach', 'xem']);
 
 /**
  * Tính năng dùng chung cho bản Node và Cloudflare. `interaction` luôn ở dạng JSON thô của Discord.
- * `syncRoles` gán role mốc theo cảnh giới, xem cultivation.js.
+ * `syncRoles` gán role mốc theo cảnh giới, xem breakthrough.js.
  * `guild` là { name, hasChannel(id), canSend(id) } do mỗi bản cung cấp. Trợ lý AI cần thêm
  * findChannel(text), findRole(text) và roleProblem(id).
  * `autoCheckIn` tắt tự điểm danh, chỉ dùng khi test phần khác.
@@ -49,20 +55,26 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const forge = createForge({ store, api, heaven });
   const furnace = createFurnace({ store, api, heaven, crafts: { dan: alchemy, khi: forge } });
   const market = createMarket({ store, api, heaven });
-  const cultivation = createCultivation({ store, api, syncRoles, channels, heaven, alchemy, market });
+  const profile = createProfile({ store, api });
+  const fortune = createFortune({ store, api, sendNear: channels.sendHeaven });
+  const { report, announce, tell } = createReport({ channels, heaven, fortune });
+  const breakthrough = createBreakthrough({ store, api, syncRoles, fortune, announce });
+  const events = createEvents({ store, api, channels, heaven, fortune, report, tell });
+  const journey = createJourney({ store, heaven, market, report });
+  const cultivation = createCultivation({ store, syncRoles, report, tell, journey, alchemy, events });
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
   const nature = createNature({ store, api });
   const omens = createOmens({ store, channels, heaven });
-  const npcs = createNpcs({ store, api, channels, heaven, report: cultivation.report, lecture: cultivation.lecture });
-  const pairing = createPairing({ store, api, heaven, report: cultivation.report });
+  const npcs = createNpcs({ store, api, channels, heaven, report, lecture: events.lecture });
+  const pairing = createPairing({ store, api, heaven, report });
   const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });
   const techniques = createTechniques({ store, api });
   const roots = createRoots({ store, api });
   const skills = createSkills({ store, api });
-  const shop = createShop({ store, api, report: cultivation.report, heaven });
+  const shop = createShop({ store, api, report, heaven });
 
-  const assistant = createAssistant({ store, api, setup, predictions, cultivation, runAi });
+  const assistant = createAssistant({ store, api, setup, predictions, events, runAi });
 
   /**
    * Tự điểm danh ở lần đầu trong ngày một người vào máy chủ, nhắn tin, treo voice hoặc dùng bot.
@@ -76,7 +88,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       return async () => {
         await quietly(cultivation.checkedIn(guildId, userId, channelId, result, roles));
         await quietly(members.checkedIn(guildId, result, channelId));
-        await quietly(cultivation.report(guildId, userId, result.grant, channelId));
+        await quietly(report(guildId, userId, result.grant, channelId));
       };
     } catch (error) {
       console.error('Không tự điểm danh được:', error);
@@ -85,10 +97,10 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   }
 
   const commands = {
-    hoso: cultivation.profile,
-    top: cultivation.top,
+    hoso: profile.profile,
+    top: profile.top,
     thegioi: world.open,
-    dotpha: cultivation.breakthroughInfo,
+    dotpha: breakthrough.open,
     trangbi: gear.open,
     tithi: combat.challenge,
     npc: npcs.open,
@@ -108,24 +120,24 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   };
 
   /** Các nút dưới /hoso, luôn mở thông tin của người bấm. */
-  const profilePages = { chiso: cultivation.stats, thechat: cultivation.fortunePage, linhcan: roots.open, canhgioi: cultivation.realms, tinhcach: nature.open, lichsu: members.history };
+  const profilePages = { chiso: profile.stats, thechat: fortune.open, linhcan: roots.open, canhgioi: profile.realms, tinhcach: nature.open, lichsu: members.history };
 
   /** Các nút và menu ai cũng dùng được, theo phần đầu của custom_id. */
   const components = {
     duel: games.press,
     table: games.press,
-    dotpha: (interaction, [, , path]) => cultivation.breakthrough(interaction, path),
+    dotpha: (interaction, [, , path]) => breakthrough.act(interaction, path),
     // Nút trên các tin lịch luyện cũ.
     lich: (interaction) => api.whisper(interaction, 'Lịch luyện giờ tự diễn ra khi bạn nhắn tin hoặc treo voice, không cần bấm nữa.'),
     gear: (interaction, [, action, slot]) => gear.act(interaction, action, slot),
     pk: (interaction, [, action, ...rest]) => combat.answer(interaction, action, ...rest),
     hoso: (interaction, [, page]) => profilePages[page](interaction),
-    stat: (interaction, [, stat]) => cultivation.raiseStat(interaction, stat),
+    stat: (interaction, [, stat]) => profile.raiseStat(interaction, stat),
     tinhcach: (interaction, [, action, value]) => nature.act(interaction, action, value),
     npc: (interaction, [, action, id]) => npcs.act(interaction, action, id),
     songtu: (interaction, [, action, ...rest]) => pairing.answer(interaction, action, ...rest),
-    drop: (interaction, [, , id]) => cultivation.joinEvent(interaction, id),
-    offer: (interaction, [, action, id, index]) => cultivation.answerOffer(interaction, action, id, index),
+    drop: (interaction, [, , id]) => events.joinEvent(interaction, id),
+    offer: (interaction, [, action, id, index]) => fortune.answer(interaction, action, id, index),
     linhcan: (interaction, [, action, ...rest]) => roots.act(interaction, action, ...rest),
     kynang: (interaction, [, action, slot]) => skills.act(interaction, action, slot),
     congphap: (interaction, [, action]) => techniques.act(interaction, action),
@@ -224,7 +236,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     async tick(now) {
       await games.tick(now);
       await predictions.tick(now);
-      await cultivation.tick(now);
+      await events.tick(now);
       await quietly(market.tick(now));
       await quietly(furnace.tick(now));
       await quietly(omens.tick(now));

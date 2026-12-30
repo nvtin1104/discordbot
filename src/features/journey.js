@@ -6,7 +6,7 @@ import { healthBar, pillsText, power } from './combat.js';
 import { goodsLabel } from '../rules/market.js';
 import { meetGist, meetText } from './npcs.js';
 import { learnedText } from './alchemy.js';
-import { lootText } from './cultivation.js';
+import { lootText } from './loot.js';
 
 const CALM = [
   'ngồi ngắm mây trôi bên vách núi, tâm cảnh tĩnh lặng',
