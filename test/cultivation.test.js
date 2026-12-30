@@ -20,8 +20,9 @@ import { SKILLS, fitsTechnique, isPassive, skillAt, skillExpOf, skillLevel } fro
 import { split } from '../src/share.js';
 import { applyChange, changesOf, costOf, fortuneChanges } from '../src/roots.js';
 import { TECHNIQUES, bonusOf, elementsOf, expOf, levelOf } from '../src/techniques.js';
-import { DEFAULT_ROOT, PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, costRate, pathsFrom, progressOf, quest as questOf, realmCost, realmName, tierCost, tierFromQi } from '../src/realms.js';
+import { DEFAULT_ROOT, PATHS, REALMS, ROOTS, ROOT_GRADES, breakthroughChance, costRate, pathsFrom, progressOf, quest as questOf, realmCost, realmName, tierCost, speed, tierFromQi } from '../src/realms.js';
 import { rankWeights } from '../src/powers.js';
+import { worldRate } from '../src/world.js';
 
 const G = 'g';
 const U = 'u';
@@ -47,6 +48,8 @@ function make({ autoCheckIn = false } = {}) {
   let counter = 0;
   /** Coi như hôm nay đã nhận rất nhiều linh khí, để linh khí mất chỉ còn giới hạn theo cảnh giới. */
   const earn = (user = U) => db.prepare('UPDATE cultivators SET earned_today = 1e12 WHERE user_id = ?').run(user);
+  /** Đặt cảnh giới, bỏ qua đột phá. */
+  const ascend = (user, realm) => db.prepare('UPDATE cultivators SET realm = ?, truc_co = 1, kim_dan = 1 WHERE user_id = ?').run(realm, user);
   /** Mua đan dụ yêu và lắp vào ô, không làm đổi số linh thạch. */
   const charm = (user = U, item = 'phu_thuong', count = 1) => {
     store.adjust(G, user, ITEMS[item].price * count);
@@ -70,6 +73,7 @@ function make({ autoCheckIn = false } = {}) {
   };
   return {
     earn,
+    ascend,
     store, db, features, sent, roles, dice, blocked, charm, hunt,
     run: (user, name, options = {}) =>
       act(user, 2, { name, options: Object.entries(options).map(([key, value]) => ({ name: key, value })) }),
@@ -2193,6 +2197,28 @@ test('động phủ, thí luyện: mỗi người tự thử, thất bại mất
   const won = store.settleEvents(trial.expiresAt)[0].shares.find(({ userId }) => userId === U);
   assert.ok(won.qi > 0 && won.points > 0);
   assert.ok(Object.hasOwn(config.trial.loot, won.items[0].item));
+});
+
+test('sự kiện nhóm: linh khí tăng theo tốc độ và cảnh giới người nhận', () => {
+  const { store, dice, ascend } = make();
+  const at = NOW + DAY;
+  for (const user of [U, 'cao']) store.idle(G, user, 1, at);
+  ascend('cao', 4);
+  for (const kind of ['mentor', 'trial', 'secretRealm', 'raid']) {
+    const event = store.addEvent(G, 'c', { kind }, at);
+    dice.value = kind === 'raid' || kind === 'secretRealm' ? 0.5 : 0;
+    const [{ shares }] = store.settleEvents(event.expiresAt);
+    dice.value = 0.5;
+    // Phần gốc sau khi bỏ hệ số: thử thách thì ai cũng như nhau, chia nhóm thì tổng bằng linh khí của sự kiện.
+    const parts = shares.map(({ userId, qi }) => {
+      const person = store.getCultivator(G, userId);
+      return qi / speed(person, at) / worldRate(store.getWorld(G).level) / config.world.realmQi ** person.realm;
+    });
+    assert.equal(parts.length, 2, kind);
+    const near = (value, wanted) => assert.ok(Math.abs(value - wanted) < 2, `${kind}: ${value} ${wanted}`);
+    if (kind === 'mentor' || kind === 'trial') parts.forEach((part) => near(part, event.qi));
+    else near(parts[0] + parts[1], event.qi);
+  }
 });
 
 test('tỉ lệ thành công tăng theo chỉ số và có giới hạn', () => {

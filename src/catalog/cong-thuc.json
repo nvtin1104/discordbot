@@ -701,6 +701,20 @@
         "power": "power, hoặc soloPower khi chỉ có một người"
       }
     },
+    "linhKhiSuKien": {
+      "ten": "Linh khí mỗi người nhận từ sự kiện nhóm",
+      "congThuc": "lamTron(qi * tocDo * suKien * theGioi * realmQi ** canhGioi)",
+      "so": {
+        "realmQi": "ky-ngo.world.realmQi"
+      },
+      "bien": {
+        "qi": "Linh khí của sự kiện, bí cảnh và tập kích thì là phần được chia theo chiến lực",
+        "tocDo": "Tốc độ tu luyện",
+        "suKien": "Hệ số sự kiện nhân linh khí của máy chủ",
+        "theGioi": "1 + speed / 100 của cấp thế giới ở the-gioi.json",
+        "canhGioi": "Cảnh giới người nhận, Luyện Khí là 0"
+      }
+    },
     "sucNhom": {
       "ten": "Sức cả nhóm",
       "congThuc": "tongChienLuc * ngauNhien",

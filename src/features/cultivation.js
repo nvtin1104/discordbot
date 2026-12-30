@@ -195,15 +195,16 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     const odds = TRIAL_KINDS.includes(event.kind)
       ? `\nMỗi người tự thử riêng, tỉ lệ thành công từ **${percent(chance)}**, ${STATS[stat].emoji} ${STATS[stat].name} càng cao càng dễ. ${lostShare ? `Thất bại mất ${number(lostShare * 100)}% linh khí của cảnh giới.` : 'Thất bại thì không mất gì.'}`
       : '';
+    const qiNote = ', linh khí nhân với tốc độ tu luyện và cảnh giới';
     const body = {
       drop: `Linh quang lóe lên, **${prize(event)}** rơi xuống nơi này!\n${event.item ? 'Bốc thăm một người, khí vận cao dễ trúng hơn' : 'Chia theo khí vận và cảnh giới của người tham gia'}.`,
-      secretRealm: `Cổng bí cảnh mở ra, bên trong có **${number(event.points)} linh thạch** và **${number(event.qi)} linh khí**.\nCần khoảng **${number(event.power)}** chiến lực, càng đông càng dễ vượt ải. Thưởng chia theo chiến lực.`,
-      raid: `Bầy yêu thú **${number(event.power)}** chiến lực đang kéo tới!\nThắng thì chia **${number(event.points)} linh thạch**, **${number(event.qi)} linh khí** và Yêu Đan theo chiến lực. Thua thì người tham chiến mất linh khí.`,
+      secretRealm: `Cổng bí cảnh mở ra, bên trong có **${number(event.points)} linh thạch** và **${number(event.qi)} linh khí**.\nCần khoảng **${number(event.power)}** chiến lực, càng đông càng dễ vượt ải. Thưởng chia theo chiến lực${qiNote}.`,
+      raid: `Bầy yêu thú **${number(event.power)}** chiến lực đang kéo tới!\nThắng thì chia **${number(event.points)} linh thạch**, **${number(event.qi)} linh khí** và Yêu Đan theo chiến lực${qiNote}. Thua thì người tham chiến mất linh khí.`,
       cave: `Một động phủ thượng cổ hé mở, bên trong có thiên tài địa bảo và khoảng **${number(event.points)} linh thạch** cho mỗi người, nhưng cấm chế trùng trùng.`,
       legacy: `Tàn hồn đại năng tìm người kế thừa. Vượt qua khảo nghiệm thì được chọn 1 trong ${config.legacy.choices} **công pháp**.`,
       body: `Linh tuyền tẩy tủy phạt mao tuôn trào. Chịu được thì được chọn 1 trong ${config.body.choices} **thể chất**, hoặc giữ thể chất cũ.`,
-      trial: `Bia thí luyện giáng thế! Vượt ải được khoảng **${number(event.qi)} linh khí**, **${number(event.points)} linh thạch**, ${percent(config.trial.lootChance)} có thêm vật phẩm truyền thừa.`,
-      mentor: `Một vị đại năng dừng chân giảng đạo. Ngộ ra được thì nhận khoảng **${number(event.qi)} linh khí**, nhân với tốc độ tu luyện.`,
+      trial: `Bia thí luyện giáng thế! Vượt ải được khoảng **${number(event.qi)} linh khí**, **${number(event.points)} linh thạch**, ${percent(config.trial.lootChance)} có thêm vật phẩm truyền thừa${qiNote}.`,
+      mentor: `Một vị đại năng dừng chân giảng đạo. Ngộ ra được thì nhận khoảng **${number(event.qi)} linh khí**${qiNote}.`,
     }[event.kind];
     const joined = members.length ? `\n\nĐã tham gia (${members.length}): ${listed(members.map(mention)).join(', ')}` : '';
     return {

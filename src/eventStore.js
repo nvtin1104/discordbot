@@ -98,6 +98,9 @@ export function createEvents(tools) {
     return { userId: row.user_id, lost: loseQi(row, share, now) };
   }
 
+  /** Linh khí một người thực nhận từ sự kiện nhóm: theo tốc độ tu luyện, cảnh giới càng cao càng nhiều. */
+  const eventQi = (row, qi, now) => Math.round(qi * gainRate(row, now) * config.world.realmQi ** row.realm);
+
   /** Chia linh thạch và linh khí cho cả nhóm theo chiến lực. */
   function sharePrize(event, people, rate, reason, now) {
     const weights = people.map((row) => powerWeight(row, now));
@@ -105,7 +108,7 @@ export function createEvents(tools) {
     const qi = split(Math.round(event.qi * rate), weights);
     return people.map((row, index) => {
       addPoints(event.guild_id, row.user_id, points[index], reason);
-      const gained = grant(row, Math.round(qi[index] * gainRate(row, now)));
+      const gained = grant(row, eventQi(row, qi[index], now));
       return { userId: row.user_id, points: points[index], qi: gained.amount, grant: gained, items: [] };
     });
   }
@@ -142,7 +145,7 @@ export function createEvents(tools) {
 
     trial: (event, people, now) =>
       attempt(event, people, now, (row) => {
-        const gained = grant(row, Math.round(event.qi * gainRate(row, now)));
+        const gained = grant(row, eventQi(row, event.qi, now));
         const { lootChance, loot } = config.trial;
         const items = random() < lootChance ? [receive(row, pick(Object.entries(loot)), now, config.legacy.grades)] : [];
         return { points: reward(event, row, 'Thí luyện'), qi: gained.amount, grant: gained, items };
@@ -150,7 +153,7 @@ export function createEvents(tools) {
 
     mentor: (event, people, now) =>
       attempt(event, people, now, (row) => {
-        const gained = grant(row, Math.round(event.qi * gainRate(row, now)));
+        const gained = grant(row, eventQi(row, event.qi, now));
         return { qi: gained.amount, grant: gained };
       }),
 

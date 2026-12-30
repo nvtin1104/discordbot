@@ -147,7 +147,7 @@ Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Linh C�
 
 Thiên đạo Trúc Cơ và Kim Đan phẩm 7–9 cần thêm 1 loại hoạt động. Đủ 9 phẩm xem ở `/dotpha` hoặc `canh-gioi.json`. Các cảnh giới khác không chia phẩm: mỗi lần được +3% tốc độ, +8% HP, +5% công và thủ, 4 tiềm năng, và căn cơ Trúc Cơ, Kim Đan càng cao thì phần này càng nhiều (tối đa ×2,5).
 
-**Thiên tài địa bảo** rơi khi lịch luyện, hạ yêu thú tinh anh (8%) hoặc Yêu Vương (50%), gặp cơ duyên và bí cảnh. Ngưng Nguyên Đan mua ở `/cuahang`.
+**Thiên tài địa bảo** rơi khi lịch luyện, hạ yêu thú tinh anh (11%) hoặc Yêu Vương (70%), gặp cơ duyên và bí cảnh. Ngưng Nguyên Đan mua ở `/cuahang`.
 
 **Thần thông:** mỗi lần đột phá thành công lĩnh ngộ một môn ngẫu nhiên, không trùng, tự có tác dụng. Loại bị động có tác dụng trong trận (hút máu, phản đòn, khiên, xuyên thủ, hồi sinh, trảm sát), loại còn lại chỉ tăng chỉ số. Có bốn phẩm giai: Phàm ×1, Linh ×1,5, Thánh ×2,2, Thần ×3,2. Ở Trúc Cơ và Kim Đan, phẩm cấp càng cao càng dễ ra phẩm giai cao. Ở cảnh giới khác thì theo cảnh giới và **chuyên tâm**: nửa theo cấp công pháp chủ tu, nửa theo số ngày không đổi công pháp (đầy sau 30 ngày).
 
@@ -264,7 +264,7 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 | Đan dụ yêu | Mang 5 viên, thêm 1 mỗi cấp ô |
 
 - **Phẩm cấp:** Phàm, Hoàng, Huyền, Địa, Thiên, chỉ số nhân ×1, ×2, ×3, ×4, ×6, sức chứa nhân ×1, ×1,5, ×2, ×3, ×4. Phàm phẩm mua 150 linh thạch ở `/cuahang`, phẩm cao rơi khi lịch luyện hoặc tự luyện. Mặc mới Huyền, Địa, Thiên phẩm cần Trúc Cơ, Nguyên Anh, Luyện Hư; đồ đang mặc thì giữ được.
-- **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô không mất khi chết.
+- **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô gắn với ô, đổi trang bị không mất.
 - **Độ bền:** từ 120 (Phàm) đến 340 (Thiên), vũ khí hạng cao bền hơn tới ×3. Đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
 - **Bán và vứt đồ:** ở `/tuido`. Đan và món có bán ở cửa hàng được thu mua ít nhất 10% giá, đan phẩm cao được giá hơn. Món nào cũng vứt được, bot hỏi lại trước khi vứt.
 - **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, vũ khí 4, mũ và giày 3, túi và đai lưng 2, còn lại 1; khoáng thạch 0). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
@@ -305,7 +305,7 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 
 **Cơ duyên:** khi nhắn tin hoặc treo voice tối đa 8 lần mỗi ngày có thể nhặt được 1–3 vật phẩm (45%), linh thạch (40%), hoặc gặp **đại năng chỉ điểm** (15%) được 8.000–120.000 linh khí nhân với tốc độ tu luyện. Ai gặp thì người đó nhận trọn, không chia cho người khác. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
-**Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. **Ai nhắn tin hoặc treo voice từ 10 phút trước khi mở đến lúc kết thúc đều tự động tham gia**, người khác vẫn bấm nút được. Bot không đọc trạng thái online của Discord, nên chỉ mở Discord mà không hoạt động thì không được tính. Hết giờ thì chia theo chỉ số từng người:
+**Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. **Ai nhắn tin hoặc treo voice từ 10 phút trước khi mở đến lúc kết thúc đều tự động tham gia**, người khác vẫn bấm nút được. Bot không đọc trạng thái online của Discord, nên chỉ mở Discord mà không hoạt động thì không được tính. Hết giờ thì chia theo chỉ số từng người. Linh khí nhận được nhân với tốc độ tu luyện và thêm ×1,4 sau mỗi cảnh giới:
 
 - **Cơ duyên** (3 phút): linh thạch chia theo khí vận và cảnh giới, vật phẩm thì bốc thăm một người.
 - **Bí cảnh** (5 phút): độ khó theo tổng chiến lực những người tự động tham gia, thêm người thì dễ hơn, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
@@ -319,7 +319,7 @@ Năm sự kiện sau (3 phút) thì mỗi người tự thử riêng và **có t
 | Truyền thừa | 30%, tối đa 70% | Ngộ tính | Chọn 1 trong 3 công pháp, sau 6 giờ chưa chọn thì tự nhận cái đầu | Không mất gì |
 | Tẩy thể | 20%, tối đa 60% | Căn cốt | Chọn 1 trong 3 thể chất trong 24 giờ, hoặc giữ thể chất cũ | Không mất gì |
 | Thí luyện | 50%, tối đa 85% | Thể phách | Linh khí, linh thạch, 35% thêm vật phẩm truyền thừa (Bí Tịch, Ngọc Giản, Đan Phương, Khí Phổ, Linh Căn Cổ Phương) | Mất 0,5% linh khí |
-| Đại năng giảng đạo | 60%, tối đa 90% | Ngộ tính | 8.000–20.000 linh khí nhân với tốc độ tu luyện | Không mất gì |
+| Đại năng giảng đạo | 60%, tối đa 90% | Ngộ tính | 8.000–20.000 linh khí, nhân như trên | Không mất gì |
 
 Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo. Nếu chưa chọn cả hai, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
 

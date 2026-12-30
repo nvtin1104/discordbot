@@ -15,6 +15,7 @@
     "fortune.grades": "Trọng số phẩm thể chất",
     "fortune.rootWeights": "Trọng số thay đổi linh căn. nang theo phẩm cấp hiện tại, tru theo số hệ từ 5 xuống",
     "world": "Lịch tự mở sự kiện nhóm. activeMs: ai hoạt động trong khoảng này được tính",
+    "world.realmQi": "Linh khí từ sự kiện nhóm nhân thêm bấy nhiêu lần sau mỗi cảnh giới của người nhận, ngoài tốc độ tu luyện",
     "drop": "Sự kiện cơ duyên. weight: trọng số gặp. Ai hoạt động từ activeMs trước khi mở đến lúc đóng đều tự động tham gia mọi sự kiện",
     "drop.luckWeight": "Trọng số chia thêm cho mỗi điểm khí vận",
     "drop.realmWeight": "Trọng số chia thêm cho mỗi cảnh giới",
@@ -83,7 +84,7 @@
     "openMs": 86400000,
     "maxOffers": 3
   },
-  "world": { "minWaitMs": 7200000, "maxWaitMs": 14400000, "activeMs": 600000 },
+  "world": { "minWaitMs": 7200000, "maxWaitMs": 14400000, "activeMs": 600000, "realmQi": 1.4 },
   "drop": {
     "weight": 20,
     "itemChance": 0.45,
