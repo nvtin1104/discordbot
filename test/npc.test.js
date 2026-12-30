@@ -215,3 +215,63 @@ test('/npc: mở danh sách, xem và bấm mọi nút đều được', async ()
   assert.match(await press('a', 'npc:view:999999'), /đã rời khỏi/);
   assert.match(await press('a', 'hoso:tinhcach'), /NPC thân thiết/);
 });
+
+test('NPC giảng đạo: mỗi ngày tối đa một buổi, người thân dễ ngộ hơn, nghe xong thân hơn', async () => {
+  const { store, db, features, sent, dice } = make();
+  store.setChannel(G, 'c');
+  const [npc] = store.npcs(G);
+  await features.tick(NOW);
+  db.prepare('UPDATE npcs SET realm = 0, qi = ?').run(realmCost(0));
+  dice.roll = () => 0.1; // ai cũng làm việc và đột phá thành công
+  store.idle(G, 'a', 1, NOW + 2 * 3_600_000);
+  await features.tick(NOW + 2 * 3_600_000);
+  const lectures = sent.filter(({ body }) => body.includes('mở đàn giảng đạo'));
+  assert.equal(lectures.length, 1);
+  assert.equal(db.prepare('SELECT COUNT(*) AS count FROM world_events WHERE host > 0').get().count, 1);
+  db.prepare('DELETE FROM world_events').run();
+
+  bond(db, npc, BOND.partner, 1);
+  const { chance } = (await import('../src/config.js')).config.mentor;
+  dice.roll = () => Math.min(0.999, chance + 0.12); // chỉ đủ khi được cộng thêm nhờ thân
+  const at = NOW + DAY;
+  const lonely = store.addEvent(G, 'c', { kind: 'mentor' }, at);
+  store.joinEvent(lonely.id, G, 'a', at);
+  assert.equal(store.settleEvents(lonely.expiresAt)[0].fails.length, 1);
+  const hosted = store.addEvent(G, 'c', { kind: 'mentor', host: npc.id }, at);
+  store.joinEvent(hosted.id, G, 'a', at);
+  const [result] = store.settleEvents(hosted.expiresAt);
+  assert.equal(result.event.hostNpc.id, npc.id);
+  assert.equal(result.shares.length, 1);
+  assert.equal(store.npcInfo(G, 'a', npc.id, at).bond.points, BOND.partner + NPC.allies.bond);
+});
+
+test('NPC trong bí cảnh và tập kích: tối đa 2 người, không chia thưởng, xong thì thân hơn', () => {
+  const { store } = make(5);
+  const seen = new Set();
+  for (let i = 0; i < 30; i += 1) {
+    const at = NOW + i * DAY;
+    store.idle(G, 'a', 1, at);
+    const event = store.addEvent(G, 'c', { kind: i % 2 ? 'raid' : 'secretRealm' }, at);
+    seen.add(event.allyNpcs.length);
+    assert.equal(new Set(event.allyNpcs.map(({ id }) => id)).size, event.allyNpcs.length);
+    const before = event.allyNpcs.map(({ id }) => store.npcInfo(G, 'a', id, at).bond.points);
+    const [result] = store.settleEvents(event.expiresAt);
+    assert.deepEqual((result.shares ?? result.victims).map(({ userId }) => userId), ['a']);
+    event.allyNpcs.forEach(({ id }, index) => assert.equal(store.npcInfo(G, 'a', id, at).bond.points, before[index] + NPC.allies.bond));
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 2]);
+  assert.ok(NPC.allies.max * NPC.allies.bonus <= 0.1 + 1e-9);
+});
+
+test('cơ sở dữ liệu cũ: mở lại vẫn giữ người chơi, có thêm tính cách', () => {
+  const db = new DatabaseSync(':memory:');
+  connect(db, seeded(1)).idle(G, 'cu', 5, NOW);
+  const { qi } = db.prepare("SELECT qi FROM cultivators WHERE user_id = 'cu'").get();
+  for (const table of ['npcs', 'npc_ties', 'npc_bonds', 'user_bonds', 'omens']) db.exec(`DROP TABLE ${table}`);
+  for (const column of ['tinh_cach', 'tinh_cach_phu', 'gioi_tinh', 'npc_today', 'dual_today', 'auto_budget']) db.exec(`ALTER TABLE cultivators DROP COLUMN ${column}`);
+  for (const column of ['host', 'allies']) db.exec(`ALTER TABLE world_events DROP COLUMN ${column}`);
+  for (const table of ['deals', 'auctions']) db.exec(`ALTER TABLE ${table} DROP COLUMN worth`);
+  const row = connect(db, seeded(2)).getCultivator(G, 'cu');
+  assert.equal(row.qi, qi);
+  assert.ok(row.tinh_cach > 0 && row.gioi_tinh === 0);
+});

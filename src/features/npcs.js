@@ -36,7 +36,7 @@ const GISTS = { befriend: 'trò chuyện với', trade: 'trao đổi đồ với
 export const meetGist = ({ what, npc }) => `${GISTS[what]} **${npc.name}**`;
 
 /** NPC: tự hoạt động mỗi lượt, chỉ báo chuyện lớn và có giới hạn mỗi ngày. Người chơi gặp họ ở /npc. */
-export function createNpcs({ store, api, channels, heaven, report }) {
+export function createNpcs({ store, api, channels, heaven, report, lecture }) {
   function listView(guildId, userId, note = '') {
     const people = store.acquaintances(guildId, userId);
     const lines = people.map(({ npc, bond }) => `${npcName(npc)}: ${npcRealm(npc)}, ${bondText(bond)}${bond.trips ? `, 🧭 đồng hành ${bond.trips} chuyến` : ''}`);
@@ -146,11 +146,13 @@ export function createNpcs({ store, api, channels, heaven, report }) {
   return {
     async tick(now) {
       for (const event of store.tickNpcs(now)) {
-        if (!event.told) continue;
-        const [emoji, text] = NEWS[event.kind](event);
-        const data = { embeds: [{ color: COLOR, description: `${emoji} ${text}` }], allowed_mentions: { parse: [] } };
-        const sent = await channels.broadcast(event.guildId, null, data).catch((error) => console.error('Không báo được chuyện của NPC:', error));
-        await heaven.note(event.guildId, null, `${emoji} ${text}`, sent?.channelId);
+        if (event.told) {
+          const [emoji, text] = NEWS[event.kind](event);
+          const data = { embeds: [{ color: COLOR, description: `${emoji} ${text}` }], allowed_mentions: { parse: [] } };
+          const sent = await channels.broadcast(event.guildId, null, data).catch((error) => console.error('Không báo được chuyện của NPC:', error));
+          await heaven.note(event.guildId, null, `${emoji} ${text}`, sent?.channelId);
+        }
+        if (event.lecture) await lecture(event.guildId, event.npc, now).catch((error) => console.error('Không mở được buổi giảng đạo:', error));
       }
     },
 

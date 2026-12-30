@@ -621,7 +621,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
     return { max: false, row, progress, need, has, pill, activities, waiting, paths, focus: focusOf(row, now, joinedAt), loss: breakthroughLoss(row) };
   }
 
-  const heaven = createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate });
+  const heaven = createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate, bless: (guildId) => npcs.bless(guildId) });
   const { omenOf } = heaven;
   const npcs = createNpcs({
     db, sql, transaction, ensure, random, between, pick, getOption, setOption, dueGuilds: heaven.dueGuilds,
@@ -630,7 +630,7 @@ export function createCultivation({ db, sql, transaction, ensure, addPoints, tak
   const { enroll, ...events } = createEvents({
     db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem, read, update,
     grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, luckWeight, addRenown, addMind,
-    offerLegacy: talents.offerLegacy, offerBody: talents.offerBody,
+    offerLegacy: talents.offerLegacy, offerBody: talents.offerBody, npcs,
   });
   const alchemy = createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace });
   const forge = createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace });

@@ -1,5 +1,6 @@
 import { fighter, powerOf } from './combat.js';
 import { config } from './config.js';
+import { BOND, NPC, bondLevel } from './npc.js';
 import { luckOf } from './physiques.js';
 import { REALMS } from './realms.js';
 import { split } from './share.js';
@@ -25,11 +26,17 @@ const ADDED_COLUMNS = {
   kind: "TEXT NOT NULL DEFAULT 'drop'",
   qi: 'INTEGER NOT NULL DEFAULT 0',
   power: 'INTEGER NOT NULL DEFAULT 0',
+  // NPC giảng đạo, và các NPC cùng tham gia, cách nhau bằng dấu phẩy.
+  host: 'INTEGER NOT NULL DEFAULT 0',
+  allies: "TEXT NOT NULL DEFAULT ''",
 };
 /** Loại sự kiện nhóm. Khóa cũng là tên mục trong config. */
 export const EVENT_KINDS = ['drop', 'secretRealm', 'raid', 'cave', 'legacy', 'body', 'trial', 'mentor'];
 /** Sự kiện mà mỗi người tự thử riêng, có thể thất bại. */
 export const TRIAL_KINDS = ['cave', 'legacy', 'body', 'trial', 'mentor'];
+
+/** Sự kiện cả nhóm cùng đánh, có NPC tham gia. */
+const GROUP_KINDS = new Set(['secretRealm', 'raid']);
 
 /** Tỉ lệ thành công của một người trong một sự kiện thuộc TRIAL_KINDS. */
 export function trialChance(row, kind) {
@@ -43,7 +50,7 @@ export const crowdRate = (count) => Math.max(count, 1) ** config.world.crowd;
 /** Sự kiện nhóm của store: cơ duyên, bí cảnh, yêu thú tập kích và các thử thách riêng. Nhận các hàm chung từ cultivationStore.js. */
 export function createEvents(tools) {
   const { db, sql, transaction, ensure, addPoints, getOption, setOption, random, between, pick, rollItem } = tools;
-  const { read, grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, luckWeight, addRenown, addMind } = tools;
+  const { read, grant, gainRate, receive, activePeople, isSafe, lossOf, takeQi, shielded, tryFortune, rollExotic, rollTreasure, offerLegacy, offerBody, npcs, luckWeight, addRenown, addMind } = tools;
 
   db.exec(SCHEMA);
   const existing = sql("SELECT name FROM pragma_table_info('world_events')").all().map(({ name }) => name);
@@ -72,7 +79,7 @@ export function createEvents(tools) {
    * Tạo một sự kiện và tự ghi danh những người đang hoạt động, trả về kèm `members`.
    * Cơ duyên cần `points` hoặc `item`, các loại khác tự tính theo những người đó.
    */
-  function create(guildId, channelId, { kind = 'drop', points = 0, item = null }, now) {
+  function create(guildId, channelId, { kind = 'drop', points = 0, item = null, host = 0 }, now) {
     const settings = config[kind];
     const event = { id: crypto.randomUUID(), kind, points, item, qi: 0, power: 0, expiresAt: now + settings.openMs };
     const people = activePeople(guildId, now, config.world.activeMs);
@@ -88,12 +95,25 @@ export function createEvents(tools) {
       event.qi = between(settings.minQi, settings.maxQi);
       event.power = difficulty(kind, people, now);
     }
+    const allies = GROUP_KINDS.has(kind) ? npcs.volunteers(guildId) : [];
+    event.host = host;
+    event.allies = allies.map(({ id }) => id).join(',');
     sql(
-      'INSERT INTO world_events (id, guild_id, channel_id, points, item, expires_at, kind, qi, power) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    ).run(event.id, guildId, channelId, event.points, event.item, event.expiresAt, kind, event.qi, event.power);
+      'INSERT INTO world_events (id, guild_id, channel_id, points, item, expires_at, kind, qi, power, host, allies) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).run(event.id, guildId, channelId, event.points, event.item, event.expiresAt, kind, event.qi, event.power, event.host, event.allies);
     for (const { user_id: userId } of people) enter(event.id, userId);
-    return { ...event, members: membersOf(event.id) };
+    return withNpcs({ ...event, members: membersOf(event.id) });
   }
+
+  const idsOf = (event) => [event.host, ...event.allies.split(',')].map(Number).filter(Boolean);
+  /** Kèm tên các NPC để hiển thị: `hostNpc` và `allyNpcs`. */
+  const withNpcs = (event) => ({
+    ...event,
+    hostNpc: event.host ? npcs.byId(event.host) : null,
+    allyNpcs: event.allies.split(',').map(Number).filter(Boolean).map(npcs.byId).filter(Boolean),
+  });
+  /** Sức nhóm được NPC tăng thêm bấy nhiêu lần. NPC không tính vào độ khó và không chia thưởng. */
+  const support = (event) => 1 + event.allyNpcs.length * NPC.allies.bonus;
 
   const membersOf = (id) =>
     sql('SELECT user_id FROM event_members WHERE event_id = ? ORDER BY rowid')
@@ -125,13 +145,20 @@ export function createEvents(tools) {
     });
   }
 
+  /** Người thân với NPC giảng đạo thì dễ ngộ hơn. */
+  function hostBonus(event, row) {
+    if (!event.host) return 0;
+    const { points, partner } = npcs.bondOf({ id: event.host }, row.user_id);
+    return NPC.lectureBonus * (partner ? BOND.levels.length : bondLevel(points));
+  }
+
   /** Từng người tự thử: qua thì nhận thưởng từ `reward`, không qua thì vào `fails` và có thể mất linh khí. */
   function attempt(event, people, now, reward) {
     const { lostShare = 0, lostQi = event.qi * lostShare } = config[event.kind];
     const shares = [];
     const fails = [];
     for (const row of people) {
-      if (random() < trialChance(row, event.kind)) shares.push({ userId: row.user_id, points: 0, qi: 0, items: [], ...reward(row) });
+      if (random() < trialChance(row, event.kind) + hostBonus(event, row)) shares.push({ userId: row.user_id, points: 0, qi: 0, items: [], ...reward(row) });
       else {
         addMind(row, config.mind.trial);
         fails.push({ userId: row.user_id, lost: lostQi && !isSafe(row) ? takeQi(row, eventQi(row, lostQi, now), now) : 0 });
@@ -190,7 +217,7 @@ export function createEvents(tools) {
 
     secretRealm(event, people, now) {
       const { low, high, lootChance, bookChance } = config.secretRealm;
-      const strength = totalPower(people, now) * (0.8 + random() * 0.4);
+      const strength = totalPower(people, now) * support(event) * (0.8 + random() * 0.4);
       const ratio = strength / difficulty(event.kind, people, now);
       const rate = ratio < low ? 0.5 : ratio < high ? 1 : 1.5;
       const shares = sharePrize(event, people, rate, 'Bí cảnh', now);
@@ -207,7 +234,7 @@ export function createEvents(tools) {
     },
 
     raid(event, people, now) {
-      const strength = totalPower(people, now) * (0.8 + random() * 0.4);
+      const strength = totalPower(people, now) * support(event) * (0.8 + random() * 0.4);
       const win = strength >= difficulty(event.kind, people, now);
       if (!win) {
         for (const row of people) addMind(row, config.mind.trial);
@@ -275,7 +302,7 @@ export function createEvents(tools) {
         const members = membersOf(id);
         // Độ khó chốt theo nhóm cuối cùng, số này để hiển thị.
         const power = event.power ? difficulty(event.kind, members.map((member) => read(guildId, member)), now) : 0;
-        return { status, event: { ...event, power, expiresAt: event.expires_at }, members };
+        return { status, event: withNpcs({ ...event, power, expiresAt: event.expires_at }), members };
       });
     },
 
@@ -288,11 +315,13 @@ export function createEvents(tools) {
       const due = sql('SELECT id FROM world_events WHERE expires_at <= ?').all(now);
       return due.map(({ id }) =>
         transaction(() => {
-          const event = sql('DELETE FROM world_events WHERE id = ? RETURNING *').get(id);
+          const event = withNpcs(sql('DELETE FROM world_events WHERE id = ? RETURNING *').get(id));
           const people = membersOf(id).map((userId) => read(event.guild_id, userId));
           sql('DELETE FROM event_members WHERE event_id = ?').run(id);
-          if (people.length) return { event, empty: false, ...finish[event.kind](event, people, now) };
-          return { event, empty: true };
+          if (!people.length) return { event, empty: true };
+          const result = finish[event.kind](event, people, now);
+          npcs.shared(idsOf(event), people);
+          return { event, empty: false, ...result };
         }),
       );
     },

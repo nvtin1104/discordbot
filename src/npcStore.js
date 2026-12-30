@@ -50,6 +50,8 @@ const SCHEMA = `
 `;
 const TOP_REALM = REALMS.length - 1;
 const TIE_LIMIT = 100;
+/** Chuyện khiến NPC mở đàn giảng đạo. */
+const LECTURES = new Set(['rise', 'late']);
 
 /**
  * NPC: tu sĩ tự tu luyện theo tính cách, có giới hạn mỗi ngày, tự qua lại với nhau.
@@ -213,7 +215,12 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
       if (event) news.push(event);
     }
     living(guildId); // có người rời đi thì người mới vào ngay
-    return news.map((event) => ({ guildId, ...event, told: daily(guildId, 'npc_news', NPC.newsPerDay, now) }));
+    return news.map((event) => ({
+      guildId,
+      ...event,
+      lecture: LECTURES.has(event.kind) && daily(guildId, 'npc_lecture', 1, now),
+      told: daily(guildId, 'npc_news', NPC.newsPerDay, now),
+    }));
   }
 
   /** Các quan hệ đáng kể của một NPC với NPC khác: [{ npc, points, lover }]. */
@@ -346,15 +353,42 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
     return done ? { status: 'done', userId: done.user_id } : { status: 'ok' };
   }
 
+  /** NPC tham gia bí cảnh hoặc tập kích, người gan dạ dễ tham gia hơn. */
+  function volunteers(guildId) {
+    if (!NPC.allies.max) return [];
+    let people = living(guildId);
+    return Array.from({ length: between(0, NPC.allies.max) }, () => {
+      const npc = pick(people.map((one) => [one, Math.max(0.5, 2 + natureOf(one).courage)]));
+      people = people.filter((one) => one !== npc);
+      return npc;
+    });
+  }
+  /** Sau một sự kiện chung: NPC tăng tu vi, mọi người chơi tham gia thân với họ hơn. */
+  function shared(ids, rows) {
+    for (const id of ids) {
+      const npc = sql('SELECT * FROM npcs WHERE id = ? AND left_at = 0').get(id);
+      if (!npc) continue;
+      gain(npc);
+      for (const row of rows) addBond(npc, row.user_id, NPC.allies.bond);
+    }
+  }
+  /** Kỳ ngộ linh khí cũng đến với NPC. */
+  const bless = (guildId) => present(guildId).forEach((npc) => gain(npc));
+
   return {
     living,
+    volunteers,
+    shared,
+    bless,
+    bondOf,
+    byId: (id) => sql('SELECT * FROM npcs WHERE id = ?').get(id),
     companionOf,
     travelled,
     meet,
     methods: {
       /**
        * Cho NPC của các máy chủ đã đến giờ hoạt động một lượt. Trả về các chuyện lớn { guildId, kind, npc, other?, told }.
-       * kind: rise (lên cảnh giới), late (lên hậu kỳ), fallen, leave, ascend, friend, foe, lover. told: còn trong số tin được báo hôm nay.
+       * kind: rise (lên cảnh giới), late (lên hậu kỳ), fallen, leave, ascend, friend, foe, lover. told: còn trong số tin được báo hôm nay. lecture: NPC đó mở đàn giảng đạo.
        */
       tickNpcs: (now) =>
         transaction(() => {

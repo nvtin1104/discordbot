@@ -28,6 +28,7 @@ import {
   rootLabel,
   speed,
 } from '../realms.js';
+import { NPC, npcName } from '../npc.js';
 import { natureText } from '../personality.js';
 import { powerLabel, powerText } from '../powers.js';
 import { mindText, renownText } from '../renown.js';
@@ -210,11 +211,12 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       legacy: `Tàn hồn đại năng tìm người kế thừa. Vượt qua khảo nghiệm thì được chọn 1 trong ${config.legacy.choices} **công pháp**.`,
       body: `Linh tuyền tẩy tủy phạt mao tuôn trào. Chịu được thì được chọn 1 trong ${config.body.choices} **thể chất**, hoặc giữ thể chất cũ.`,
       trial: `Bia thí luyện giáng thế! Vượt ải được khoảng **${number(event.qi)} linh khí**, **${number(event.points)} linh thạch**, ${percent(config.trial.lootChance)} có thêm vật phẩm truyền thừa${qiNote}.`,
-      mentor: `Một vị đại năng dừng chân giảng đạo. Ngộ ra được thì nhận khoảng **${number(event.qi)} linh khí**${qiNote}.`,
+      mentor: `${event.hostNpc ? `${npcName(event.hostNpc)} mở đàn giảng đạo, người càng thân càng dễ ngộ.` : 'Một vị đại năng dừng chân giảng đạo.'} Ngộ ra được thì nhận khoảng **${number(event.qi)} linh khí**${qiNote}.`,
     }[event.kind];
+    const allies = event.allyNpcs?.length ? `\n🤝 ${event.allyNpcs.map(npcName).join(', ')} cũng tham gia, tăng ${percent(event.allyNpcs.length * NPC.allies.bonus)} sức cả nhóm và không chia thưởng.` : '';
     const joined = members.length ? `\n\nĐã tham gia (${members.length}): ${listed(members.map(mention)).join(', ')}` : '';
     return {
-      embeds: [{ color: COLOR, title: `${title} xuất hiện`, description: `${body}${odds}\nAi hoạt động từ ${durationText(config.world.activeMs)} trước đến khi kết thúc đều **tự động tham gia**. Kết thúc ${time(event.expiresAt)}.${joined}` }],
+      embeds: [{ color: COLOR, title: `${title} xuất hiện`, description: `${body}${odds}${allies}\nAi hoạt động từ ${durationText(config.world.activeMs)} trước đến khi kết thúc đều **tự động tham gia**. Kết thúc ${time(event.expiresAt)}.${joined}` }],
       components: [row(button(`drop:join:${event.id}`, action, style))],
     };
   }
@@ -254,6 +256,8 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
       return `${TRIAL_KINDS.includes(event.kind) ? '✅ ' : ''}${mention(userId)}: ${parts.join(', ')}`;
     });
     const failLines = fails.map(({ userId, lost }) => `💥 ${mention(userId)}: thất bại${lost ? `, mất **${number(lost)}** linh khí` : ''}`);
+    const friends = [event.hostNpc, ...(event.allyNpcs ?? [])].filter(Boolean);
+    if (!empty && friends.length) lines.push(`🤝 Mọi người thân với ${friends.map(npcName).join(', ')} hơn (+${NPC.allies.bond} điểm tương tác).`);
     lines.push('', ...listed([...shareLines, ...victims.map(victimLine), ...failLines]));
     return { color: COLOR, title: `${title} kết thúc`, description: lines.join('\n').slice(0, 4000) };
   }
@@ -467,6 +471,12 @@ export function createCultivation({ store, api, syncRoles, channels, heaven, alc
     },
 
     report,
+
+    /** NPC mở đàn giảng đạo, ai đang hoạt động thì tự tham gia. */
+    async lecture(guildId, npc, now) {
+      const wanted = newsChannel(guildId) ?? store.getChannel(guildId);
+      if (wanted) await postEvent(guildId, store.addEvent(guildId, wanted, { kind: 'mentor', host: npc.id }, now));
+    },
 
     /** Mô tả sự kiện cho quản trị xem trước khi xác nhận. */
     describeEvent(guildId, event, now) {

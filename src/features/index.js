@@ -53,7 +53,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
   const nature = createNature({ store, api });
   const omens = createOmens({ store, channels, heaven });
-  const npcs = createNpcs({ store, api, channels, heaven, report: cultivation.report });
+  const npcs = createNpcs({ store, api, channels, heaven, report: cultivation.report, lecture: cultivation.lecture });
   const pairing = createPairing({ store, api, heaven, report: cultivation.report });
   const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });

@@ -12,7 +12,7 @@ export const GIFTS = catalog.gifts;
 export const OMENS = catalog.omens;
 
 /** Thiên cơ: kỳ ngộ tặng mọi người đã tu luyện và dị tượng của cả thế giới, tự đến theo giờ. Nhận các hàm chung từ cultivationStore.js. */
-export function createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate }) {
+export function createHeaven({ db, sql, transaction, ensure, addPoints, getOption, setOption, between, pick, read, resetDay, grant, addItem, activityRate, bless }) {
   db.exec(SCHEMA);
 
   /** Dị tượng đang diễn ra: { kind, ends_at, ...số liệu trong OMENS }, hoặc null. */
@@ -42,6 +42,7 @@ export function createHeaven({ db, sql, transaction, ensure, addPoints, getOptio
       if (item) addItem(guildId, userId, item, count);
       if (qi && grant(row, Math.round(qi * activityRate(row, now))).reward) risen.push(userId);
     }
+    if (qi) bless(guildId);
     return { guildId, type: 'gift', kind, qi, points, item, count, people: people.length, risen };
   }
 
