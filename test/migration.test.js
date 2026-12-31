@@ -92,7 +92,11 @@ test('mở dữ liệu của bản cũ: giữ linh thạch và chuỗi, tu luy�
     assert.deepEqual([person.realm, person.qi, person.best_tier], [0, 0, 1]);
     store.close();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Windows còn giữ file đang mở.
+    }
   }
 });
 
@@ -124,6 +128,58 @@ test('bảng tu luyện của bản trước được thêm cột mới, giữ t
     assert.equal(again.getCultivator(G, U).qi, person.qi);
     again.close();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Windows còn giữ file đang mở.
+    }
+  }
+});
+
+test('repairDatabase: xóa vật phẩm sai, sửa dữ liệu mới mà không mất dữ liệu hợp lệ', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'repair-'));
+  const file = join(dir, 'bot.db');
+  try {
+    const store = openStore(file);
+    store.getCultivator(G, U);
+    store.close();
+
+    const raw = new DatabaseSync(file);
+    // Tạo dữ liệu hợp lệ và dữ liệu lỗi/cũ.
+    raw.exec(`
+      INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g', 'u', 'tu_khi', 3);
+      INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g', 'u', 'vat_pham_da_xoa', 5);
+      INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g', 'u', 'huyet_sam', 0);
+      INSERT INTO formulas (guild_id, user_id, formula, exp) VALUES ('g', 'u', 'tu_khi', 4);
+      UPDATE cultivators SET alchemy_exp = -10, brew_count = 0, qi = 500 WHERE user_id = 'u';
+      INSERT INTO user_bonds (guild_id, first, second, points, affection, grudge) VALUES ('g', 'a', 'b', 12, 0, -3);
+      INSERT INTO npcs (guild_id, name, gioi_tinh, tinh_cach, tinh_cach_phu, race) VALUES ('g', 'NPC Cu', 1, 1, 2, 'toc_la');
+      DELETE FROM schema_migrations;
+    `);
+    raw.close();
+
+    const next = openStore(file);
+    const report = next.repairDatabase(true);
+    assert.equal(report.skipped, false);
+    const bag = Object.fromEntries(next.bag(G, U).map(({ item, count }) => [item, count]));
+    assert.deepEqual(bag, { tu_khi: 3 });
+
+    const person = next.getCultivator(G, U);
+    assert.equal(person.qi, 500);
+    assert.equal(person.alchemy_exp, 0);
+    assert.equal(person.brew_count, 4);
+
+    const bond = next.userBond(G, 'a', 'b');
+    assert.deepEqual({ ...bond }, { points: 12, affection: 12, grudge: 0 });
+
+    const npc = next.npcs(G).find((one) => one.name === 'NPC Cu');
+    assert.equal(npc.race, 'nhan');
+    next.close();
+  } finally {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+    } catch {
+      // Windows còn giữ file đang mở.
+    }
   }
 });

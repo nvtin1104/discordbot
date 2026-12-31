@@ -18,7 +18,7 @@ import { createItems } from './items.js';
 import { createPerson } from './person.js';
 import { createPractice } from './practice.js';
 import { createQi } from './qi.js';
-import { migrate } from './schema.js';
+import { migrate, repairDatabase } from './schema.js';
 import { createWorld } from './world.js';
 
 /**
@@ -78,6 +78,10 @@ export function createCultivation(base) {
 
   add(createPractice(tools));
   add(createBreakthrough(tools));
+
+  // Chạy sửa chữa dữ liệu/migration an toàn theo phiên bản khi khởi động (không làm mất dữ liệu cũ).
+  repairDatabase(base);
+  methods.repairDatabase = (force = true) => repairDatabase(base, { force });
 
   const { read, resetDay, grant, gainRate } = tools;
   return {

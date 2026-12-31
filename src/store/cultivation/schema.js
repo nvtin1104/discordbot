@@ -1,8 +1,13 @@
 import { config } from '../../config.js';
 import { INSIGHT_PILLS } from '../../rules/insight.js';
+import { isItem } from '../../rules/items.js';
+import { RACES } from '../../rules/npc.js';
 import { DEFAULT_PHYSIQUE } from '../../rules/physiques.js';
 import { DEFAULT_ROOT } from '../../rules/realms.js';
 import { DEFAULT_TECHNIQUE } from '../../rules/techniques.js';
+
+/** Phiên bản sửa dữ liệu/migration hiện tại. Tăng giá trị này để chạy lại sửa chữa tự động khi deploy. */
+export const SCHEMA_VERSION = '2026-12-31-v1';
 
 // `qi` là linh khí trong cảnh giới hiện tại, không giới hạn trên nên tích trữ được khi chưa đột phá.
 // `best_tier` là tầng cao nhất đã nhận thưởng trong cảnh giới này.
@@ -152,5 +157,102 @@ export function migrate({ db, sql, transaction }) {
       QI_ROUNDING,
     );
   });
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      id TEXT PRIMARY KEY,
+      applied_at INTEGER NOT NULL
+    );
+  `);
   return existing;
+}
+
+/**
+ * Sửa chữa và đồng bộ dữ liệu cũ an toàn (idempotent, không mất dữ liệu người chơi):
+ * - Xóa vật phẩm sai/đã bỏ hoặc count <= 0 trong inventory, deals, auctions.
+ * - Giới hạn các chỉ số không âm (qi, alchemy_exp, forge_exp, will_bonus, brew_count, affection, grudge, nhan_duyen).
+ * - Cập nhật mặc định cho các cột mới (npcs.race, npc_bonds.affection, user_bonds.affection, cultivators.brew_count).
+ */
+export function repairDatabase({ sql, transaction }, { force = false, now = Date.now() } = {}) {
+  const already = sql('SELECT 1 AS found FROM schema_migrations WHERE id = ?').get(SCHEMA_VERSION);
+  if (already && !force) return { version: SCHEMA_VERSION, skipped: true };
+
+  return transaction(() => {
+    const report = {
+      version: SCHEMA_VERSION,
+      skipped: false,
+      removedItems: 0,
+      removedDeals: 0,
+      removedAuctions: 0,
+      fixedRaces: 0,
+      backfilledBonds: 0,
+      backfilledBrews: 0,
+    };
+
+    // 1. Dọn inventory có count <= 0 hoặc khóa vật phẩm không còn hợp lệ.
+    report.removedItems += sql('DELETE FROM inventory WHERE count <= 0').run().changes ?? 0;
+    const distinctItems = sql('SELECT DISTINCT item FROM inventory').all().map(({ item }) => item);
+    for (const item of distinctItems) {
+      if (!isItem(item)) {
+        report.removedItems += sql('DELETE FROM inventory WHERE item = ?').run(item).changes ?? 0;
+      }
+    }
+
+    // 2. Dọn deals / auctions chứa vật phẩm không còn tồn tại.
+    for (const table of ['deals', 'auctions']) {
+      const key = table === 'deals' ? 'removedDeals' : 'removedAuctions';
+      const rows = sql(`SELECT id, item FROM ${table}`).all();
+      for (const row of rows) {
+        if (row.item !== 'dan_quyen' && row.item !== 'khi_pho' && !isItem(row.item)) {
+          report[key] += sql(`DELETE FROM ${table} WHERE id = ?`).run(row.id).changes ?? 0;
+        }
+      }
+    }
+
+    // 3. Giới hạn không âm cho các cột số quan trọng.
+    sql(`
+      UPDATE cultivators SET
+        qi = MAX(0, qi),
+        alchemy_exp = MAX(0, alchemy_exp),
+        forge_exp = MAX(0, forge_exp),
+        will_bonus = MAX(0, will_bonus),
+        brew_count = MAX(0, brew_count)
+      WHERE qi < 0 OR alchemy_exp < 0 OR forge_exp < 0 OR will_bonus < 0 OR brew_count < 0
+    `).run();
+
+    sql(`
+      UPDATE npc_bonds SET
+        affection = MAX(0, affection),
+        grudge = MAX(0, grudge),
+        nhan_duyen = MAX(0, nhan_duyen)
+      WHERE affection < 0 OR grudge < 0 OR nhan_duyen < 0
+    `).run();
+
+    sql('UPDATE npc_ties SET grudge = MAX(0, grudge) WHERE grudge < 0').run();
+    sql('UPDATE user_bonds SET points = MAX(0, points), affection = MAX(0, affection), grudge = MAX(0, grudge) WHERE points < 0 OR affection < 0 OR grudge < 0').run();
+
+    // 4. Backfill các cột mới mà không ghi đè dữ liệu hiện có.
+    const validRaces = Object.keys(RACES);
+    const badRaces = sql('SELECT id, race FROM npcs').all().filter(({ race }) => !race || !validRaces.includes(race));
+    for (const { id } of badRaces) {
+      sql("UPDATE npcs SET race = 'nhan' WHERE id = ?").run(id);
+      report.fixedRaces += 1;
+    }
+
+    report.backfilledBonds += sql('UPDATE npc_bonds SET affection = points WHERE affection = 0 AND points > 0').run().changes ?? 0;
+    report.backfilledBonds += sql('UPDATE user_bonds SET affection = points WHERE affection = 0 AND points > 0').run().changes ?? 0;
+
+    report.backfilledBrews += sql(`
+      UPDATE cultivators SET brew_count = (
+        SELECT COALESCE(SUM(f.exp), 0) FROM formulas f
+        WHERE f.guild_id = cultivators.guild_id AND f.user_id = cultivators.user_id AND f.exp > 0
+      )
+      WHERE brew_count = 0 AND EXISTS (
+        SELECT 1 FROM formulas f
+        WHERE f.guild_id = cultivators.guild_id AND f.user_id = cultivators.user_id AND f.exp > 0
+      )
+    `).run().changes ?? 0;
+
+    sql('INSERT OR REPLACE INTO schema_migrations (id, applied_at) VALUES (?, ?)').run(SCHEMA_VERSION, now);
+    return report;
+  });
 }
