@@ -100,8 +100,8 @@ const ADDED_COLUMNS = [
   'spars_today',
   // Loại Trúc Cơ (1-3) và phẩm Kim Đan (1-9), 0 là chưa có. dao_nhan, dao_dia, dao_thien chỉ còn dùng để suy ra hai cột này.
   'truc_co', 'kim_dan',
-  // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill) và kinh nghiệm luyện đan. boost và guard cũng lưu phẩm đan.
-  'buff_all_rank', 'buff_voice_rank', 'buff_chat_rank', 'war_pill', 'war_rank', 'war_until', 'alchemy_exp',
+  // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill), kinh nghiệm và số lần luyện đan thành công. boost và guard cũng lưu phẩm đan.
+  'buff_all_rank', 'buff_voice_rank', 'buff_chat_rank', 'war_pill', 'war_rank', 'war_until', 'alchemy_exp', 'brew_count',
   // Cấp ô vũ khí và kinh nghiệm luyện khí sư.
   'slot_vu_khi', 'forge_exp',
   // Người chơi đã tự tắt hoặc tự bật tự luyện đan. Cả hai là 0 thì theo thể chất.

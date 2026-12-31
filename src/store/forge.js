@@ -1,4 +1,5 @@
 import { enlightened } from '../rules/insight.js';
+import { professionExpDelta } from '../rules/alchemy.js';
 import { config } from '../config.js';
 import {
   BLUEPRINTS, COMMON_BLUEPRINTS, NO_BOOST, RICH, armorTarget, forgeBoost, forgeChance, forgeGrades, forgeLevel, forgeMastery, gatherOres, isUnique,
@@ -88,18 +89,27 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
   }
 
   /** Mở lò: { target, plan, success, piece, goods, back (nguyên liệu giữ lại khi hỏng), exp, before, level, mastery }. */
-  function finish(row, target, _count, _now, extra) {
+  function finish(row, target, _count, now = 0, extra) {
     const { used: spent, boost } = extra ?? { used: {}, boost: NO_BOOST };
     const plan = planOf(target);
     const used = knownBy(row).get(plan.blueprint) ?? 0;
     const before = { level: forgeLevel(row.forge_exp), mastery: forgeMastery(used) };
     const success = random() < forgeChance(plan, before.level, before.mastery, boost);
-    const exp = enlightened(row, success ? plan.exp : config.forge.failExp, random);
+    const debuffed = row.debuff_combat > now;
+    const rawExp = professionExpDelta({
+      base: plan.exp,
+      levelDiff: plan.level - before.level,
+      success,
+      failExp: config.forge.failExp,
+      debuffed,
+    });
+    const exp = rawExp > 0 ? enlightened(row, rawExp, random) : rawExp;
     const made = success ? produce(row, plan, before.level, before.mastery, boost) : { piece: null, goods: null };
     const back = success ? {} : refund(row, spent, boost.refund);
     practise(row, plan.blueprint, 1);
-    update(row, { forge_exp: row.forge_exp + exp, tam_tinh: row.tam_tinh + (success ? 0 : config.mind.craft) });
-    return { target, plan, success, ...made, back, exp, before, level: forgeLevel(row.forge_exp), mastery: forgeMastery(used + 1) };
+    const nextExp = Math.max(0, row.forge_exp + exp);
+    update(row, { forge_exp: nextExp, tam_tinh: row.tam_tinh + (success ? 0 : config.mind.craft) });
+    return { target, plan, success, ...made, back, exp, before, level: forgeLevel(nextExp), mastery: forgeMastery(used + 1) };
   }
   furnace.finishers.khi = finish;
 

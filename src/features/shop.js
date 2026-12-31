@@ -11,7 +11,7 @@ import { EPHEMERAL, button, row } from './api.js';
 const MENU = 25;
 
 /** Cửa hàng và túi đồ. `report` báo khi đan dược giúp lên tầng. */
-export function createShop({ store, api, report, heaven }) {
+export function createShop({ store, api, report, heaven, market }) {
   // Mỗi menu của Discord chứa tối đa 25 món nên tách đan đột phá ra riêng.
   const forBreakthrough = new Set([
     ...REALMS.map(({ pill }) => pill),
@@ -120,6 +120,18 @@ export function createShop({ store, api, report, heaven }) {
     };
   }
 
+  /** Màn hình chọn vật phẩm để đưa lên sàn đấu giá. */
+  function auctionPickView(guildId, userId, note = '') {
+    const list = pouch(guildId, userId);
+    return {
+      embeds: [{ color: COLOR, title: '🔨 Đưa vật phẩm lên đấu giá', description: `${note ? `${note}\n\n` : ''}Chọn vật phẩm muốn đem đấu giá (đưa 1 món lên sàn, người chơi và NPC đều có thể tranh đoạt).` }],
+      components: [
+        ...(list.length ? [select('bag:aucpick', 'Chọn vật phẩm đấu giá', list.slice(0, MENU).map((entry) => choice(entry.item, `Đang có ${number(entry.count)}`)))] : []),
+        row(button('bag:back', 'Về túi đồ', 'secondary')),
+      ],
+    };
+  }
+
   function bagView(guildId, userId, note = '') {
     const all = store.bag(guildId, userId);
     const person = store.getCultivator(guildId, userId);
@@ -160,6 +172,7 @@ export function createShop({ store, api, report, heaven }) {
               ...(canMerge ? [button('bag:merge', '🔮 Ghép Yêu Đan', 'success')] : []),
               ...(loot.length > MENU ? [button('bag:more', 'Bán thêm loại khác', 'secondary')] : []),
               button('bag:gift', '🎁 Tặng NPC', 'secondary'),
+              button('bag:auction', '🔨 Đấu giá', 'secondary'),
               button('bag:clean', '🧹 Dọn túi', 'secondary'),
               button('bag:drop', 'Vứt đồ', 'secondary'),
             )]
@@ -238,6 +251,19 @@ export function createShop({ store, api, report, heaven }) {
       if (action === 'back') return void (await api.update(interaction, bagView(guildId, userId)));
       if (action === 'merge') return void (await api.update(interaction, mergeView(guildId, userId)));
       if (action === 'gift') return void (await api.update(interaction, giftView(guildId, userId)));
+      if (action === 'auction') return void (await api.update(interaction, auctionPickView(guildId, userId)));
+      if (action === 'aucpick') {
+        const picked = interaction.data.values?.[0];
+        if (!Object.hasOwn(ITEMS, picked)) return;
+        const res = store.openPlayerAuction(guildId, userId, picked, 1, 0, Date.now());
+        if (res.status !== 'ok') {
+          const msg = res.status === 'busy' ? 'Máy chủ đang có một phiên đấu giá khác.' : 'Bạn không đủ vật phẩm để đấu giá.';
+          return void (await api.update(interaction, auctionPickView(guildId, userId, msg)));
+        }
+        await api.update(interaction, bagView(guildId, userId, `🔨 Đã đưa **1 ${itemLabel(picked)}** lên sàn đấu giá (khởi điểm **${number(res.auction.price)} linh thạch**)!`));
+        if (market?.post) await market.post(guildId, userId, res.auction, channelId);
+        return;
+      }
       if (action === 'clean') {
         const res = store.clearBag(guildId, userId);
         const note = res.sold.length

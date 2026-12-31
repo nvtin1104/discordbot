@@ -258,3 +258,59 @@ test('NPC đa chủng tộc: có nhiều chủng tộc khác nhân tộc và h�
   assert.ok(ancientPower > humanPower);
   assert.equal(raceOf({ race: 'yeu' }).coreDrop, true);
 });
+
+test('nghề nghiệp: tiến độ exp như hệ thống chính, tăng/giảm theo hoạt động và yêu cầu luyện đan đột phá', async () => {
+  const { alchemyProgress, professionExpDelta } = await import('../src/rules/alchemy.js');
+  const { forgeProgress } = await import('../src/rules/forge.js');
+  const { quest, realmCost } = await import('../src/rules/realms.js');
+  const p = alchemyProgress(0);
+  assert.equal(p.level, 1);
+  assert.ok(p.needed > 0 && p.maxLevel === 9);
+  assert.equal(forgeProgress(0).level, 1);
+
+  // Công thức khó hơn thưởng exp cao hơn; bị tâm ma khi thất bại bị trừ exp.
+  assert.ok(professionExpDelta({ base: 10, levelDiff: 2, success: true }) > professionExpDelta({ base: 10, levelDiff: 0, success: true }));
+  assert.ok(professionExpDelta({ base: 10, levelDiff: 0, success: false, debuffed: true }) < 0);
+
+  // Đột phá yêu cầu số lần luyện đan thành công.
+  const { store, db, dice } = make();
+  assert.ok(quest(0).brews >= 1);
+  db.prepare("UPDATE cultivators SET qi = ?, brew_count = 0 WHERE user_id = 'a'").run(realmCost(0));
+  const req = store.requirements(G, 'a', NOW, NOW - 10 * DAY);
+  assert.equal(req.has.brews, 0);
+  assert.equal(req.paths.nhan.ready, false);
+
+  // Cơ duyên khi sắp đột phá: có đủ tiền thì mua thẳng vật liệu còn thiếu.
+  store.adjust(G, 'a', 100_000);
+  dice.roll = () => 0; // chắc chắn gặp cơ duyên
+  const res = store.chat(G, 'a', NOW);
+  assert.ok(res.find?.breakthrough);
+  assert.equal(res.find.breakthrough.kind, 'bought');
+});
+
+test('đấu giá người chơi và NPC tranh đoạt: người bán nhận linh thạch hoặc hoàn vật phẩm', () => {
+  const { store, db, dice } = make();
+  db.prepare("INSERT INTO inventory (guild_id, user_id, item, count) VALUES (?, 'a', 'tu_khi', 1)").run(G);
+  const opened = store.openPlayerAuction(G, 'a', 'tu_khi', 1, 100, NOW);
+  assert.equal(opened.status, 'ok');
+  assert.equal(opened.auction.seller, 'a');
+
+  // NPC tham gia trả giá tranh đoạt.
+  dice.roll = () => 0.1;
+  const bids = store.npcBids(NOW + config.trade.auctionMs - 60_000);
+  assert.equal(bids.length, 1);
+  assert.ok(bids[0].npc_bidder);
+
+  // Chốt phiên: người bán (a) nhận tiền từ NPC thắng đấu giá.
+  const beforePoints = store.getMember(G, 'a').points;
+  const [settled] = store.settleAuctions(bids[0].expires_at + 1);
+  assert.equal(settled.auction.npc_bidder, bids[0].npc_bidder);
+  assert.equal(store.getMember(G, 'a').points, beforePoints + bids[0].price);
+
+  // Không ai trả giá thì hoàn lại vật phẩm cho người bán.
+  db.prepare("INSERT OR REPLACE INTO inventory (guild_id, user_id, item, count) VALUES (?, 'a', 'tu_khi', 1)").run(G);
+  const alone = store.openPlayerAuction(G, 'a', 'tu_khi', 1, 100, NOW + DAY);
+  assert.equal(alone.status, 'ok');
+  store.settleAuctions(alone.auction.expires_at + 1);
+  assert.equal(store.bag(G, 'a').find(({ item }) => item === 'tu_khi')?.count, 1);
+});

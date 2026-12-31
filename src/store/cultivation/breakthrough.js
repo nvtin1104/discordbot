@@ -18,7 +18,7 @@ const DAY_MS = 86_400_000;
 /** Điều kiện đột phá và đột phá. */
 export function createBreakthrough(tools) {
   const {
-    read, random, takeItem, addMind, rewardTiers, learnPower, ensure, update, addPoints, addRenown, transaction,
+    sql, read, random, takeItem, addMind, rewardTiers, learnPower, ensure, update, addPoints, addRenown, transaction,
     countItem, tryFortune,
   } = tools;
 
@@ -28,6 +28,7 @@ export function createBreakthrough(tools) {
     if (row.realm === REALMS.length - 1) return { max: true, progress, row };
     const need = quest(row.realm);
     const pill = REALMS[row.realm + 1].pill;
+    const brewedPill = (sql('SELECT exp FROM formulas WHERE guild_id = ? AND user_id = ? AND formula = ?').get(row.guild_id, row.user_id, pill)?.exp ?? 0) > 0 ? 1 : 0;
     const has = {
       messages: row.quest_messages,
       minutes: row.quest_minutes,
@@ -35,12 +36,13 @@ export function createBreakthrough(tools) {
       live: row.quest_live,
       days: joinedAt ? Math.max(0, Math.floor((now - joinedAt) / DAY_MS)) : 0,
       cores: CORE_KEYS.reduce((sum, key) => sum + countItem(row.guild_id, row.user_id, key), 0),
+      brews: brewedPill,
       pill: countItem(row.guild_id, row.user_id, pill),
     };
     const activities = ['messages', 'minutes', 'talk', 'live'].filter((key) => has[key] >= need[key]).length;
     const waiting = row.retry_at > now;
     const common =
-      progress.full && !waiting && has.pill > 0 && ['days', 'cores'].every((key) => has[key] >= need[key]);
+      progress.full && !waiting && has.pill > 0 && ['days', 'cores', 'brews'].every((key) => has[key] >= need[key]);
     const cost = realmCost(row.realm, costRate(row));
     const paths = Object.fromEntries(
       Object.entries(pathsFrom(row.realm)).map(([key, path]) => {

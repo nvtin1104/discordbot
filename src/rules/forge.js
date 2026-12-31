@@ -1,4 +1,5 @@
 import catalog from '../catalog/luyen-khi.json' with { type: 'json' };
+import { professionProgress } from './alchemy.js';
 import { config } from '../config.js';
 import { GEAR_GRADES, SLOTS, gearName } from './gear.js';
 import { ITEMS, itemLabel, oreKeys } from './items.js';
@@ -24,6 +25,7 @@ export const blueprintLabel = (key) => `📐 ${isUnique(key) ? 'Bản vẽ độ
 
 /** Phẩm luyện khí sư, từ 1 đến 9. */
 export const forgeLevel = (exp) => config.forge.levelExp.filter((need) => exp >= need).length;
+export const forgeProgress = (exp) => professionProgress(exp, config.forge.levelExp);
 /** Bậc thông thạo của một khí phổ, từ 1 đến 5. */
 export const forgeMastery = (exp) => config.forge.masteryExp.filter((need) => exp >= need).length;
 

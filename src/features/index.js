@@ -72,7 +72,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const techniques = createTechniques({ store, api });
   const roots = createRoots({ store, api });
   const skills = createSkills({ store, api });
-  const shop = createShop({ store, api, report, heaven });
+  const shop = createShop({ store, api, report, heaven, market });
 
   const assistant = createAssistant({ store, api, setup, predictions, events, runAi });
 

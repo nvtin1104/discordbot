@@ -91,6 +91,9 @@ export function make({ autoCheckIn = false } = {}) {
       store.buy(G, user, REALMS[realm + 1].pill, 1);
       dice.value = 0.2; // đánh trước, thắng yêu thú thường và luôn rơi Yêu Đan
       const need = questOf(realm);
+      db.prepare('INSERT INTO formulas (guild_id, user_id, formula, exp) VALUES (?, ?, ?, 1) ON CONFLICT (guild_id, user_id, formula) DO UPDATE SET exp = MAX(exp, 1)')
+        .run(G, user, REALMS[realm + 1].pill);
+      db.prepare('UPDATE cultivators SET brew_count = MAX(brew_count, ?) WHERE guild_id = ? AND user_id = ?').run(need.brews, G, user);
       const fights = need.cores;
       for (let i = 0; i < fights; i += 1) {
         // Cảnh giới cao phải đánh nhiều, bán bớt để túi còn chỗ.

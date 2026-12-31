@@ -19,7 +19,12 @@ export function createMarket({ store, api, heaven }) {
           `Món hàng: **${goodsLabel(auction)}**`,
           about(auction),
           '',
-          auction.bidder ? `Giá cao nhất: **${number(auction.price)} linh thạch** của ${mention(auction.bidder)}` : `Giá khởi điểm: **${number(auction.price)} linh thạch**`,
+          auction.seller ? `Người bán: ${mention(auction.seller)}` : '',
+          auction.bidder
+            ? `Giá cao nhất: **${number(auction.price)} linh thạch** của ${mention(auction.bidder)}`
+            : auction.npc_bidder
+            ? `Giá cao nhất: **${number(auction.price)} linh thạch** của **${auction.npc_bidder}** (NPC)`
+            : `Giá khởi điểm: **${number(auction.price)} linh thạch**`,
           `Kết thúc ${time(auction.expires_at)}. Trả giá thì linh thạch bị giữ ngay, bị vượt giá sẽ được trả lại.`,
         ].join('\n'),
       },
@@ -106,11 +111,18 @@ export function createMarket({ store, api, heaven }) {
         heaven.record(guildId, bidder, `🔨 tự quyết trả **${number(price)}** cho ${goodsLabel(auction)}`);
         if (channelId && messageId) await api.edit(channelId, messageId, auctionView(auction)).catch((error) => console.error('Không sửa được tin đấu giá:', error));
       }
+      for (const auction of store.npcBids?.(now) ?? []) {
+        const { guild_id: guildId, channel_id: channelId, message_id: messageId, npc_bidder: npcBidder, price } = auction;
+        heaven.record(guildId, null, `🔨 NPC **${npcBidder}** trả **${number(price)}** cho ${goodsLabel(auction)}`);
+        if (channelId && messageId) await api.edit(channelId, messageId, auctionView(auction)).catch((error) => console.error('Không sửa được tin đấu giá:', error));
+      }
       for (const { auction, learned } of store.settleAuctions(now)) {
-        const { guild_id: guildId, channel_id: channelId, message_id: messageId, bidder, price } = auction;
+        const { guild_id: guildId, channel_id: channelId, message_id: messageId, bidder, npc_bidder: npcBidder, price } = auction;
         const goods = `**${goodsLabel(auction)}**`;
         const text = bidder
           ? `🔨 thắng đấu giá ${learned ? learnedText(learned) : goods} với **${number(price)} linh thạch**`
+          : npcBidder
+          ? `🔨 NPC **${npcBidder}** thắng đấu giá ${goods} với **${number(price)} linh thạch**`
           : `🔨 Phiên đấu giá ${goods} kết thúc, không ai trả giá`;
         const result = {
           content: `${bidder ? `${mention(bidder)} ` : ''}${text}.`,

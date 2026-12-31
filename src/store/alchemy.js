@@ -1,4 +1,4 @@
-import { FORMULAS, RARITIES, alchemyLevel, bonusChance, brewChance, brewGrades, isFormula, masteryLevel, rarityOf } from '../rules/alchemy.js';
+import { FORMULAS, RARITIES, alchemyLevel, bonusChance, brewChance, brewGrades, isFormula, masteryLevel, professionExpDelta, rarityOf } from '../rules/alchemy.js';
 import { config } from '../config.js';
 import { sizeOf } from '../rules/gear.js';
 import { ITEMS, pillKey } from '../rules/items.js';
@@ -99,20 +99,22 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
   }
 
   /** Mở lò: tính kết quả từng mẻ. */
-  function refine(row, recipe, count) {
-    const { count: yields } = FORMULAS[recipe];
+  function refine(row, recipe, count, now = 0) {
+    const { count: yields, level: reqLevel } = FORMULAS[recipe];
     const { exp: gain } = rarityOf(recipe);
     const { guild_id: guildId, user_id: userId } = row;
     const mastery = knownBy(row).get(recipe) ?? 0;
     const before = { level: alchemyLevel(row.alchemy_exp), mastery: masteryLevel(mastery) };
+    const debuffed = row.debuff_combat > now;
     const made = {};
     let [failed, bonus, exp] = [0, 0, 0];
     for (let i = 0; i < count; i += 1) {
-      const level = alchemyLevel(row.alchemy_exp + exp);
+      const level = alchemyLevel(Math.max(0, row.alchemy_exp + exp));
       const skill = masteryLevel(mastery + i);
+      const levelDiff = reqLevel - level;
       if (random() >= brewChance(recipe, level, skill)) {
         failed += 1;
-        exp += config.alchemy.failExp;
+        exp += professionExpDelta({ base: gain, levelDiff, success: false, failExp: config.alchemy.failExp, debuffed });
         continue;
       }
       const pill = ITEMS[recipe].grade ? pillKey(recipe, Number(pick(brewGrades(level)))) : recipe;
@@ -121,14 +123,19 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
       addItem(guildId, userId, pill, yields + extra);
       made[pill] = (made[pill] ?? 0) + yields + extra;
       bonus += extra;
-      exp += gain;
+      exp += professionExpDelta({ base: gain, levelDiff, success: true, debuffed });
     }
-    exp = enlightened(row, exp, random);
+    exp = exp > 0 ? enlightened(row, exp, random) : exp;
     practise(row, recipe, count);
-    update(row, { alchemy_exp: row.alchemy_exp + exp, tam_tinh: row.tam_tinh + failed * config.mind.craft });
+    const nextExp = Math.max(0, row.alchemy_exp + exp);
+    update(row, {
+      alchemy_exp: nextExp,
+      brew_count: (row.brew_count ?? 0) + (count - failed),
+      tam_tinh: row.tam_tinh + failed * config.mind.craft,
+    });
     return {
       recipe, count, made, failed, bonus, exp, before,
-      level: alchemyLevel(row.alchemy_exp), mastery: masteryLevel(mastery + count),
+      level: alchemyLevel(nextExp), mastery: masteryLevel(mastery + count),
     };
   }
   furnace.finishers.dan = refine;

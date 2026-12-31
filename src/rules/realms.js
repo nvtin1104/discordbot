@@ -141,6 +141,7 @@ export function quest(realm) {
     activities: b.activities[realm],
     days: b.days[realm],
     cores: b.cores + realm * b.coresStep,
+    brews: (b.brews ?? 0) + realm * (b.brewsStep ?? 0),
   };
 }
 

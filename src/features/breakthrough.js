@@ -33,6 +33,7 @@ export function createBreakthrough({ store, api, syncRoles, fortune, announce })
       `${mark(progress.full)} Viên mãn tầng ${TIERS}`,
       line('days', 'Số ngày đã ở máy chủ'),
       line('cores', itemLabel('yeu_dan')),
+      line('brews', `🧪 Tự luyện 1 ${itemLabel(needs.pill)}`),
       `${mark(has.pill > 0)} 1 ${itemLabel(needs.pill)} (mua ở \`/cuahang\`)`,
       `\n__Hoạt động, làm xong ít nhất ${need.activities} loại__${progress.full ? '' : ' (bắt đầu tính khi viên mãn)'}`,
       line('messages', '💬 Nhắn tin (tối đa 1 tin mỗi phút)'),

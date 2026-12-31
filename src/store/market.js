@@ -37,17 +37,23 @@ const SCHEMA = `
 `;
 
 /** Cột thêm sau khi bảng đã chạy thật. worth: giá trị món hàng. seen: tính cách đã quyết xong. needed: đơn hàng đúng thứ người chơi cần. auto: người dẫn đầu do tính cách tự trả. */
-const ADDED_COLUMNS = { deals: ['worth', 'seen', 'needed'], auctions: ['worth', 'auto'] };
+const ADDED_COLUMNS = {
+  deals: ['worth', 'seen', 'needed'],
+  auctions: ['worth', 'auto', ['seller', "TEXT NOT NULL DEFAULT ''"], ['npc_bidder', "TEXT NOT NULL DEFAULT ''"]],
+};
 
 /** Giá thương nhân bán cho một người: giảm theo danh vọng nhưng không thấp hơn giá thu mua, để không mua đi bán lại có lời. */
 export const dealPrice = (row, { item, count }, price) => Math.max(priceFor(row, price), (ITEMS[item]?.sell ?? 0) * count);
 
 /** Thương nhân lang thang và đấu giá, gặp khi lịch luyện. Nhận các hàm chung từ cultivation/index.js. */
-export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, countItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint, update, resetDay, activePeople }) {
+export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, takeItem, countItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint, update, resetDay, activePeople, npcs }) {
   db.exec(SCHEMA);
   for (const [table, names] of Object.entries(ADDED_COLUMNS)) {
     const existing = sql(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
-    for (const name of names) if (!existing.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`);
+    for (const entry of names) {
+      const [name, def] = Array.isArray(entry) ? entry : [entry, 'INTEGER NOT NULL DEFAULT 0'];
+      if (!existing.includes(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${def}`);
+    }
   }
 
   /** Bốc một lô hàng. `rarities`: độ hiếm của đan phương, có thì khí phổ cũng là bản vẽ độc bản. */
@@ -146,8 +152,8 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
       addPoints(guildId, auction.bidder, auction.price, `Bị vượt giá ${goodsLabel(auction)}`);
       if (auction.auto) sql('UPDATE cultivators SET auto_budget = auto_budget + ? WHERE guild_id = ? AND user_id = ?').run(auction.price, guildId, auction.bidder);
     }
-    const next = { price: amount, bidder: userId, auto: Number(auto), expires_at: Math.max(auction.expires_at, now + config.trade.lateMs) };
-    sql('UPDATE auctions SET price = ?, bidder = ?, auto = ?, expires_at = ? WHERE id = ?').run(next.price, next.bidder, next.auto, next.expires_at, id);
+    const next = { price: amount, bidder: userId, npc_bidder: '', auto: Number(auto), expires_at: Math.max(auction.expires_at, now + config.trade.lateMs) };
+    sql('UPDATE auctions SET price = ?, bidder = ?, npc_bidder = ?, auto = ?, expires_at = ? WHERE id = ?').run(next.price, next.bidder, next.npc_bidder, next.auto, next.expires_at, id);
     return { status: 'ok', auction: { ...auction, ...next } };
   }
 
@@ -231,13 +237,74 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
           return raise(auction, userId, amount, now, false);
         }),
 
-      /** Chốt các phiên hết giờ, giao hàng cho người thắng kể cả khi túi đầy. Trả về [{ auction, learned }]. */
+      /** Người chơi tự đem vật phẩm trong túi lên sàn đấu giá. */
+      openPlayerAuction: (guildId, userId, item, count = 1, startPrice = 0, now = Date.now()) =>
+        transaction(() => {
+          if (sql('SELECT 1 FROM auctions WHERE guild_id = ?').get(guildId)) return { status: 'busy' };
+          if (!ITEMS[item] || count < 1) return { status: 'none' };
+          const have = countItem ? countItem(guildId, userId, item) : 0;
+          if (have < count) return { status: 'poor' };
+          takeItem(guildId, userId, item, count);
+          const worth = Math.max(startPrice, (ITEMS[item].price ?? (ITEMS[item].sell ?? 50) * 2) * count);
+          const price = startPrice > 0 ? startPrice : Math.max(10, Math.round(worth * config.trade.startRate));
+          const auction = {
+            id: crypto.randomUUID(),
+            guild_id: guildId,
+            user_id: userId,
+            seller: userId,
+            item,
+            count,
+            formula: null,
+            price,
+            bidder: null,
+            npc_bidder: '',
+            expires_at: now + config.trade.auctionMs,
+            worth,
+          };
+          sql('INSERT INTO auctions (id, guild_id, user_id, seller, item, count, formula, price, expires_at, worth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+            auction.id, guildId, userId, userId, item, count, null, price, auction.expires_at, worth,
+          );
+          return { status: 'ok', auction };
+        }),
+
+      /** NPC tham gia tranh đoạt trong phiên đấu giá. */
+      npcBids: (now) =>
+        transaction(() => {
+          if (!npcs?.living) return [];
+          return sql('SELECT * FROM auctions WHERE expires_at > ? AND expires_at <= ?')
+            .all(now, now + config.personality.trade.auctionMs * 2)
+            .flatMap((auction) => {
+              const people = npcs.living(auction.guild_id);
+              if (!people.length || random() >= 0.4) return [];
+              const npc = people[Math.floor(random() * people.length)];
+              if (npc.name === auction.npc_bidder) return [];
+              const least = minBid(auction);
+              const limit = Math.floor((auction.worth || auction.price) * (0.7 + random() * 0.25));
+              if (limit < least) return [];
+              if (auction.bidder) {
+                addPoints(auction.guild_id, auction.bidder, auction.price, `Bị ${npc.name} vượt giá ${goodsLabel(auction)}`);
+                if (auction.auto) sql('UPDATE cultivators SET auto_budget = auto_budget + ? WHERE guild_id = ? AND user_id = ?').run(auction.price, auction.guild_id, auction.bidder);
+              }
+              const next = { price: least, bidder: null, npc_bidder: npc.name, auto: 1, expires_at: Math.max(auction.expires_at, now + config.trade.lateMs) };
+              sql('UPDATE auctions SET price = ?, bidder = NULL, npc_bidder = ?, auto = 1, expires_at = ? WHERE id = ?').run(next.price, next.npc_bidder, next.expires_at, auction.id);
+              return [{ ...auction, ...next }];
+            });
+        }),
+
+      /** Chốt các phiên hết giờ, giao hàng cho người thắng kể cả khi túi đầy. Trả tiền hoặc hoàn hàng cho người bán. */
       settleAuctions: (now) =>
         transaction(() =>
           sql('SELECT * FROM auctions WHERE expires_at <= ?')
             .all(now)
             .map((auction) => {
               sql('DELETE FROM auctions WHERE id = ?').run(auction.id);
+              if (auction.seller) {
+                if (auction.bidder || auction.npc_bidder) {
+                  addPoints(auction.guild_id, auction.seller, auction.price, `Bán đấu giá ${goodsLabel(auction)}`);
+                } else {
+                  addItem(auction.guild_id, auction.seller, auction.item, auction.count);
+                }
+              }
               return { auction, learned: auction.bidder ? deliver(read(auction.guild_id, auction.bidder), auction) : null };
             }),
         ),

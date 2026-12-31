@@ -1,8 +1,10 @@
 import { config } from '../../config.js';
+import { FORMULAS } from '../../rules/alchemy.js';
 import { fight, monster } from '../../rules/combat.js';
+import { CORE_KEYS, ITEMS, coreKey } from '../../rules/items.js';
 import { ARMOR, coCultivateBonus, tired, willOf } from '../../rules/journey.js';
 import { luckOf } from '../../rules/physiques.js';
-import { REALMS, costRate, pathsFrom, progressOf, realmCost } from '../../rules/realms.js';
+import { REALMS, costRate, pathsFrom, progressOf, quest, realmCost } from '../../rules/realms.js';
 import { luckRate } from '../../rules/renown.js';
 
 /** Tu luyện khi nhắn tin và treo voice: linh khí, bình cảnh, cơ duyên riêng và kiếp nạn. */
@@ -90,12 +92,54 @@ export function createPractice(tools) {
     return { ...result, after: progressOf(row) };
   }
 
-  /** Cơ duyên riêng khi đang hoạt động, người gặp nhận trọn: { points, items: [vật phẩm], master?, grant? } hoặc null. */
+  /**
+   * Tìm cơ duyên liên quan tới vật liệu đột phá khi sắp đột phá (tầng >= 10 hoặc đại viên mãn):
+   * - Đủ linh thạch -> mua thẳng vật liệu còn thiếu.
+   * - Không đủ -> cho đan phương (nếu có), chìa khóa bí cảnh, hoặc manh mối tìm kiếm.
+   */
+  function breakthroughFortune(row, now) {
+    if (row.realm >= REALMS.length - 1) return null;
+    const prog = progressOf(row);
+    if (!prog.full && prog.tier < 10) return null;
+    const have = (item) => tools.countItem(row.guild_id, row.user_id, item);
+    const missing = [];
+    const pill = REALMS[row.realm + 1].pill;
+    if (pill && ITEMS[pill] && have(pill) < 1) missing.push(pill);
+    if (ITEMS.pha_chuong && have('pha_chuong') < 1) missing.push('pha_chuong');
+    if (ITEMS.ho_mach && have('ho_mach') < 1) missing.push('ho_mach');
+    for (const { items } of Object.values(pathsFrom(row.realm))) {
+      for (const [item, need] of Object.entries(items)) {
+        if (ITEMS[item] && have(item) < need && !missing.includes(item)) missing.push(item);
+      }
+    }
+    const totalCores = CORE_KEYS.reduce((sum, key) => sum + have(key), 0);
+    if (totalCores < quest(row.realm).cores) missing.push(coreKey(row.realm));
+    if (!missing.length) return null;
+
+    const target = missing[Math.floor(random() * missing.length)];
+    const price = ITEMS[target].price ?? Math.round((ITEMS[target].sell ?? 200) * 2);
+    const points = sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(row.guild_id, row.user_id)?.points ?? 0;
+    if (points >= price && takePoints(row.guild_id, row.user_id, price, `Cơ duyên mua ${ITEMS[target].name}`)) {
+      return { points: 0, items: [receive(row, target, now)], breakthrough: { kind: 'bought', item: target, price } };
+    }
+    if (Object.hasOwn(FORMULAS, target) && tools.alchemy?.learn) {
+      const learned = tools.alchemy.learn(row, target);
+      return { points: 0, items: [], breakthrough: { kind: 'formula', item: target, formula: learned.formula, known: learned.known } };
+    }
+    if (random() < 0.5) {
+      return { points: 0, items: [], breakthrough: { kind: 'secretKey', item: target, clue: `Bí cảnh gần đây có thể xuất hiện ${ITEMS[target].name}` } };
+    }
+    return { points: 0, items: [], breakthrough: { kind: 'clue', item: target, clue: `Thương nhân lang thang hoặc săn yêu thú có thể kiếm được ${ITEMS[target].name}` } };
+  }
+
+  /** Cơ duyên riêng khi đang hoạt động, người gặp nhận trọn: { points, items: [vật phẩm], master?, grant?, breakthrough? } hoặc null. */
   function find(row, chance, now) {
     if (random() >= chance * (1 + luckOf(row) * config.stats.luckFind) * luckRate(row)) return null;
     resetDay(row, now);
     if (row.finds_today >= config.find.perDay) return null;
     update(row, { finds_today: row.finds_today + 1 });
+    const nearBreak = breakthroughFortune(row, now);
+    if (nearBreak) return nearBreak;
     const { outcomes, counts, minPoints, maxPoints, realmBonus } = config.find;
     const outcome = pick(Object.entries(outcomes));
     if (outcome === 'item') {

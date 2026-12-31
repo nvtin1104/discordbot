@@ -26,6 +26,13 @@ export function createReport({ channels, heaven, fortune }) {
 
   function findText(userId, find) {
     const start = `🍀 ${mention(userId)} gặp cơ duyên, `;
+    if (find.breakthrough) {
+      const { kind, item, price, clue, known } = find.breakthrough;
+      if (kind === 'bought') return `${start}bắt gặp vật liệu đột phá đang thiếu và đã mua thẳng **${itemLabel(item)}** với **${number(price)} linh thạch**!`;
+      if (kind === 'formula') return `${start}chưa đủ linh thạch mua **${itemLabel(item)}**, nhưng nhận được **📜 Đan phương ${itemLabel(item)}**${known ? ' (tăng thông thạo)' : ' (đã học)'}!`;
+      if (kind === 'secretKey') return `${start}chưa đủ linh thạch mua **${itemLabel(item)}**, nhưng nhặt được **🗝️ Chìa khóa bí cảnh**! ${clue}.`;
+      return `${start}phát hiện **🧭 Manh mối** về **${itemLabel(item)}**: ${clue}.`;
+    }
     if (find.master) return `🧙 ${mention(userId)} gặp **${find.master}** chỉ điểm, ngộ ra **${number(find.grant.amount)} linh khí**!`;
     if (find.items.length) return `${start}nhặt được **${find.items.map(lootText).join('**, **')}**!`;
     return `${start}nhặt được **${prize(find)}**!`;
