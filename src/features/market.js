@@ -41,7 +41,7 @@ export function createMarket({ store, api, heaven }) {
     /** Tin mời mua của thương nhân, gắn vào tin lịch luyện. */
     dealView: (deal) => ({
       lines: [
-        `Một thương nhân lang thang chào bán **${goodsLabel(deal)}** với giá **${number(deal.price)} linh thạch**.`,
+        `Một thương nhân lang thang chào bán **${goodsLabel(deal)}**${deal.needed ? ' *(đúng thứ bạn đang cần)*' : ''} với giá **${number(deal.price)} linh thạch**.`,
         `${about(deal)} Thương nhân rời đi ${time(deal.expires_at)}.`,
       ],
       components: [row(button(`thuongnhan:${deal.id}`, `Mua (${number(deal.price)})`, 'success'))],

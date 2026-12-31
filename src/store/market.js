@@ -2,7 +2,9 @@ import { rarityOf } from '../rules/alchemy.js';
 import { config } from '../config.js';
 import { blueprintPrice, isBlueprint } from '../rules/forge.js';
 import { sizeOf } from '../rules/gear.js';
+import { willOf } from '../rules/journey.js';
 import { willingPrice } from '../rules/personality.js';
+import { REALMS, progressOf } from '../rules/realms.js';
 import { priceFor } from '../rules/renown.js';
 import { ITEMS } from '../rules/items.js';
 import { AUCTION, MERCHANT, goodsLabel, minBid } from '../rules/market.js';
@@ -34,14 +36,14 @@ const SCHEMA = `
   );
 `;
 
-/** Cột thêm sau khi bảng đã chạy thật. worth: giá trị món hàng. seen: tính cách đã quyết xong. auto: người dẫn đầu do tính cách tự trả. */
-const ADDED_COLUMNS = { deals: ['worth', 'seen'], auctions: ['worth', 'auto'] };
+/** Cột thêm sau khi bảng đã chạy thật. worth: giá trị món hàng. seen: tính cách đã quyết xong. needed: đơn hàng đúng thứ người chơi cần. auto: người dẫn đầu do tính cách tự trả. */
+const ADDED_COLUMNS = { deals: ['worth', 'seen', 'needed'], auctions: ['worth', 'auto'] };
 
 /** Giá thương nhân bán cho một người: giảm theo danh vọng nhưng không thấp hơn giá thu mua, để không mua đi bán lại có lời. */
 export const dealPrice = (row, { item, count }, price) => Math.max(priceFor(row, price), (ITEMS[item]?.sell ?? 0) * count);
 
 /** Thương nhân lang thang và đấu giá, gặp khi lịch luyện. Nhận các hàm chung từ cultivation/index.js. */
-export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint, update, resetDay, activePeople }) {
+export function createMarket({ db, sql, transaction, ensure, addPoints, takePoints, random, pick, read, addItem, countItem, gear, learn, rollFormula, learnBlueprint, rollBlueprint, update, resetDay, activePeople }) {
   db.exec(SCHEMA);
   for (const [table, names] of Object.entries(ADDED_COLUMNS)) {
     const existing = sql(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name);
@@ -66,14 +68,52 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
     return null;
   }
 
-  /** Thương nhân mời một người mua: { id, item, count, formula, price, expires_at }. */
+  /** Gợi ý các đơn hàng người chơi đang cần dựa vào cảnh giới, tinh lực và túi đồ. */
+  function neededOffers(row, now) {
+    const offers = [];
+    const have = (item) => (countItem ? countItem(row.guild_id, row.user_id, item) : 0);
+    const { now: will, max: maxWill } = willOf(row, now);
+    if (will < maxWill * 0.6 && have('hoi_luc') < 2 && ITEMS.hoi_luc?.price) {
+      offers.push({ item: 'hoi_luc', count: 2, formula: null, worth: ITEMS.hoi_luc.price * 2 });
+    }
+    if (row.realm < REALMS.length - 1 && progressOf(row).tier >= 10) {
+      const pill = REALMS[row.realm + 1].pill;
+      if (pill && ITEMS[pill]?.price && have(pill) < 1) {
+        offers.push({ item: pill, count: 1, formula: null, worth: ITEMS[pill].price });
+      }
+      if (ITEMS.pha_chuong?.price && have('pha_chuong') < 1) {
+        offers.push({ item: 'pha_chuong', count: 1, formula: null, worth: ITEMS.pha_chuong.price });
+      }
+      if (ITEMS.ho_mach?.price && have('ho_mach') < 1) {
+        offers.push({ item: 'ho_mach', count: 1, formula: null, worth: ITEMS.ho_mach.price });
+      }
+    }
+    for (const key of ['yeu_dan', 'huyet_sam', 'bang_tam', 'tu_chi', 'han_thiet']) {
+      if (MERCHANT[key]?.price && have(key) < 3) {
+        offers.push({ item: key, count: MERCHANT[key].count, formula: null, worth: MERCHANT[key].price });
+      }
+    }
+    return offers;
+  }
+
+  /** Thương nhân mời một người mua: { id, item, count, formula, price, expires_at, needed }. */
   function meet(row, now) {
     const { dealMs, minRate, maxRate } = config.trade;
-    const { worth, ...goods } = roll(MERCHANT);
-    const deal = { id: crypto.randomUUID(), ...goods, price: dealPrice(row, goods, Math.round(worth * (minRate + random() * (maxRate - minRate)))), expires_at: now + dealMs };
+    const { now: will, max: maxWill } = willOf(row, now);
+    const hasNeeds = row.realm > 0 || row.will_used > config.journey.cost || will < maxWill * 0.6 || progressOf(row).tier >= 10;
+    const neededList = hasNeeds ? neededOffers(row, now) : [];
+    const pickNeeded = neededList.length > 0 && random() < 0.65;
+    const { worth, ...goods } = pickNeeded ? neededList[Math.floor(random() * neededList.length)] : roll(MERCHANT);
+    const deal = {
+      id: crypto.randomUUID(),
+      ...goods,
+      price: dealPrice(row, goods, Math.round(worth * (minRate + random() * (maxRate - minRate)))),
+      expires_at: now + dealMs,
+      needed: pickNeeded ? 1 : 0,
+    };
     sql('DELETE FROM deals WHERE expires_at <= ?').run(now);
-    sql('INSERT INTO deals (id, guild_id, user_id, item, count, formula, price, expires_at, worth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
-      deal.id, row.guild_id, row.user_id, deal.item, deal.count, deal.formula, deal.price, deal.expires_at, worth,
+    sql('INSERT INTO deals (id, guild_id, user_id, item, count, formula, price, expires_at, worth, needed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(
+      deal.id, row.guild_id, row.user_id, deal.item, deal.count, deal.formula, deal.price, deal.expires_at, worth, deal.needed,
     );
     return deal;
   }
@@ -111,14 +151,15 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
     return { status: 'ok', auction: { ...auction, ...next } };
   }
 
-  /** Số linh thạch cao nhất người này tự bỏ ra cho một món: theo tính cách, trong hạn mức hôm nay và số đang có. */
+  /** Số linh thạch cao nhất người này tự bỏ ra cho một món: theo tính cách và số đang có. Đơn hàng đang cần xét theo linh thạch hiện có. */
   function autoLimit(row, goods, now) {
     if (row.trade_off || !row.tinh_cach || !goods.worth) return 0;
     resetDay(row, now);
     const points = sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(row.guild_id, row.user_id)?.points ?? 0;
+    if (goods.needed) return Math.min(willingPrice(row, goods), points);
     return Math.min(willingPrice(row, goods), row.auto_budget, points);
   }
-  const spend = (row, amount) => update(row, { auto_budget: row.auto_budget - amount });
+  const spend = (row, amount) => update(row, { auto_budget: Math.max(0, row.auto_budget - amount) });
 
   return {
     meet,

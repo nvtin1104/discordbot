@@ -60,12 +60,12 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const { report, announce, tell } = createReport({ channels, heaven, fortune });
   const breakthrough = createBreakthrough({ store, api, syncRoles, fortune, announce });
   const events = createEvents({ store, api, channels, heaven, fortune, report, tell });
-  const journey = createJourney({ store, heaven, market, report });
+  const journey = createJourney({ store, heaven, market, report, fortune });
   const cultivation = createCultivation({ store, syncRoles, report, tell, journey, alchemy, events });
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
   const nature = createNature({ store, api });
   const omens = createOmens({ store, channels, heaven });
-  const npcs = createNpcs({ store, api, channels, heaven, report, lecture: events.lecture });
+  const npcs = createNpcs({ store, api, channels, heaven, report, lecture: events.lecture, fortune });
   const pairing = createPairing({ store, api, heaven, report });
   const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });

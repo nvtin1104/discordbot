@@ -19,7 +19,7 @@ const CALM = [
 const gearText = (item) => `**${gearName(item)}** (${gradeName(item)})${item.left ? ' (túi đầy nên phải bỏ lại)' : ', mặc ở `/trangbi`'}`;
 
 /** Lịch luyện tự diễn ra khi nhắn tin hoặc treo voice, bot chỉ báo kết quả. `report` báo khi linh khí giúp lên tầng. */
-export function createJourney({ store, heaven, market, report }) {
+export function createJourney({ store, heaven, market, report, fortune }) {
   const willText = ({ now, max, fullAt }) => `💪 Tinh lực: **${now}/${max}**${now < max ? `, đầy ${time(fullAt)}` : ''}`;
 
   /** Kết quả một trận đánh. */
@@ -95,11 +95,30 @@ export function createJourney({ store, heaven, market, report }) {
 
   return {
     /** Gọi khi một người vừa nhắn tin hoặc treo voice, thỉnh thoảng họ đi lịch luyện. `source`: 'chat' hoặc 'voice'. */
-    async wander(guildId, userId, source, now, channelId) {
-      const result = store.wander(guildId, userId, source, now);
+    async wander(guildId, userId, source, now, channelId, options = {}) {
+      const { roomPeers = 1, roommates = [] } = options;
+      const result = roomPeers > 1 ? store.wander(guildId, userId, source, now, { roomPeers }) : store.wander(guildId, userId, source, now);
       if (!result) return;
       const [title, lines] = story(result);
-      const description = [mention(userId), ...lines, ...(result.companion ? [`🤝 **${result.companion.name}** đồng hành${result.companion.trips > 1 ? `, còn ${result.companion.trips - 1} chuyến` : ', chuyến này là chuyến cuối'}.`] : []), '', `${willText(result.will)} (chuyến này tốn ${config.journey.cost})`].join('\n');
+      const co = result.coCultivate;
+      const coLines = [];
+      if (co?.recoveredPill) coLines.push(`💊 Đã tự dùng 1 ${itemLabel(co.recoveredPill.item)}, hồi **+${co.recoveredPill.amount}** tinh lực.`);
+      if (co?.peers >= 2) {
+        const extras = [
+          `lực chiến **+${Math.round(co.combatBonus * 100)}%**`,
+          `phần thưởng **+${Math.round(co.rewardBonus * 100)}%**`,
+        ];
+        coLines.push(`👥 Lịch luyện chung cùng phòng (**${co.peers} người**): ${extras.join(', ')}.`);
+      }
+      if (co?.willGained) coLines.push(`💪 Tâm thần vững vàng hơn, tinh lực tối đa **+${co.willGained}**!`);
+      const description = [
+        mention(userId),
+        ...lines,
+        ...(result.companion ? [`🤝 **${result.companion.name}** đồng hành${result.companion.trips > 1 ? `, còn ${result.companion.trips - 1} chuyến` : ', chuyến này là chuyến cuối'}.`] : []),
+        ...coLines,
+        '',
+        `${willText(result.will)} (chuyến này tốn ${config.journey.cost})`,
+      ].join('\n');
       const { deal, auction } = result;
       await heaven.tell(
         guildId,
@@ -111,6 +130,13 @@ export function createJourney({ store, heaven, market, report }) {
       );
       if (auction) await market.post(guildId, userId, auction, channelId);
       if (result.grant) await report(guildId, userId, result.grant, channelId);
+      if (co?.fortuneOffer && fortune?.announce) await fortune.announce(guildId, userId, co.fortuneOffer, channelId);
+      if (roommates.length && store.shareRoomJourney) {
+        const shared = store.shareRoomJourney(guildId, roommates, now);
+        for (const mate of shared) {
+          await report(guildId, mate.userId, mate.grant, channelId);
+        }
+      }
     },
   };
 }

@@ -15,12 +15,21 @@ export function createCultivation({ store, syncRoles, report, tell, journey, alc
       await events.drop(guildId, now, channelId);
     },
 
-    /** Một phút treo voice của những người { id, rate, talk, live } trong máy chủ. Lỗi của một người không ảnh hưởng người khác. */
+    /** Một phút treo voice của những người { id, rate, talk, live, room?, roomPeers? } trong máy chủ. Lỗi của một người không ảnh hưởng người khác. */
     async idled(guildId, people, now) {
-      for (const { id, rate, talk, live } of people) {
+      const rooms = new Map();
+      for (const person of people) {
+        if (!person.room) continue;
+        if (!rooms.has(person.room)) rooms.set(person.room, []);
+        rooms.get(person.room).push(person.id);
+      }
+      for (const { id, rate, talk, live, room, roomPeers: passedPeers } of people) {
         try {
-          await report(guildId, id, store.idle(guildId, id, rate, now, { talk, live }));
-          await journey.wander(guildId, id, 'voice', now);
+          const peersInRoom = room ? rooms.get(room) ?? [] : [];
+          const roomPeers = passedPeers ?? (peersInRoom.length || 1);
+          const roommates = roomPeers >= 2 ? peersInRoom.filter((other) => other !== id) : [];
+          await report(guildId, id, store.idle(guildId, id, rate, now, { talk, live, roomPeers }));
+          await journey.wander(guildId, id, 'voice', now, undefined, { roomPeers, roommates });
           await alchemy.wander(guildId, id, 'voice', now);
         } catch (error) {
           console.error('Lỗi khi cộng linh khí treo voice:', error);

@@ -17,12 +17,15 @@ export function idlePeople(guild) {
   );
   const active = (channelId) => states.filter((state) => state.channelId === channelId && !state.deaf).length;
   return states.map(({ channelId, deaf, mute, streaming, selfVideo, member }) => {
-    const together = !deaf && active(channelId) >= minPeople;
+    const roomPeers = active(channelId);
+    const together = !deaf && roomPeers >= minPeople;
     return {
       id: member.id,
       rate: together ? 1 : idleRate,
       talk: together && !mute,
       live: Boolean(streaming || selfVideo),
+      room: channelId,
+      roomPeers: deaf ? 1 : roomPeers,
     };
   });
 }

@@ -1,6 +1,6 @@
-import { COLOR, number } from '../format.js';
+import { COLOR, mention, number } from '../format.js';
 import { itemLabel } from '../rules/items.js';
-import { BOND, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm } from '../rules/npc.js';
+import { BOND, bondDetailText, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm } from '../rules/npc.js';
 import { GENDERS, natureLines, natureText } from '../rules/personality.js';
 import { REALMS } from '../rules/realms.js';
 import { EPHEMERAL, button, row } from './api.js';
@@ -16,6 +16,8 @@ const NEWS = {
   ascend: ({ npc }) => ['🌈', `${npcName(npc)} công đức viên mãn, phá không phi thăng!`],
   friend: ({ npc, other }) => ['🤝', `${npcName(npc)} và ${npcName(other)} kết nghĩa bằng hữu.`],
   foe: ({ npc, other }) => ['💢', `${npcName(npc)} và ${npcName(other)} trở mặt thành thù.`],
+  fight: ({ npc, other, grudge }) => ['⚔️', `${npcName(npc)} giao đấu thắng ${npcName(other)}, cừu hận hai bên tăng lên **${grudge}**.`],
+  rob: ({ npc, other, robbed, grudge }) => ['🗡️', `${npcName(npc)} cướp ${robbed ? `**${number(robbed)} linh khí**` : 'đồ'} của ${npcName(other)}, cừu hận hai bên tăng lên **${grudge}**.`],
   lover: ({ npc, other }) => ['💞', `${npcName(npc)} và ${npcName(other)} kết thành đạo lữ, mời cả vùng uống rượu mừng.`],
 };
 
@@ -27,20 +29,39 @@ const MEETINGS = {
   rescue: (result) => `Bạn đang gặp khó giữa rừng thì được ra tay giúp đỡ, còn được tặng ${gained(result)}.`,
   teach: ({ grant }) => `Được chỉ điểm vài câu, bạn ngộ ra **${number(grant.amount)} linh khí**.`,
   spar: ({ win, points }) => (win ? `Hai người tỉ thí một trận, bạn thắng và nhận **${number(points)} linh thạch**.` : 'Hai người tỉ thí một trận, bạn thua nhưng tâm phục khẩu phục.'),
+  rob: ({ win, points, stolen }) =>
+    win
+      ? `Đối phương định ra tay cướp bóc nhưng bị bạn đánh đuổi! Bạn thu được **${number(points)} linh thạch**.`
+      : `Đối phương ra tay cướp bóc, bạn không địch lại${stolen ? ` và mất **${number(stolen)} linh thạch**` : ''}!`,
   quarrel: () => 'Lời qua tiếng lại, hai người chia tay không vui.',
 };
-export const meetText = (result) =>
-  `Trên đường, bạn gặp ${npcName(result.npc)} (${npcRealm(result.npc)}, ${natureText(result.npc)}).\n${MEETINGS[result.what](result)}\nĐiểm tương tác ${signed(result.change)}: ${bondText(result.bond)}. Xem ở \`/npc\`.`;
-const GISTS = { befriend: 'trò chuyện với', trade: 'trao đổi đồ với', rescue: 'được cứu giúp bởi', teach: 'được chỉ điểm bởi', spar: 'tỉ thí với', quarrel: 'cãi nhau với' };
+export const meetText = (result) => {
+  const details = [
+    `Điểm tương tác ${signed(result.change)}: ${bondText(result.bond)}.`,
+    bondDetailText(result.bond),
+    ...(result.karmaGain ? [`✨ Nhân duyên **+${result.karmaGain}**`] : []),
+    ...(result.grudgeGain ? [`⚔️ Cừu hận **+${result.grudgeGain}**`] : []),
+  ].join('\n');
+  return `Trên đường, bạn gặp ${npcName(result.npc)} (${npcRealm(result.npc)}, ${natureText(result.npc)}).\n${MEETINGS[result.what](result)}\n${details}\nXem ở \`/npc\`.`;
+};
+const GISTS = { befriend: 'trò chuyện với', trade: 'trao đổi đồ với', rescue: 'được cứu giúp bởi', teach: 'được chỉ điểm bởi', spar: 'tỉ thí với', rob: 'đụng độ cướp bóc với', quarrel: 'cãi nhau với' };
 export const meetGist = ({ what, npc }) => `${GISTS[what]} **${npc.name}**`;
 
 /** NPC: tự hoạt động mỗi lượt, chỉ báo chuyện lớn và có giới hạn mỗi ngày. Người chơi gặp họ ở /npc. */
-export function createNpcs({ store, api, channels, heaven, report, lecture }) {
+export function createNpcs({ store, api, channels, heaven, report, lecture, fortune }) {
   function listView(guildId, userId, note = '') {
     const people = store.acquaintances(guildId, userId);
-    const lines = people.map(({ npc, bond }) => `${npcName(npc)}: ${npcRealm(npc)}, ${bondText(bond)}${bond.trips ? `, 🧭 đồng hành ${bond.trips} chuyến` : ''}`);
+    const totalKarma = people.reduce((sum, { bond }) => sum + (bond.nhan_duyen ?? 0), 0);
+    const lines = people.map(({ npc, bond }) => {
+      const extras = [
+        ...(bond.grudge ? [`⚔️${bond.grudge}`] : []),
+        ...(bond.nhan_duyen ? [`✨${bond.nhan_duyen}`] : []),
+        ...(bond.trips ? [`🧭${bond.trips}`] : []),
+      ];
+      return `${npcName(npc)}: ${npcRealm(npc)}, ${bondText(bond)}${extras.length ? ` · ${extras.join(' ')}` : ''}`;
+    });
     return {
-      embeds: [{ color: COLOR, title: '👥 Tu sĩ trong vùng', description: [...(note ? [`${note}\n`] : []), ...lines, '', 'Họ tự tu luyện, tự kết giao và có thể rời đi. Người từ Bằng hữu trở lên sẽ không bỏ bạn mà đi, trừ khi phi thăng.'].join('\n') }],
+      embeds: [{ color: COLOR, title: '👥 Tu sĩ trong vùng', description: [...(note ? [`${note}\n`] : []), `✨ Tổng nhân duyên: **${totalKarma}**`, '', ...lines, '', 'Họ tự tu luyện, tự kết giao, đánh nhau hoặc cướp bóc, và có thể rời đi. Người từ Bằng hữu trở lên sẽ không bỏ bạn mà đi, trừ khi phi thăng; tương tác khi đã kết bạn còn tăng điểm nhân duyên.'].join('\n') }],
       components: [
         row({
           type: 3,
@@ -52,7 +73,8 @@ export function createNpcs({ store, api, channels, heaven, report, lecture }) {
     };
   }
 
-  const tieText = ({ npc, points, lover }) => `${lover ? '💞 đạo lữ' : points > 0 ? '🤝 bằng hữu' : '💢 kẻ thù'} của **${npc.name}**`;
+  const tieText = ({ npc, points, lover, grudge = 0 }) =>
+    `${lover ? '💞 đạo lữ' : grudge >= BOND.grudge.hostile ? `⚔️ thù hận (${grudge})` : points > 0 ? '🤝 bằng hữu' : '💢 kẻ thù'} của **${npc.name}**`;
 
   function view(guildId, userId, id, note = '') {
     const info = store.npcInfo(guildId, userId, id, Date.now());
@@ -76,6 +98,7 @@ export function createNpcs({ store, api, channels, heaven, report, lecture }) {
             ...(ties.length ? [`Quan hệ: ${ties.slice(0, 5).map(tieText).join(', ')}`] : []),
             '',
             `Với bạn: **${bondText(bond)}**${goal}`,
+            bondDetailText(bond),
             `Lượt hôm nay: **${used}/${perNpc}** với người này, **${total}/${perDay}** tất cả`,
             ...(bond.trips ? [`🧭 Đang đồng hành, còn **${bond.trips}** chuyến lịch luyện`] : []),
             `-# Đồng hành cần ${BOND.levels[company.level].name}: đi cùng ${company.trips} chuyến, +${company.boost * 100}% công và HP khi gặp yêu thú. Song tu cần ${BOND.levels[together.level].name}: cả hai cùng vận công, được linh khí, mỗi ngày ${together.perDay} lần.`,
@@ -90,6 +113,7 @@ export function createNpcs({ store, api, channels, heaven, report, lecture }) {
           button(`npc:dual:${id}`, 'Song tu', 'success', over || dual >= together.perDay || (!bond.partner && level < together.level)),
         ),
         row(
+          button(`npc:fight:${id}`, 'Động thủ', 'danger', over),
           bond.partner ? button(`npc:askpart:${id}`, 'Chia tay', 'danger') : button(`npc:askvow:${id}`, 'Kết đạo lữ', 'success', over || bond.points < partner),
           button('npc:list', 'Danh sách', 'secondary'),
         ),
@@ -129,17 +153,32 @@ export function createNpcs({ store, api, channels, heaven, report, lecture }) {
     none: () => 'Hai người không phải đạo lữ.',
   };
   function resultText(deed, result, person) {
-    const { npc, change, bond, price, line, grant, levelUp } = result;
+    const { npc, change, bond, price, line, grant, levelUp, win, points, karmaGain, grudgeChange } = result;
     const lines = linesOf(npc);
     const text = {
       talk: () => `💬 *"${lines[Math.floor(line * lines.length)].replaceAll('{ban}', GENDERS[person.gioi_tinh].call).replace(/^./, (first) => first.toUpperCase())}"*`,
       gift: () => `🎁 Bạn tặng **${npc.name}** một món quà giá **${number(price)} linh thạch**.`,
       invite: () => `🧭 **${npc.name}** nhận lời đồng hành cùng bạn **${bond.trips}** chuyến lịch luyện tới.`,
       dual: () => `☯️ Hai người cùng vận công, linh khí tuần hoàn. Bạn nhận **${number(grant?.amount ?? 0)} linh khí**.`,
+      fight: () => (win ? `⚔️ Bạn động thủ thắng **${npc.name}**, thu được **${number(points)} linh thạch**!` : `⚔️ Bạn động thủ thua **${npc.name}**.`),
       vow: () => `💞 Trời đất chứng giám, bạn và **${npc.name}** kết thành đạo lữ!`,
       part: () => `💔 Bạn và **${npc.name}** chia tay, từ nay vẫn là bằng hữu.`,
     }[deed]();
-    return [text, ...(change > 0 ? [`Điểm tương tác +${change}.${levelUp ? ` Hai người đã là **${BOND.levels[bondLevel(bond.points)].name}**!` : ''}`] : [])].join('\n');
+    return [
+      text,
+      ...(change > 0 ? [`Điểm tương tác +${change}.${levelUp ? ` Hai người đã là **${BOND.levels[bondLevel(bond.points)].name}**!` : ''}`] : []),
+      ...(change < 0 ? [`Điểm tương tác ${change}.`] : []),
+      ...(karmaGain > 0 ? [`✨ Nhân duyên **+${karmaGain}** (tổng ${bond.nhan_duyen}).`] : []),
+      ...(grudgeChange > 0 ? [`⚔️ Cừu hận **+${grudgeChange}** (tổng ${bond.grudge}).`] : []),
+      ...(grudgeChange < 0 ? [`🕊️ Cừu hận **${grudgeChange}** (còn ${bond.grudge}).`] : []),
+    ].join('\n');
+  }
+
+  function masterVisitText(visit) {
+    if (visit.what === 'fortune') return `✨ **${visit.master}** tình cờ đi qua, thấy ${mention(visit.userId)} hữu duyên liền ban tặng một **cơ duyên lớn**!`;
+    if (visit.what === 'stones') return `💎 **${visit.master}** ghé thăm ${mention(visit.userId)}, thưởng cho **${number(visit.points)} linh thạch**.`;
+    if (visit.what === 'item') return `🎁 **${visit.master}** ghé thăm ${mention(visit.userId)}, tặng ${visit.count ? `**${visit.count} ${itemLabel(visit.item)}**` : '1 món quà nhưng túi đã đầy'}.`;
+    return `🌟 **${visit.master}** ghé thăm ${mention(visit.userId)}, chỉ điểm vài câu giúp ngộ ra **${number(visit.grant.amount)} linh khí**.`;
   }
 
   return {
@@ -152,6 +191,15 @@ export function createNpcs({ store, api, channels, heaven, report, lecture }) {
           await heaven.note(event.guildId, null, `${emoji} ${text}`, sent?.channelId);
         }
         if (event.lecture) await lecture(event.guildId, event.npc, now).catch((error) => console.error('Không mở được buổi giảng đạo:', error));
+      }
+      for (const visit of store.tickMasters?.(now, 'due') ?? []) {
+        const text = masterVisitText(visit);
+        await heaven.tell(visit.guildId, visit.userId, `🌟 được đại năng **${visit.master}** ghé thăm`, {
+          embeds: [{ color: COLOR, title: '🌟 Đại năng giáng lâm', description: text }],
+          allowed_mentions: { users: [visit.userId] },
+        }).catch((error) => console.error('Không báo được đại năng ghé thăm:', error));
+        if (visit.grant) await report(visit.guildId, visit.userId, visit.grant).catch((error) => console.error('Không báo được linh khí đại năng:', error));
+        if (visit.offer && fortune?.announce) await fortune.announce(visit.guildId, visit.userId, visit.offer).catch((error) => console.error('Không báo được cơ duyên đại năng:', error));
       }
     },
 
@@ -179,4 +227,4 @@ export function createNpcs({ store, api, channels, heaven, report, lecture }) {
     },
   };
 }
-const DEEDS = new Set(['talk', 'gift', 'invite', 'dual', 'vow', 'part']);
+const DEEDS = new Set(['talk', 'gift', 'invite', 'dual', 'fight', 'vow', 'part']);

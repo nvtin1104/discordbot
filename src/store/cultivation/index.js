@@ -62,7 +62,7 @@ export function createCultivation(base) {
 
   const heaven = createHeaven({ ...tools, bless: (guildId) => tools.npcs.bless(guildId) });
   add({ methods: heaven.methods, omenOf: heaven.omenOf });
-  mount('npcs', createNpcs({ ...tools, dueGuilds: heaven.dueGuilds, stow: gear.stow }));
+  mount('npcs', createNpcs({ ...tools, dueGuilds: heaven.dueGuilds, stow: gear.stow, tryFortune: talents.tryFortune }));
   const { enroll, ...events } = createEvents({
     ...tools, offerLegacy: talents.offerLegacy, offerBody: talents.offerBody,
   });

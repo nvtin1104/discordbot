@@ -12,10 +12,17 @@ export const { names: NAMES, lines: LINES } = catalog;
 
 /** Bậc quan hệ (0-3) theo điểm tương tác. */
 export const bondLevel = (points) => Math.max(0, BOND.levels.findLastIndex((level) => points >= level.points));
-export function bondText({ points, partner }) {
+export const isFriend = (bond) => Boolean(bond?.partner || bondLevel(bond?.points ?? 0) >= BOND.company.level);
+export function bondText({ points, partner, grudge = 0 }) {
   if (partner) return `💞 Đạo lữ (${points} điểm)`;
+  if (grudge >= BOND.grudge.nemesis) return `🩸 Huyết thù (${points} điểm)`;
+  if (grudge >= BOND.grudge.hostile) return `⚔️ Thù hận (${points} điểm)`;
   const { name, emoji } = BOND.levels[bondLevel(points)];
   return points < 0 ? `💢 Hiềm khích (${points} điểm)` : `${emoji} ${name} (${points} điểm)`;
+}
+export function bondDetailText(bond) {
+  const { affection = 0, grudge = 0, nhan_duyen: karma = 0 } = bond;
+  return `Thiện cảm: **${affection}** · Cừu hận: **${grudge}** · Nhân duyên: **${karma}**`;
 }
 export const giftPrice = (npc) => Math.round(BOND.gift.price * (1 + npc.realm * BOND.gift.priceStep));
 

@@ -22,7 +22,12 @@
     "settings.lectureTier": "NPC lên tới tầng này hoặc đột phá cảnh giới thì giảng đạo, mỗi ngày tối đa một buổi",
     "settings.lectureBonus": "Mỗi bậc quan hệ với NPC tăng bấy nhiêu tỉ lệ ngộ đạo",
     "settings.allies": "NPC tham gia bí cảnh và tập kích: max người, mỗi người tăng sức nhóm bonus phần, xong thì mỗi người chơi được bond điểm tương tác",
+    "settings.masterVisit": "Đại năng ngẫu nhiên tương tác với người chơi đang hoạt động và có thể tặng cơ duyên",
+    "settings.npcDuel": "Chiến đấu và cướp bóc giữa hai NPC: qiShare là phần linh khí mất hoặc bị cướp, grudge là điểm cừu hận tăng thêm, robChance là tỉ lệ tham tài chuyển thành cướp",
     "bond.levels": "Bậc quan hệ theo điểm tương tác. Đạo lữ là bậc riêng, phải tự kết",
+    "bond.karma": "Điểm nhân duyên cộng thêm mỗi lần tương tác khi đã kết bạn (từ Bằng hữu trở lên)",
+    "bond.grudge": "Ngưỡng và mức thay đổi độ cừu hận riêng giữa người chơi và NPC",
+    "bond.fight": "Điểm linh thạch khi người chơi thắng khi động thủ với NPC, thêm find.realmBonus mỗi cảnh giới",
     "bond.partner": "Điểm tương tác để kết đạo lữ",
     "bond.min": "Điểm thấp nhất",
     "bond.perNpc": "Số lượt tương tác mỗi ngày với một NPC",
@@ -32,8 +37,11 @@
     "bond.company": "Đồng hành: level là bậc cần có, trips số chuyến, boost phần công và HP tăng khi đánh yêu thú, trip điểm mỗi chuyến",
     "bond.dual": "Song tu: level là bậc cần có với NPC, qi: linh khí nhân như khi nhắn tin, points: điểm tương tác, partner: hệ số với đạo lữ, perDay: số lần mỗi người mỗi ngày, closeStep và closeMax: hai người chơi thêm bấy nhiêu phần linh khí cho mỗi điểm tương tác, answerMs: thời gian chờ trả lời",
     "meet.chance": "Tỉ lệ một chuyến lịch luyện gặp NPC, thêm warmth mỗi điểm hòa nhã",
-    "meet.outcomes": "Trọng số chuyện xảy ra. befriend: kết giao, trade: trao đổi, rescue: cứu giúp, teach: chỉ điểm, spar: tỉ thí, quarrel: xung đột",
+    "meet.outcomes": "Trọng số chuyện xảy ra. befriend: kết giao, trade: trao đổi, rescue: cứu giúp, teach: chỉ điểm, spar: tỉ thí, quarrel: xung đột, rob: bị NPC cướp",
     "meet.bond": "Điểm tương tác của từng chuyện",
+    "meet.grudge": "Độ cừu hận cộng thêm cho từng chuyện khi gặp NPC",
+    "meet.robShare": "Phần linh thạch tối đa bị cướp khi thua NPC",
+    "meet.robMax": "Giới hạn linh thạch bị cướp mỗi cảnh giới",
     "meet.traits": "Trọng số đổi bấy nhiêu phần cho mỗi điểm trung bình của từng nét ở hai bên",
     "meet.items": "Quà khi trao đổi hoặc cứu giúp, trọng số",
     "meet.teachQi": "Linh khí khi được chỉ điểm, nhân như khi nhắn tin",
@@ -65,7 +73,18 @@
     "tie": { "friend": 40, "foe": -30, "lover": 80, "loverChance": 0.15 },
     "lectureTier": 9,
     "lectureBonus": 0.05,
-    "allies": { "max": 2, "bonus": 0.05, "bond": 3 }
+    "allies": { "max": 2, "bonus": 0.05, "bond": 3 },
+    "npcDuel": { "qiShare": 0.02, "grudgeFight": 12, "grudgeRob": 22, "robChance": 0.45 },
+    "masterVisit": {
+      "chance": 0.18,
+      "perDay": 2,
+      "activeMs": 86400000,
+      "fortuneChance": 0.35,
+      "outcomes": { "qi": 35, "stones": 25, "item": 20, "fortune": 20 },
+      "minPoints": 80,
+      "maxPoints": 220,
+      "items": { "tu_khi": 25, "hoi_luc": 25, "linh_thao": 20, "huyet_sam": 15, "bang_tam": 15 }
+    }
   },
   "bond": {
     "levels": [
@@ -80,21 +99,28 @@
     "perDay": 10,
     "talk": { "min": 2, "max": 5 },
     "gift": { "price": 100, "priceStep": 0.3, "min": 7, "max": 12 },
+    "karma": { "talk": 2, "gift": 4, "invite": 3, "dual": 5, "trip": 2, "meet": 3, "shared": 3 },
+    "grudge": { "hostile": 20, "nemesis": 50, "talkEase": 2, "giftEase": 6, "fight": 15 },
+    "fight": { "min": 30, "max": 80 },
     "company": { "level": 2, "trips": 5, "boost": 0.1, "trip": 2 },
     "dual": { "level": 3, "qi": 12000, "points": 6, "partner": 1.25, "perDay": 1, "closeStep": 0.001, "closeMax": 0.25, "answerMs": 300000 }
   },
   "meet": {
     "chance": 0.12,
     "warmth": 0.15,
-    "outcomes": { "befriend": 30, "trade": 20, "rescue": 12, "teach": 15, "spar": 15, "quarrel": 8 },
-    "bond": { "befriend": 8, "trade": 5, "rescue": 10, "teach": 6, "spar": 4, "quarrel": -8 },
+    "outcomes": { "befriend": 26, "trade": 18, "rescue": 10, "teach": 14, "spar": 12, "quarrel": 8, "rob": 12 },
+    "bond": { "befriend": 8, "trade": 5, "rescue": 10, "teach": 6, "spar": 4, "quarrel": -8, "rob": -12 },
+    "grudge": { "quarrel": 10, "rob": 18, "robWin": 12 },
+    "robShare": 0.06,
+    "robMax": 250,
     "traits": {
       "befriend": { "warmth": 0.25 },
       "trade": { "greed": 0.2 },
       "rescue": { "warmth": 0.15, "courage": 0.15 },
       "teach": { "study": 0.25 },
       "spar": { "courage": 0.25 },
-      "quarrel": { "warmth": -0.3, "greed": 0.2 }
+      "quarrel": { "warmth": -0.3, "greed": 0.2 },
+      "rob": { "greed": 0.3, "warmth": -0.25, "courage": 0.15 }
     },
     "items": { "linh_thao": 40, "huyet_sam": 20, "bang_tam": 20, "hoi_huyet": 10, "hoi_linh": 10 },
     "teachQi": 2500,

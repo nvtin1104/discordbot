@@ -2,7 +2,7 @@ import { vietnamDay } from '../rules/attendance.js';
 import { natureOf, rollTraits } from '../rules/personality.js';
 import { fight, fighter } from '../rules/combat.js';
 import { config } from '../config.js';
-import { BOND, MEET, NAMES, NPC, affinity, bondLevel, giftPrice, npcFighter } from '../rules/npc.js';
+import { BOND, MEET, NAMES, NPC, affinity, bondLevel, giftPrice, isFriend, npcFighter } from '../rules/npc.js';
 import { REALMS, realmCost, tierFromQi } from '../rules/realms.js';
 
 const SCHEMA = `
@@ -27,6 +27,7 @@ const SCHEMA = `
     second INTEGER NOT NULL,
     points INTEGER NOT NULL DEFAULT 0,
     lover INTEGER NOT NULL DEFAULT 0,
+    grudge INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (first, second)
   );
   CREATE TABLE IF NOT EXISTS npc_bonds (
@@ -34,6 +35,9 @@ const SCHEMA = `
     npc_id INTEGER NOT NULL,
     user_id TEXT NOT NULL,
     points INTEGER NOT NULL DEFAULT 0,
+    affection INTEGER NOT NULL DEFAULT 0,
+    grudge INTEGER NOT NULL DEFAULT 0,
+    nhan_duyen INTEGER NOT NULL DEFAULT 0,
     partner INTEGER NOT NULL DEFAULT 0,
     trips INTEGER NOT NULL DEFAULT 0,
     day TEXT NOT NULL DEFAULT '',
@@ -57,8 +61,14 @@ const LECTURES = new Set(['rise', 'late']);
  * NPC: tu sĩ tự tu luyện theo tính cách, có giới hạn mỗi ngày, tự qua lại với nhau.
  * Nằm ở bảng riêng nên không lẫn vào bảng xếp hạng, quà và linh khí thế giới. Nhận các hàm chung từ cultivation/index.js.
  */
-export function createNpcs({ db, sql, transaction, ensure, random, between, pick, getOption, setOption, dueGuilds, read, update, resetDay, grant, activityRate, gainRate, addPoints, takePoints, stow }) {
+export function createNpcs({ db, sql, transaction, ensure, random, between, pick, getOption, setOption, dueGuilds, read, update, resetDay, grant, activityRate, gainRate, addPoints, takePoints, stow, activePeople, tryFortune }) {
   db.exec(SCHEMA);
+  const ensureCols = (table, cols) => {
+    const existing = new Set(sql(`SELECT name FROM pragma_table_info('${table}')`).all().map(({ name }) => name));
+    for (const col of cols) if (!existing.has(col)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
+  };
+  ensureCols('npc_ties', ['grudge']);
+  ensureCols('npc_bonds', ['affection', 'grudge', 'nhan_duyen']);
 
   const save = (npc, changes) => {
     const names = Object.keys(changes);
@@ -107,33 +117,66 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
     save(npc, { qi: Math.min(cost(npc), npc.qi + Math.round(amount)) });
   }
 
-  /** Quan hệ giữa hai NPC: { points, lover }. Hai người luôn được lưu theo thứ tự số. */
+  /** Quan hệ giữa hai NPC: { points, lover, grudge }. Hai người luôn được lưu theo thứ tự số. */
   const pairOf = (a, b) => (a.id < b.id ? [a.id, b.id] : [b.id, a.id]);
-  const tieOf = (a, b) => sql('SELECT points, lover FROM npc_ties WHERE first = ? AND second = ?').get(...pairOf(a, b)) ?? { points: 0, lover: 0 };
+  const tieOf = (a, b) => sql('SELECT points, lover, grudge FROM npc_ties WHERE first = ? AND second = ?').get(...pairOf(a, b)) ?? { points: 0, lover: 0, grudge: 0 };
   const attached = (npc) =>
     Boolean(
       sql('SELECT 1 AS found FROM npc_ties WHERE lover = 1 AND (first = ? OR second = ?) LIMIT 1').get(npc.id, npc.id) ??
         sql('SELECT 1 AS found FROM npc_bonds WHERE npc_id = ? AND partner = 1 LIMIT 1').get(npc.id),
     );
 
-  function saveTie(a, b, { points, lover }) {
-    sql('INSERT INTO npc_ties (guild_id, first, second, points, lover) VALUES (?, ?, ?, ?, ?) ON CONFLICT (first, second) DO UPDATE SET points = excluded.points, lover = excluded.lover')
-      .run(a.guild_id, ...pairOf(a, b), points, lover);
+  function saveTie(a, b, { points, lover, grudge = 0 }) {
+    sql('INSERT INTO npc_ties (guild_id, first, second, points, lover, grudge) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (first, second) DO UPDATE SET points = excluded.points, lover = excluded.lover, grudge = excluded.grudge')
+      .run(a.guild_id, ...pairOf(a, b), points, lover, Math.max(0, grudge));
   }
 
-  /** Hai NPC gặp nhau: hợp tính thì luận đạo hoặc uống trà, không hợp thì tranh cãi hoặc động thủ. Trả về chuyện lớn vừa xảy ra, hoặc null. */
+  /** Hai NPC gặp nhau: hợp tính thì luận đạo hoặc uống trà, không hợp thì tranh cãi, đánh nhau hoặc cướp. Trả về chuyện lớn vừa xảy ra, hoặc null. */
   function mingle(npc, other) {
     const { friend, foe, lover, loverChance } = NPC.tie;
+    const { qiShare, grudgeFight, grudgeRob, robChance } = NPC.npcDuel;
     const before = tieOf(npc, other);
     const good = random() < 0.35 + affinity(npc, other) * 0.55;
     const change = good ? between(5, 12) : -between(5, 12);
     const points = Math.max(-TIE_LIMIT, Math.min(TIE_LIMIT, before.points + change));
-    const { study, courage } = natureOf(npc);
-    const what = good ? (study > 0 ? 'luận đạo' : 'uống trà đàm đạo') : courage > 0 ? 'động thủ' : 'tranh cãi';
-    if (good) for (const person of [npc, other]) gain(person, 0.5);
-    save(npc, { last: `${what} cùng ${other.name}` });
-    save(other, { last: `${what} cùng ${npc.name}` });
+    const { study, courage, greed } = natureOf(npc);
+    let grudge = before.grudge;
     let news = null;
+    let winner = null;
+    let loser = null;
+    let robbed = 0;
+
+    if (good) {
+      const what = study > 0 ? 'luận đạo' : 'uống trà đàm đạo';
+      for (const person of [npc, other]) gain(person, 0.5);
+      save(npc, { last: `${what} cùng ${other.name}` });
+      save(other, { last: `${what} cùng ${npc.name}` });
+      if (grudge > 0) grudge = Math.max(0, grudge - 3);
+    } else if (courage > 0 || greed > 0 || before.grudge >= 15) {
+      const isRob = greed > 0 && random() < robChance;
+      const { win } = fight(npcFighter(npc), npcFighter(other), random);
+      [winner, loser] = win ? [npc, other] : [other, npc];
+      robbed = Math.min(loser.qi, Math.round(cost(loser) * qiShare));
+      if (robbed) save(loser, { qi: loser.qi - robbed });
+      if (isRob) {
+        if (robbed) save(winner, { qi: Math.min(cost(winner), winner.qi + robbed) });
+        grudge += grudgeRob;
+        save(winner, { last: `cướp linh khí của ${loser.name}` });
+        save(loser, { last: `bị ${winner.name} cướp giữa đường` });
+        news = 'rob';
+      } else {
+        gain(winner, 0.3);
+        grudge += grudgeFight;
+        save(winner, { last: `đánh thắng ${loser.name}` });
+        save(loser, { last: `giao đấu thua ${winner.name}` });
+        news = 'fight';
+      }
+    } else {
+      grudge += 5;
+      save(npc, { last: `tranh cãi cùng ${other.name}` });
+      save(other, { last: `tranh cãi cùng ${npc.name}` });
+    }
+
     let love = before.lover;
     if (points <= foe && before.points > foe) {
       news = 'foe';
@@ -141,9 +184,9 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
     } else if (good && !love && points >= lover && random() < loverChance && !attached(npc) && !attached(other)) {
       news = 'lover';
       love = 1;
-    } else if (points >= friend && before.points < friend) news = 'friend';
-    saveTie(npc, other, { points, lover: love });
-    return news && { kind: news, npc, other };
+    } else if (!news && points >= friend && before.points < friend) news = 'friend';
+    saveTie(npc, other, { points, lover: love, grudge });
+    return news && { kind: news, npc: winner ?? npc, other: loser ?? other, robbed, grudge };
   }
 
   /** Thử lên cảnh giới. Trả về chuyện lớn vừa xảy ra, hoặc null. */
@@ -223,38 +266,63 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
     }));
   }
 
-  /** Các quan hệ đáng kể của một NPC với NPC khác: [{ npc, points, lover }]. */
+  /** Các quan hệ đáng kể của một NPC với NPC khác: [{ npc, points, lover, grudge }]. */
   const tiesOf = (npc) =>
-    sql('SELECT * FROM npc_ties WHERE first = ? OR second = ? ORDER BY lover DESC, ABS(points) DESC').all(npc.id, npc.id)
-      .filter(({ points, lover }) => lover || points >= NPC.tie.friend || points <= NPC.tie.foe)
-      .map(({ first, second, points, lover }) => ({ npc: sql('SELECT * FROM npcs WHERE id = ?').get(first === npc.id ? second : first), points, lover }));
+    sql('SELECT * FROM npc_ties WHERE first = ? OR second = ? ORDER BY lover DESC, grudge DESC, ABS(points) DESC').all(npc.id, npc.id)
+      .filter(({ points, lover, grudge }) => lover || grudge >= BOND.grudge.hostile || points >= NPC.tie.friend || points <= NPC.tie.foe)
+      .map(({ first, second, points, lover, grudge }) => ({ npc: sql('SELECT * FROM npcs WHERE id = ?').get(first === npc.id ? second : first), points, lover, grudge }));
 
-  /** Điểm tương tác của một người chơi với một NPC: { points, partner, trips, day, times }. */
+  /** Điểm tương tác của một người chơi với một NPC: { points, affection, grudge, nhan_duyen, partner, trips, day, times }. */
   const bondOf = (npc, userId) =>
-    sql('SELECT points, partner, trips, day, times FROM npc_bonds WHERE npc_id = ? AND user_id = ?').get(npc.id, userId) ?? { points: 0, partner: 0, trips: 0, day: '', times: 0 };
+    sql('SELECT points, affection, grudge, nhan_duyen, partner, trips, day, times FROM npc_bonds WHERE npc_id = ? AND user_id = ?').get(npc.id, userId)
+      ?? { points: 0, affection: 0, grudge: 0, nhan_duyen: 0, partner: 0, trips: 0, day: '', times: 0 };
   function saveBond(npc, userId, changes) {
-    const { points, partner, trips, day, times } = { ...bondOf(npc, userId), ...changes };
-    const next = { points: Math.max(BOND.min, points), partner, trips, day, times };
+    const prev = bondOf(npc, userId);
+    const { points, affection, grudge, nhan_duyen: karma, partner, trips, day, times } = { ...prev, ...changes };
+    const next = {
+      points: Math.max(BOND.min, points),
+      affection: Math.max(0, affection),
+      grudge: Math.max(0, grudge),
+      nhan_duyen: Math.max(0, karma),
+      partner,
+      trips,
+      day,
+      times,
+    };
     sql(`
-      INSERT INTO npc_bonds (guild_id, npc_id, user_id, points, partner, trips, day, times) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT (npc_id, user_id) DO UPDATE SET points = excluded.points, partner = excluded.partner, trips = excluded.trips, day = excluded.day, times = excluded.times
-    `).run(npc.guild_id, npc.id, userId, next.points, partner, trips, day, times);
+      INSERT INTO npc_bonds (guild_id, npc_id, user_id, points, affection, grudge, nhan_duyen, partner, trips, day, times) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (npc_id, user_id) DO UPDATE SET points = excluded.points, affection = excluded.affection, grudge = excluded.grudge, nhan_duyen = excluded.nhan_duyen, partner = excluded.partner, trips = excluded.trips, day = excluded.day, times = excluded.times
+    `).run(npc.guild_id, npc.id, userId, next.points, next.affection, next.grudge, next.nhan_duyen, partner, trips, day, times);
     return next;
   }
-  const addBond = (npc, userId, points) => saveBond(npc, userId, { points: bondOf(npc, userId).points + points });
+  const addBond = (npc, userId, points, extra = {}) => {
+    const prev = bondOf(npc, userId);
+    const affection = prev.affection + (extra.affection ?? (points > 0 ? points : 0));
+    const grudge = prev.grudge + (extra.grudge ?? 0);
+    const karma = prev.nhan_duyen + (extra.karma && isFriend(prev) ? extra.karma : 0);
+    return saveBond(npc, userId, { points: prev.points + points, affection, grudge, nhan_duyen: karma });
+  };
 
   /** NPC đang đồng hành với người này, hoặc null. */
   function companionOf(row) {
     const npc = sql('SELECT n.*, b.trips FROM npc_bonds b JOIN npcs n ON n.id = b.npc_id WHERE b.guild_id = ? AND b.user_id = ? AND b.trips > 0 AND n.left_at = 0 LIMIT 1').get(row.guild_id, row.user_id);
     return npc ?? null;
   }
-  /** Xong một chuyến đi cùng. */
-  const travelled = (npc, row) => saveBond(npc, row.user_id, { trips: npc.trips - 1, points: bondOf(npc, row.user_id).points + BOND.company.trip });
+  /** Xong một chuyến đi cùng: tăng điểm tương tác, thiện cảm và nhân duyên. */
+  const travelled = (npc, row) => {
+    const prev = bondOf(npc, row.user_id);
+    return saveBond(npc, row.user_id, {
+      trips: npc.trips - 1,
+      points: prev.points + BOND.company.trip,
+      affection: prev.affection + BOND.company.trip,
+      nhan_duyen: prev.nhan_duyen + BOND.karma.trip,
+    });
+  };
 
-  /** Chuyện xảy ra khi gặp NPC trên đường. Tính cách hai bên quyết định: { what, npc, change, bond, item?, count?, grant?, win?, points? }. */
+  /** Chuyện xảy ra khi gặp NPC trên đường. Tính cách hai bên quyết định: { what, npc, change, grudgeGain?, karmaGain?, bond, item?, count?, grant?, win?, points?, stolen? }. */
   const encounters = {
     befriend: () => ({}),
-    quarrel: () => ({}),
+    quarrel: () => ({ grudgeGain: MEET.grudge.quarrel }),
     trade(row) {
       const item = pick(Object.entries(MEET.items));
       return { item, count: stow(row, item, 2) };
@@ -272,21 +340,45 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
       addPoints(row.guild_id, row.user_id, points, `Thắng ${npc.name} tỉ thí`);
       return { win, points };
     },
+    rob(row, npc, now) {
+      const { win } = fight(fighter(row, now), npcFighter(npc), random);
+      if (win) {
+        const { min, max } = BOND.fight;
+        const points = Math.round(between(min, max) * (1 + row.realm * config.find.realmBonus));
+        addPoints(row.guild_id, row.user_id, points, `Đánh đuổi ${npc.name} cướp đường`);
+        return { win, points, grudgeGain: MEET.grudge.robWin };
+      }
+      const has = sql('SELECT points FROM members WHERE guild_id = ? AND user_id = ?').get(row.guild_id, row.user_id)?.points ?? 0;
+      const stolen = Math.min(Math.ceil(has * MEET.robShare), MEET.robMax * (row.realm + 1));
+      if (stolen) takePoints(row.guild_id, row.user_id, stolen, `Bị ${npc.name} cướp`);
+      return { win, stolen, grudgeGain: MEET.grudge.rob };
+    },
   };
 
   /** Có thể gặp một NPC khi đang lịch luyện, người quen dễ gặp hơn. Null nếu không gặp. */
   function meet(row, now) {
     if (!MEET.chance || random() >= MEET.chance * Math.max(0.3, 1 + natureOf(row).warmth * MEET.warmth)) return null;
     const npc = pick(living(row.guild_id).map((one) => [one, 1 + bondLevel(bondOf(one, row.user_id).points)]));
+    const prevBond = bondOf(npc, row.user_id);
     const [mine, theirs] = [natureOf(row), natureOf(npc)];
     const what = pick(
-      Object.entries(MEET.outcomes).map(([key, weight]) => [key, weight * Math.max(0.2, 1 + Object.entries(MEET.traits[key]).reduce((sum, [axis, rate]) => sum + ((mine[axis] + theirs[axis]) / 2) * rate, 0))]),
+      Object.entries(MEET.outcomes).map(([key, weight]) => {
+        const grudgeBoost = key === 'rob' ? 1 + Math.min(2, prevBond.grudge / BOND.grudge.hostile) : 1;
+        return [
+          key,
+          weight * grudgeBoost * Math.max(0.2, 1 + Object.entries(MEET.traits[key]).reduce((sum, [axis, rate]) => sum + ((mine[axis] + theirs[axis]) / 2) * rate, 0)),
+        ];
+      }),
     );
     const result = encounters[what](row, npc, now);
     // Hợp tính thì thân nhanh hơn, xung đột thì đỡ giận hơn.
     const liking = affinity(row, npc);
-    const change = Math.round(MEET.bond[what] * (MEET.bond[what] > 0 ? 0.5 + liking : 1.5 - liking));
-    return { what, npc, change, bond: addBond(npc, row.user_id, change), ...result };
+    const raw = MEET.bond[what] * (MEET.bond[what] > 0 ? 0.5 + liking : 1.5 - liking);
+    const change = raw > 0 ? Math.max(1, Math.round(raw)) : Math.min(-1, Math.round(raw));
+    const grudgeGain = result.grudgeGain ?? 0;
+    const karmaGain = change > 0 && isFriend(prevBond) ? BOND.karma.meet : 0;
+    const nextBond = addBond(npc, row.user_id, change, { affection: change > 0 ? change : 0, grudge: grudgeGain, karma: karmaGain });
+    return { what, npc, change, grudgeGain, karmaGain, bond: nextBond, ...result };
   }
 
   /** Song tu: linh khí nhân như khi nhắn tin. */
@@ -297,28 +389,60 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
 
   /** Các việc người chơi làm với NPC. Trả về { status, ... }, chỉ 'ok' mới tính lượt. */
   const deeds = {
-    talk(row, npc) {
+    talk(row, npc, bond) {
       const { min, max } = BOND.talk;
-      return { status: 'ok', change: Math.max(1, Math.round(between(min, max) * (0.5 + affinity(row, npc)))), line: random() };
+      const change = Math.max(1, Math.round(between(min, max) * (0.5 + affinity(row, npc))));
+      return {
+        status: 'ok',
+        change,
+        affectionGain: change,
+        grudgeChange: bond.grudge > 0 ? -Math.min(bond.grudge, BOND.grudge.talkEase) : 0,
+        karmaGain: isFriend(bond) ? BOND.karma.talk : 0,
+        line: random(),
+      };
     },
-    gift(row, npc) {
+    gift(row, npc, bond) {
       const price = giftPrice(npc);
       if (!takePoints(row.guild_id, row.user_id, price, `Tặng quà ${npc.name}`)) return { status: 'poor', price };
-      return { status: 'ok', price, change: between(BOND.gift.min, BOND.gift.max) };
+      const change = between(BOND.gift.min, BOND.gift.max);
+      return {
+        status: 'ok',
+        price,
+        change,
+        affectionGain: change,
+        grudgeChange: bond.grudge > 0 ? -Math.min(bond.grudge, BOND.grudge.giftEase) : 0,
+        karmaGain: isFriend(bond) ? BOND.karma.gift : 0,
+      };
     },
     invite(row, npc, bond) {
       const { level, trips } = BOND.company;
       if (!bond.partner && bondLevel(bond.points) < level) return { status: 'low', level };
       if (bond.trips) return { status: 'with' };
       sql('UPDATE npc_bonds SET trips = 0 WHERE guild_id = ? AND user_id = ?').run(row.guild_id, row.user_id);
-      return { status: 'ok', change: 0, trips };
+      return { status: 'ok', change: 0, karmaGain: isFriend(bond) ? BOND.karma.invite : 0, trips };
     },
     dual(row, npc, bond, now) {
       const { level, perDay, points, partner } = BOND.dual;
       if (!bond.partner && bondLevel(bond.points) < level) return { status: 'low', level };
       if (row.dual_today >= perDay) return { status: 'done' };
       gain(npc, 2);
-      return { status: 'ok', change: points, grant: dualGain(row, bond.partner ? partner : 1, now) };
+      return {
+        status: 'ok',
+        change: points,
+        affectionGain: points,
+        karmaGain: isFriend(bond) ? BOND.karma.dual : 0,
+        grant: dualGain(row, bond.partner ? partner : 1, now),
+      };
+    },
+    /** Động thủ với NPC: thắng nhận linh thạch, dù thắng thua đều tăng điểm cừu hận. */
+    fight(row, npc, bond, now) {
+      const { win } = fight(fighter(row, now), npcFighter(npc), random);
+      let points = 0;
+      if (win) {
+        points = Math.round(between(BOND.fight.min, BOND.fight.max) * (1 + row.realm * config.find.realmBonus));
+        addPoints(row.guild_id, row.user_id, points, `Động thủ thắng ${npc.name}`);
+      }
+      return { status: 'ok', win, points, change: -8, grudgeChange: BOND.grudge.fight };
     },
     /** Kết đạo lữ: mỗi người một đạo lữ, NPC đã có đôi thì không nhận lời. */
     vow(row, npc, bond) {
@@ -369,12 +493,39 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
       const npc = sql('SELECT * FROM npcs WHERE id = ? AND left_at = 0').get(id);
       if (!npc) continue;
       gain(npc);
-      for (const row of rows) addBond(npc, row.user_id, NPC.allies.bond);
+      for (const row of rows) addBond(npc, row.user_id, NPC.allies.bond, { affection: NPC.allies.bond, karma: BOND.karma.shared });
     }
   }
   /** Kỳ ngộ linh khí cũng đến với NPC. */
   const bless = (guildId) => present(guildId).forEach((npc) => gain(npc));
 
+  /** Đại năng ngẫu nhiên ghé thăm người chơi đang hoạt động và có thể tặng cơ duyên. */
+  function visitByMaster(guildId, now) {
+    const cfg = NPC.masterVisit;
+    if (!cfg || !activePeople || random() >= cfg.chance) return null;
+    const people = activePeople(guildId, now, cfg.activeMs);
+    if (!people.length || !daily(guildId, 'master_visit', cfg.perDay, now)) return null;
+    const row = people[Math.floor(random() * people.length)];
+    const master = pick(config.masters.map((one) => [one, one.weight]));
+    const what = pick(Object.entries(cfg.outcomes));
+    if (what === 'fortune') {
+      const offer = tryFortune ? tryFortune(row, cfg.fortuneChance, now, { pity: true }) : null;
+      if (offer) return { guildId, userId: row.user_id, master: master.name, what: 'fortune', offer };
+    }
+    if (what === 'stones') {
+      const points = Math.round(between(cfg.minPoints, cfg.maxPoints) * (1 + row.realm * config.find.realmBonus));
+      addPoints(guildId, row.user_id, points, `${master.name} ban thưởng`);
+      return { guildId, userId: row.user_id, master: master.name, what: 'stones', points };
+    }
+    if (what === 'item') {
+      const item = pick(Object.entries(cfg.items));
+      const count = stow(row, item, 1);
+      return { guildId, userId: row.user_id, master: master.name, what: 'item', item, count };
+    }
+    return { guildId, userId: row.user_id, master: master.name, what: 'qi', grant: grant(row, Math.round(master.qi * gainRate(row, now))) };
+  }
+
+  let lastDueGuilds = [];
   return {
     living,
     volunteers,
@@ -393,11 +544,21 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
       tickNpcs: (now) =>
         transaction(() => {
           const due = dueGuilds('next_npc', NPC, now);
+          lastDueGuilds = due;
           if (!due.length) return [];
           const news = due.flatMap((guildId) => live(guildId, now));
           sql('DELETE FROM npc_bonds WHERE npc_id IN (SELECT id FROM npcs WHERE left_at > 0 AND left_at < ?)').run(now - NPC.keepMs);
           sql('DELETE FROM npcs WHERE left_at > 0 AND left_at < ?').run(now - NPC.keepMs);
           return news;
+        }),
+      /** Đại năng ngẫu nhiên ghé thăm người chơi đang hoạt động trong các máy chủ đến hạn. */
+      tickMasters: (now, guildIds = null) =>
+        transaction(() => {
+          const guilds = guildIds === 'due'
+            ? lastDueGuilds
+            : (guildIds ?? sql('SELECT DISTINCT guild_id FROM cultivators WHERE active_at > ?').all(now - NPC.masterVisit.activeMs).map((row) => row.guild_id));
+          if (guildIds === 'due') lastDueGuilds = [];
+          return guilds.map((guildId) => visitByMaster(guildId, now)).filter(Boolean);
         }),
       /** Mọi NPC đang có mặt, mạnh nhất trước. */
       npcs: (guildId) => transaction(() => living(guildId)),
@@ -438,6 +599,9 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
           if (!free) update(row, { npc_today: row.npc_today + 1 });
           const next = saveBond(npc, userId, {
             points: bond.points + result.change,
+            affection: bond.affection + (result.affectionGain ?? 0),
+            grudge: bond.grudge + (result.grudgeChange ?? 0),
+            nhan_duyen: bond.nhan_duyen + (result.karmaGain ?? 0),
             partner: result.partner ?? bond.partner,
             ...(result.trips && { trips: result.trips }),
             ...(!free && { day: today, times: used + 1 }),

@@ -1,6 +1,6 @@
 import { config } from '../../config.js';
 import { fight, monster } from '../../rules/combat.js';
-import { ARMOR, tired, willOf } from '../../rules/journey.js';
+import { ARMOR, coCultivateBonus, tired, willOf } from '../../rules/journey.js';
 import { luckOf } from '../../rules/physiques.js';
 import { REALMS, costRate, pathsFrom, progressOf, realmCost } from '../../rules/realms.js';
 import { luckRate } from '../../rules/renown.js';
@@ -130,14 +130,19 @@ export function createPractice(tools) {
         });
       },
 
-      /** Linh khí cho một phút treo voice. `talk`: đang mở mic với người khác, `live`: đang live stream. */
-      idle(guildId, userId, rate, now, { talk = false, live = false } = {}) {
+      /** Linh khí cho một phút treo voice. `talk`: đang mở mic với người khác, `live`: đang live stream, `roomPeers`: số người cùng phòng voice. */
+      idle(guildId, userId, rate, now, { talk = false, live = false, roomPeers = 1 } = {}) {
         return transaction(() => {
           ensure(guildId, userId);
           const row = read(guildId, userId);
-          const amount = config.voice.qiPerMinute * rate * activityRate(row, now, 'voice');
-          const chances = { find: config.find.voice, woe: config.woe.voice };
-          const result = practice(row, amount, config.technique.voiceExp, chances, now);
+          const co = coCultivateBonus(roomPeers);
+          const amount = config.voice.qiPerMinute * rate * activityRate(row, now, 'voice') * (1 + co.speed);
+          const chances = { find: config.find.voice * (1 + co.reward * 0.5), woe: config.woe.voice };
+          if (co.peers >= 2 && willOf(row, now).used > 0) {
+            const { used, at } = willOf(row, now);
+            update(row, { will_used: Math.max(0, used - config.journey.coCultivate.willRegen), will_at: at });
+          }
+          const result = practice(row, amount, config.technique.voiceExp * (1 + co.speed), chances, now);
           if (result.before.full) {
             update(row, {
               quest_minutes: row.quest_minutes + 1,
@@ -145,7 +150,7 @@ export function createPractice(tools) {
               quest_live: row.quest_live + Number(live),
             });
           }
-          return result;
+          return co.peers >= 2 ? { ...result, coCultivate: { peers: co.peers, speedBonus: co.speed } } : result;
         });
       },
     },
