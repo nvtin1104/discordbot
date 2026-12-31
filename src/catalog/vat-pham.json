@@ -180,7 +180,7 @@
     "thach_thuy": { "name": "Huyền Thủy Thạch", "emoji": "🟦", "size": 0, "ore": true, "sell": 50, "note": "Tinh thạch hệ Thủy, cần để luyện vũ khí hệ Thủy" },
     "thach_hoa": { "name": "Xích Hỏa Thạch", "emoji": "🟥", "size": 0, "ore": true, "sell": 50, "note": "Tinh thạch hệ Hỏa, cần để luyện vũ khí hệ Hỏa" },
     "thach_tho": { "name": "Hậu Thổ Thạch", "emoji": "🟫", "size": 0, "ore": true, "sell": 50, "note": "Tinh thạch hệ Thổ, cần để luyện vũ khí hệ Thổ" },
-    "yeu_dan": { "name": "Yêu Đan", "emoji": "🔮", "sell": 300, "find": 13, "note": "Rơi khi hạ yêu thú, cần để đột phá, bán được linh thạch" },
+    "yeu_dan": { "name": "Yêu Đan", "emoji": "🔮", "size": 0, "sell": 300, "find": 13, "use": { "qi": 15000 }, "note": "Hấp thu +{x} linh khí, nguyên liệu đột phá/luyện đan/luyện khí, ghép 3 lên bậc cao" },
     "dia_mach": { "name": "Địa Mạch Linh Nhũ", "emoji": "🏺", "sell": 100, "find": 12, "note": "Thiên tài địa bảo, cần cho phẩm cao của Trúc Cơ và Kim Đan" },
     "thien_tinh": { "name": "Thiên Tinh Thạch", "emoji": "💠", "sell": 250, "find": 6, "note": "Thiên tài địa bảo, cần cho Thiên đạo Trúc Cơ và Kim Đan từ phẩm 5" },
     "cuu_khieu": { "name": "Cửu Khiếu Kim Liên", "emoji": "🪷", "sell": 300, "find": 5, "note": "Thiên tài địa bảo, cần cho Kim Đan từ phẩm 7" },

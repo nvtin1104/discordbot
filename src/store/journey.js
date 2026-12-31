@@ -2,7 +2,7 @@ import { ARMOR, coCultivateBonus, fleeChance, tired, willOf } from '../rules/jou
 import { fight, monster } from '../rules/combat.js';
 import { config } from '../config.js';
 import { LURES, SLOTS } from '../rules/gear.js';
-import { ITEMS, PILL_GRADES, oreKey, oreWeights, pillFor, pillKey } from '../rules/items.js';
+import { ITEMS, PILL_GRADES, coreKey, oreKey, oreWeights, pillFor, pillKey } from '../rules/items.js';
 import { BOND } from '../rules/npc.js';
 import { dread, outcomesFor } from '../rules/personality.js';
 import { luckRate } from '../rules/renown.js';
@@ -97,7 +97,12 @@ export function createJourney(tools) {
     const points = Math.round(between(prize.minPoints, prize.maxPoints) * (1 + row.realm * config.find.realmBonus));
     addPoints(...owner(row), points, `Hạ ${enemy.name}`);
     const loot = [];
-    if (random() < prize.chance) for (let i = 0; i < prize.cores; i += 1) loot.push(receive(row, 'yeu_dan', now));
+    if (random() < prize.chance) {
+      for (let i = 0; i < prize.cores; i += 1) {
+        const coreRealm = kind === 'boss' && i === 0 && random() < 0.5 ? row.realm + 1 : row.realm;
+        loot.push(receive(row, coreKey(coreRealm), now));
+      }
+    }
     if (kind === 'boss' && random() < config.journey.bossBook) loot.push(receive(row, 'ngoc_gian', now));
     if (kind === 'boss' && random() < config.root.bossChance) loot.push(receive(row, rollExotic(), now));
     const treasure = config.journey.treasureChance[kind];

@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { COLOR, number } from '../format.js';
 import { SLOTS, sizeOf } from '../rules/gear.js';
-import { ITEMS, itemLabel, pillFor, pillRange } from '../rules/items.js';
+import { CORE_KEYS, CORE_MERGE_COST, ITEMS, coreKey, coreRealmOf, isCore, itemLabel, pillFor, pillRange } from '../rules/items.js';
 import { physiqueLabel, physiqueText } from '../rules/physiques.js';
 import { PATHS, REALMS, realmName, rootLabel } from '../rules/realms.js';
 import { priceFor, renownOf } from '../rules/renown.js';
@@ -72,6 +72,54 @@ export function createShop({ store, api, report, heaven }) {
     };
   }
 
+  /** Màn hình ghép 3 Yêu Đan cùng bậc lên 1 viên bậc kế. */
+  function mergeView(guildId, userId, note = '') {
+    const mergeable = store.bag(guildId, userId)
+      .filter(({ item, count }) => isCore(item) && coreRealmOf(item) < CORE_KEYS.length - 1 && count >= CORE_MERGE_COST);
+    return {
+      embeds: [
+        {
+          color: COLOR,
+          title: '🔮 Dung hợp Yêu Đan',
+          description: [
+            ...(note ? [`${note}\n`] : []),
+            `Ghép **${CORE_MERGE_COST} Yêu Đan** cùng cảnh giới để tạo **1 Yêu Đan** cảnh giới kế tiếp.`,
+            ...(mergeable.length ? [] : ['\nBạn chưa có đủ Yêu Đan để dung hợp.']),
+          ].join('\n'),
+        },
+      ],
+      components: [
+        ...(mergeable.length
+          ? [select('bag:fuse', 'Chọn Yêu Đan muốn dung hợp', mergeable.slice(0, MENU).map(({ item, count }) => choice(item, `${count} viên → ghép lên ${ITEMS[coreKey(coreRealmOf(item) + 1)].name}`)))]
+          : []),
+        row(button('bag:back', 'Về túi đồ', 'secondary')),
+      ],
+    };
+  }
+
+  /** Màn hình chọn vật phẩm để tặng NPC tăng thiện cảm. */
+  function giftView(guildId, userId, { note = '', item = null } = {}) {
+    const list = pouch(guildId, userId);
+    const back = button('bag:back', 'Về túi đồ', 'secondary');
+    if (item) {
+      const npcs = store.npcs(guildId).slice(0, MENU);
+      return {
+        embeds: [{ color: COLOR, title: '🎁 Tặng vật phẩm cho NPC', description: `${note ? `${note}\n\n` : ''}Chọn NPC để tặng 1 ${itemLabel(item)} (tăng thiện cảm, giảm cừu hận, tăng nhân duyên nếu đã kết bạn).` }],
+        components: [
+          select(`bag:giftnpc:${item}`, 'Chọn NPC nhận quà', npcs.map((npc) => ({ label: npc.name, value: String(npc.id), description: `Cảnh giới ${REALMS[npc.realm].name}` }))),
+          row(button('bag:gift', 'Chọn món khác', 'secondary'), back),
+        ],
+      };
+    }
+    return {
+      embeds: [{ color: COLOR, title: '🎁 Tặng vật phẩm', description: `${note ? `${note}\n\n` : ''}Chọn vật phẩm muốn đem tặng NPC để tăng thiện cảm.` }],
+      components: [
+        ...(list.length ? [select('bag:giftpick', 'Chọn vật phẩm muốn tặng', list.slice(0, MENU).map((entry) => choice(entry.item, `Đang có ${number(entry.count)}`)))] : []),
+        row(back),
+      ],
+    };
+  }
+
   function bagView(guildId, userId, note = '') {
     const all = store.bag(guildId, userId);
     const person = store.getCultivator(guildId, userId);
@@ -94,6 +142,7 @@ export function createShop({ store, api, report, heaven }) {
     if (listed.length < lines.length) listed.push(`... và ${lines.length - listed.length} loại khác`);
     if (ores) listed.push(`⛏️ Khoáng thạch ×**${number(ores)}**: xem và bán ở \`/luyenkhi\`, nút Kho & phân giải`);
     if (loose.length) listed.push(`🧰 Trang bị chưa mặc ×**${loose.length}** (kích thước ${loose.reduce((sum, { slot }) => sum + SLOTS[slot].size, 0)}): xem ở \`/trangbi\``);
+    const canMerge = bag.some(({ item, count }) => isCore(item) && coreRealmOf(item) < CORE_KEYS.length - 1 && count >= CORE_MERGE_COST);
     return {
       embeds: [
         {
@@ -107,7 +156,13 @@ export function createShop({ store, api, report, heaven }) {
         ...menus(usable, 3, 'bag:use', 'Dùng 1 vật phẩm', ({ item }) => pillFor(item, person.realm).note),
         ...menus(loot, 1, 'bag:sell', 'Bán hết một loại', sellText),
         ...(bag.length
-          ? [row(...(loot.length > MENU ? [button('bag:more', 'Bán thêm loại khác', 'secondary')] : []), button('bag:drop', 'Vứt đồ', 'secondary'))]
+          ? [row(
+              ...(canMerge ? [button('bag:merge', '🔮 Ghép Yêu Đan', 'success')] : []),
+              ...(loot.length > MENU ? [button('bag:more', 'Bán thêm loại khác', 'secondary')] : []),
+              button('bag:gift', '🎁 Tặng NPC', 'secondary'),
+              button('bag:clean', '🧹 Dọn túi', 'secondary'),
+              button('bag:drop', 'Vứt đồ', 'secondary'),
+            )]
           : []),
       ],
     };
@@ -181,12 +236,43 @@ export function createShop({ store, api, report, heaven }) {
       const { guild_id: guildId, channel_id: channelId, member } = interaction;
       const userId = member.user.id;
       if (action === 'back') return void (await api.update(interaction, bagView(guildId, userId)));
+      if (action === 'merge') return void (await api.update(interaction, mergeView(guildId, userId)));
+      if (action === 'gift') return void (await api.update(interaction, giftView(guildId, userId)));
+      if (action === 'clean') {
+        const res = store.clearBag(guildId, userId);
+        const note = res.sold.length
+          ? `🧹 Đã dọn túi, bán ${res.sold.reduce((s, x) => s + x.count, 0)} vật phẩm thường, thu về **${number(res.totalPoints)} linh thạch**.`
+          : '🧹 Không có vật phẩm thường dư thừa để dọn.';
+        return void (await api.update(interaction, bagView(guildId, userId, note)));
+      }
+      if (action === 'giftpick') {
+        const picked = interaction.data.values?.[0];
+        if (!Object.hasOwn(ITEMS, picked)) return;
+        return void (await api.update(interaction, giftView(guildId, userId, { item: picked })));
+      }
+      if (action === 'giftnpc') {
+        const npcId = Number(interaction.data.values?.[0]);
+        const res = store.giftItemToNpc(guildId, userId, npcId, target, Date.now());
+        const note = res.status === 'ok'
+          ? `🎁 Đã tặng 1 ${itemLabel(target)} cho **${res.npc.name}**: Thiện cảm **+${res.change}**${res.grudgeDrop ? `, Cừu hận **-${res.grudgeDrop}**` : ''}${res.karmaGain ? `, Nhân duyên **+${res.karmaGain}**` : ''}.`
+          : res.status === 'gone' ? 'NPC này đã rời khỏi vùng đất.' : 'Bạn không còn vật phẩm này.';
+        return void (await api.update(interaction, bagView(guildId, userId, note)));
+      }
       if (action === 'more' || action === 'drop') {
         return void (await api.update(interaction, clearView(guildId, userId, action === 'more' ? 'sell' : 'drop')));
       }
       const item = action === 'toss' ? target : interaction.data.values?.[0];
       if (!Object.hasOwn(ITEMS, item)) return;
       const label = itemLabel(item);
+      if (action === 'fuse') {
+        const res = store.mergeCore(guildId, userId, item);
+        const note = res.status === 'ok'
+          ? `Đã dung hợp **${res.used} ${label}** thành **1 ${itemLabel(res.to)}**!`
+          : res.status === 'top'
+          ? 'Yêu Đan này đã ở cảnh giới cao nhất.'
+          : `Cần đủ **${CORE_MERGE_COST}** viên để dung hợp.`;
+        return void (await api.update(interaction, mergeView(guildId, userId, note)));
+      }
       if (action === 'pick') return void (await api.update(interaction, clearView(guildId, userId, 'drop', { item })));
       if (action === 'toss') {
         const count = store.discardAll(guildId, userId, item);
@@ -206,6 +292,7 @@ export function createShop({ store, api, report, heaven }) {
       const result = store.useItem(guildId, userId, item, Date.now());
       const notes = {
         none: 'Bạn không còn món này.',
+        special: 'Cần tu luyện **công pháp đặc biệt** mới hấp thu được Yêu Đan!',
         limit: ITEMS[item].use?.will
           ? `Hôm nay bạn đã dùng đủ ${config.journey.pillsPerDay} viên ${label}, hãy nghỉ ngơi.`
           : `Hôm nay bạn đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí, dùng thêm sẽ hại kinh mạch.`,

@@ -35,14 +35,15 @@ test('trang bị: có sẵn y phục và nhẫn, mặc vào thì mạnh hơn và
 test('túi đầy: không mua được, đồ rơi bị bỏ lại, không tháo nhẫn được', async () => {
   const { store, press, run } = make();
   store.adjust(G, U, 100_000);
-  assert.equal(store.buy(G, U, 'phu_thuong', 41), 'full');
-  assert.equal(store.buy(G, U, 'phu_thuong', 40), 'ok');
+  // Lấp đầy 40/40 bằng vật phẩm đặc biệt (mỗi món chiếm 1 slot).
+  for (let i = 0; i < 40; i += 1) give(store, U, 'dia_mach');
+  assert.equal(store.buy(G, U, 'phu_thuong', 1), 'full');
   assert.match(await press(U, 'shop:more:phu_thuong:1'), /Túi không đủ chỗ/);
   assert.equal(store.buyGear(G, U, 'mu').status, 'full');
   assert.equal(store.takeOff(G, U, 'nhan').status, 'full');
   assert.equal(capacityOf(store.getCultivator(G, U)), 40);
-  give(store, U, 'dia_mach');
-  assert.ok(!store.bag(G, U).some(({ item }) => item === 'dia_mach'));
+  give(store, U, 'thien_tinh');
+  assert.ok(!store.bag(G, U).some(({ item }) => item === 'thien_tinh'));
   give(store, U, 'linh_thao'); // dược liệu không chiếm chỗ
   assert.ok(store.bag(G, U).some(({ item }) => item === 'linh_thao'));
   assert.match(await run(U, 'tuido'), /40\/40.*đầy/);

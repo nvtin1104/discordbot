@@ -72,7 +72,10 @@ export function createPractice(tools) {
     const gained = grant(row, Math.round(amount * rate));
     update(row, { active_at: now });
     enroll(row, now);
-    if (!sealed) tools.talents.train(row, exp);
+    if (!sealed) {
+      tools.talents.train(row, exp);
+      tools.autoAbsorbCores?.(row, now);
+    }
     const luck = find(row, chances.find * (omen?.find ?? 1), now);
     if (luck) luck.offer = tryFortune(row, config.fortune.find, now, { pity: true });
     const trouble = sealed || omen?.calm ? null : woe(row, chances.woe, now);

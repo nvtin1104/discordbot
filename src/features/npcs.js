@@ -1,6 +1,6 @@
 import { COLOR, mention, number } from '../format.js';
 import { itemLabel } from '../rules/items.js';
-import { BOND, bondDetailText, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm } from '../rules/npc.js';
+import { BOND, bondDetailText, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm, raceLabel, raceOf } from '../rules/npc.js';
 import { GENDERS, natureLines, natureText } from '../rules/personality.js';
 import { REALMS } from '../rules/realms.js';
 import { EPHEMERAL, button, row } from './api.js';
@@ -42,7 +42,7 @@ export const meetText = (result) => {
     ...(result.karmaGain ? [`✨ Nhân duyên **+${result.karmaGain}**`] : []),
     ...(result.grudgeGain ? [`⚔️ Cừu hận **+${result.grudgeGain}**`] : []),
   ].join('\n');
-  return `Trên đường, bạn gặp ${npcName(result.npc)} (${npcRealm(result.npc)}, ${natureText(result.npc)}).\n${MEETINGS[result.what](result)}\n${details}\nXem ở \`/npc\`.`;
+  return `Trên đường, bạn gặp ${npcName(result.npc)} (${raceLabel(result.npc)}, ${npcRealm(result.npc)}, ${natureText(result.npc)}).\n${MEETINGS[result.what](result)}\n${details}\nXem ở \`/npc\`.`;
 };
 const GISTS = { befriend: 'trò chuyện với', trade: 'trao đổi đồ với', rescue: 'được cứu giúp bởi', teach: 'được chỉ điểm bởi', spar: 'tỉ thí với', rob: 'đụng độ cướp bóc với', quarrel: 'cãi nhau với' };
 export const meetGist = ({ what, npc }) => `${GISTS[what]} **${npc.name}**`;
@@ -58,7 +58,7 @@ export function createNpcs({ store, api, channels, heaven, report, lecture, fort
         ...(bond.nhan_duyen ? [`✨${bond.nhan_duyen}`] : []),
         ...(bond.trips ? [`🧭${bond.trips}`] : []),
       ];
-      return `${npcName(npc)}: ${npcRealm(npc)}, ${bondText(bond)}${extras.length ? ` · ${extras.join(' ')}` : ''}`;
+      return `${npcName(npc)} [${raceLabel(npc)}]: ${npcRealm(npc)}, ${bondText(bond)}${extras.length ? ` · ${extras.join(' ')}` : ''}`;
     });
     return {
       embeds: [{ color: COLOR, title: '👥 Tu sĩ trong vùng', description: [...(note ? [`${note}\n`] : []), `✨ Tổng nhân duyên: **${totalKarma}**`, '', ...lines, '', 'Họ tự tu luyện, tự kết giao, đánh nhau hoặc cướp bóc, và có thể rời đi. Người từ Bằng hữu trở lên sẽ không bỏ bạn mà đi, trừ khi phi thăng; tương tác khi đã kết bạn còn tăng điểm nhân duyên.'].join('\n') }],
@@ -92,6 +92,7 @@ export function createNpcs({ store, api, channels, heaven, report, lecture, fort
           title: `${GENDERS[npc.gioi_tinh].emoji} ${npc.name}`,
           description: [
             ...(note ? [`${note}\n`] : []),
+            `Chủng tộc: **${raceLabel(npc)}** (${raceOf(npc).note})`,
             `Cảnh giới: **${npcRealm(npc)}**, khoảng **${number(Math.round(npcPower(npc)))}** chiến lực`,
             ...natureLines(npc),
             ...(npc.last ? [`Gần đây: ${npc.last}`] : []),
@@ -153,14 +154,14 @@ export function createNpcs({ store, api, channels, heaven, report, lecture, fort
     none: () => 'Hai người không phải đạo lữ.',
   };
   function resultText(deed, result, person) {
-    const { npc, change, bond, price, line, grant, levelUp, win, points, karmaGain, grudgeChange } = result;
+    const { npc, change, bond, price, line, grant, levelUp, win, points, coreItem, karmaGain, grudgeChange } = result;
     const lines = linesOf(npc);
     const text = {
       talk: () => `💬 *"${lines[Math.floor(line * lines.length)].replaceAll('{ban}', GENDERS[person.gioi_tinh].call).replace(/^./, (first) => first.toUpperCase())}"*`,
       gift: () => `🎁 Bạn tặng **${npc.name}** một món quà giá **${number(price)} linh thạch**.`,
       invite: () => `🧭 **${npc.name}** nhận lời đồng hành cùng bạn **${bond.trips}** chuyến lịch luyện tới.`,
       dual: () => `☯️ Hai người cùng vận công, linh khí tuần hoàn. Bạn nhận **${number(grant?.amount ?? 0)} linh khí**.`,
-      fight: () => (win ? `⚔️ Bạn động thủ thắng **${npc.name}**, thu được **${number(points)} linh thạch**!` : `⚔️ Bạn động thủ thua **${npc.name}**.`),
+      fight: () => (win ? `⚔️ Bạn động thủ thắng **${npc.name}**, thu được **${number(points)} linh thạch**${coreItem ? ` và 1 ${itemLabel(coreItem)}` : ''}!` : `⚔️ Bạn động thủ thua **${npc.name}**.`),
       vow: () => `💞 Trời đất chứng giám, bạn và **${npc.name}** kết thành đạo lữ!`,
       part: () => `💔 Bạn và **${npc.name}** chia tay, từ nay vẫn là bằng hữu.`,
     }[deed]();

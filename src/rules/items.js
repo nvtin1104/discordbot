@@ -1,5 +1,13 @@
 import catalog from '../catalog/vat-pham.json' with { type: 'json' };
+import realmsCatalog from '../catalog/canh-gioi.json' with { type: 'json' };
 import { number } from '../format.js';
+
+/** Số Yêu Đan cùng bậc để dung hợp lên 1 viên bậc kế. */
+export const CORE_MERGE_COST = 3;
+/** Khóa của Yêu Đan theo cảnh giới (0 giữ khóa gốc `yeu_dan`). */
+export const coreKey = (realm = 0) => (realm > 0 ? `yeu_dan_c${Math.min(realm, realmsCatalog.realms.length - 1)}` : 'yeu_dan');
+/** Danh sách khóa của toàn bộ 13 bậc Yêu Đan tương ứng 13 cảnh giới. */
+export const CORE_KEYS = realmsCatalog.realms.map((_, index) => coreKey(index));
 
 /** Số phẩm của đan. Phẩm 1 thấp nhất, phẩm 9 cao nhất. */
 export const PILL_GRADES = 9;
@@ -53,13 +61,34 @@ const ITEMS_RAW = Object.fromEntries(
 export const ITEMS = Object.fromEntries(
   Object.entries(ITEMS_RAW)
     .flatMap(([key, item]) =>
-    item.grow
+    key === 'yeu_dan'
+      ? realmsCatalog.realms.map((realm, index) => {
+          const qi = Math.round(item.use.qi * 1.4 ** index);
+          const sell = Math.round(item.sell * 1.5 ** index);
+          return [
+            coreKey(index),
+            {
+              name: `${item.name} (${realm.name})`,
+              emoji: item.emoji,
+              size: 0,
+              coreRealm: index,
+              sell,
+              ...(index === 0 ? { find: item.find } : {}),
+              use: { qi },
+              note: `Hấp thu +${number(qi)} linh khí, ghép ${CORE_MERGE_COST} lên bậc kế`,
+            },
+          ];
+        })
+      : item.grow
       ? Array.from({ length: PILL_GRADES }, (_, index) => [pillKey(key, index + 1), graded(key, item, index + 1)])
       : item.ore
       ? ORE_GRADES.map((_, index) => [oreKey(key, index + 1), refined(key, item, index)])
       : [[key, item]],
   ),
 );
+
+export const coreRealmOf = (item) => ITEMS[item]?.coreRealm ?? -1;
+export const isCore = (item) => coreRealmOf(item) >= 0;
 
 /** Đan tăng tốc phẩm 1 theo loại: { all, voice, chat }. */
 export const BUFFS = Object.fromEntries(

@@ -33,6 +33,20 @@ export const sellPrice = ({ grade, model }) => Math.round(GEAR_GRADES[grade].sel
 /** Món bán ở cửa hàng của một ô. */
 export const shopPiece = (slot) => ({ slot, grade: 0, level: 0, model: SLOTS[slot].names ? null : config.weapon.starter });
 export const sizeOf = (item) => ITEMS[item].size ?? 1;
+/** Vật phẩm đặc biệt không gộp chung 1 slot (bảo vật, đan ngộ tính, bí thuật/công pháp đặc biệt, đan tẩy tủy/hoán cốt, đan phẩm 5+). */
+export function isSpecialItem(item) {
+  const def = ITEMS[item];
+  if (!def) return false;
+  if (def.auto || def.use?.insight || def.use?.technique || def.use?.physique || def.use?.root) return true;
+  if (def.grade && def.grade >= 5) return true;
+  return Boolean(Object.hasOwn(config.journey.treasures, item));
+}
+/** Dung lượng chiếm trong túi: vật phẩm không đặc biệt cùng loại chỉ chiếm 1 slot. */
+export function itemSpaceOf(item, count) {
+  const size = sizeOf(item);
+  if (!size || count <= 0) return 0;
+  return isSpecialItem(item) ? size * count : size;
+}
 export const slotLevel = (row, slot) => row[`slot_${slot}`];
 
 /** Hệ số của một món đang mặc, tính cả cấp ô. Hỏng thì mất tác dụng. */

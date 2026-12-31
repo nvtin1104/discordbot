@@ -127,7 +127,7 @@ test('đan dụ yêu phải lắp vào ô mới dùng được, gọi đúng lo�
   store.buy(G, U, 'phu_tinhanh', 8);
   assert.match(await press(U, 'gear:wear', ['lure:phu_tinhanh']), /Đã lắp 5/);
   assert.equal(store.loadLure(G, U, 'phu_tinhanh').status, 'full');
-  assert.equal(store.gear(G, U).used, 3); // đan đã lắp không chiếm chỗ
+  assert.equal(store.gear(G, U).used, 1); // vật phẩm không đặc biệt cùng loại chỉ chiếm 1 slot, đan đã lắp không chiếm chỗ
   assert.equal(store.roam(G, U, NOW).kind, 'tinhanh');
   assert.equal(store.getCultivator(G, U).lure_count, 4);
   store.buy(G, U, 'phu_thuong', 2);

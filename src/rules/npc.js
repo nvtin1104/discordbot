@@ -8,7 +8,14 @@ import { DEFAULT_TECHNIQUE } from './techniques.js';
 export const NPC = catalog.settings;
 export const BOND = catalog.bond;
 export const MEET = catalog.meet;
+export const RACES = catalog.races;
 export const { names: NAMES, lines: LINES } = catalog;
+
+export const raceOf = (npc) => RACES[npc?.race] ?? RACES.nhan;
+export const raceLabel = (npc) => {
+  const race = raceOf(npc);
+  return `${race.emoji} ${race.name}`;
+};
 
 /** Bậc quan hệ (0-3) theo điểm tương tác. */
 export const bondLevel = (points) => Math.max(0, BOND.levels.findLastIndex((level) => points >= level.points));
@@ -28,13 +35,18 @@ export const giftPrice = (npc) => Math.round(BOND.gift.price * (1 + npc.realm * 
 
 export const npcName = ({ name, gioi_tinh: gender }) => `${GENDERS[gender].emoji} **${name}**`;
 export const npcRealm = ({ realm, qi }) => realmName(realm, tierFromQi(realm, qi));
-export const npcText = (npc) => `${npcName(npc)} (${npcRealm(npc)}, ${natureText(npc)})`;
+export const npcText = (npc) => `${npcName(npc)} (${raceLabel(npc)}, ${npcRealm(npc)}, ${natureText(npc)})`;
 /** Người không có gì ngoài tu vi, để tính chiến lực NPC. */
 const PLAIN = {
   physique: DEFAULT_PHYSIQUE, technique: DEFAULT_TECHNIQUE, technique_exp: 0, elements: 1, root: 0, passives: [], skills: [], powers: [], gear: [],
   ngo_tinh: 0, can_cot: 0, khi_van: 0, the_phach: 0, debuff_combat: 0, war_until: 0, tran_until: 0,
 };
-export const npcFighter = (npc) => fighter({ ...PLAIN, realm: npc.realm, qi: npc.qi });
+export const npcFighter = (npc) => {
+  const base = fighter({ ...PLAIN, realm: npc.realm, qi: npc.qi });
+  const rate = raceOf(npc).powerRate ?? 1;
+  if (rate === 1) return base;
+  return { ...base, hp: Math.round(base.hp * rate), attack: Math.round(base.attack * rate), defense: Math.round(base.defense * rate) };
+};
 export const npcPower = (npc) => powerOf(npcFighter(npc));
 
 /** Độ hợp tính của hai người, từ 0 đến 1, thường khoảng 0,5. */

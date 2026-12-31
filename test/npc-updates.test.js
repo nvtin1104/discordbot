@@ -5,7 +5,11 @@ import { config } from '../src/config.js';
 import { createApi, createFeatures } from '../src/features/index.js';
 import { connect } from '../src/node/db.js';
 import { coCultivateBonus, willOf } from '../src/rules/journey.js';
-import { BOND, NPC } from '../src/rules/npc.js';
+import { itemSpaceOf } from '../src/rules/gear.js';
+import { CORE_KEYS, CORE_MERGE_COST, ITEMS, coreKey, coreRealmOf, isCore } from '../src/rules/items.js';
+import { BOND, NPC, RACES, npcPower, raceOf } from '../src/rules/npc.js';
+import { REALMS } from '../src/rules/realms.js';
+import { TECHNIQUES } from '../src/rules/techniques.js';
 import { TRAITS } from '../src/rules/personality.js';
 
 const G = 'g';
@@ -173,4 +177,84 @@ test('tinh lực tối đa tăng được qua will_bonus và hồi bằng Hồi 
   assert.ok(trip);
   assert.ok(trip.coCultivate?.recoveredPill?.item === 'hoi_luc');
   assert.ok(trip.coCultivate?.peers === 2);
+});
+
+test('yêu đan theo cảnh giới: không chiếm túi, hấp thu được linh khí và dung hợp 3 lên bậc kế', () => {
+  const { store, db } = make();
+  assert.equal(CORE_KEYS.length, REALMS.length);
+  assert.equal(coreKey(0), 'yeu_dan');
+  for (let i = 0; i < CORE_KEYS.length; i += 1) {
+    const key = CORE_KEYS[i];
+    assert.ok(isCore(key));
+    assert.equal(coreRealmOf(key), i);
+    assert.equal(ITEMS[key].size, 0);
+    assert.ok(ITEMS[key].use?.qi > 0);
+    if (i > 0) {
+      assert.ok(ITEMS[key].sell > ITEMS[CORE_KEYS[i - 1]].sell);
+      assert.ok(ITEMS[key].use.qi > ITEMS[CORE_KEYS[i - 1]].use.qi);
+    }
+  }
+
+  // Cho người chơi 4 Yêu Đan Luyện Khí: chưa có công pháp đặc biệt thì không hấp thu được.
+  db.prepare("INSERT INTO inventory (guild_id, user_id, item, count) VALUES (?, 'a', 'yeu_dan', 4)").run(G);
+  assert.equal(store.useItem(G, 'a', 'yeu_dan', NOW).status, 'special');
+
+  // Chuyển sang công pháp đặc biệt thì hấp thu được linh khí.
+  const specialTech = Object.keys(TECHNIQUES).find((key) => TECHNIQUES[key].special);
+  assert.ok(specialTech);
+  db.prepare("UPDATE cultivators SET technique = ? WHERE user_id = 'a'").run(specialTech);
+  const beforeQi = store.getCultivator(G, 'a').qi;
+  const used = store.useItem(G, 'a', 'yeu_dan', NOW);
+  assert.equal(used.status, 'ok');
+  assert.ok(store.getCultivator(G, 'a').qi > beforeQi);
+
+  // Tự ghép khi cảnh giới cao hơn bậc Yêu Đan.
+  db.prepare("UPDATE cultivators SET realm = 1 WHERE user_id = 'a'").run();
+  const autoMerged = store.autoMergeCores(G, 'a');
+  assert.equal(autoMerged.length, 1);
+  assert.equal(autoMerged[0].used, CORE_MERGE_COST);
+  assert.equal(autoMerged[0].to, coreKey(1));
+  const bag = Object.fromEntries(store.bag(G, 'a').map(({ item, count }) => [item, count]));
+  assert.equal(bag.yeu_dan ?? 0, 0);
+  assert.equal(bag[coreKey(1)], 1);
+});
+
+test('túi đồ: vật phẩm không đặc biệt gộp 1 slot, tặng NPC/người chơi và quan hệ người-người thiện cảm/cừu hận', () => {
+  const { store, db } = make();
+  // Vật phẩm không đặc biệt cùng loại không tăng slot túi.
+  assert.equal(itemSpaceOf('tu_khi', 1), itemSpaceOf('tu_khi', 50));
+  // Vật phẩm đặc biệt vẫn chiếm theo số lượng.
+  assert.equal(itemSpaceOf('dia_mach', 3), itemSpaceOf('dia_mach', 1) * 3);
+
+  db.prepare("INSERT INTO inventory (guild_id, user_id, item, count) VALUES (?, 'a', 'tu_khi', 2)").run(G);
+  const [npc] = store.npcs(G);
+  const giftNpc = store.giftItemToNpc(G, 'a', npc.id, 'tu_khi', NOW);
+  assert.equal(giftNpc.status, 'ok');
+  assert.ok(giftNpc.bond.affection > 0);
+
+  const giftUser = store.giftItemToUser(G, 'a', 'b', 'tu_khi');
+  assert.equal(giftUser.status, 'ok');
+  assert.ok(giftUser.bond.affection > 0);
+  assert.equal(store.userBond(G, 'a', 'b').affection, giftUser.bond.affection);
+
+  // Tỉ thí giữa 2 người tăng điểm cừu hận.
+  const sparRes = store.spar(G, 'a', 'b', NOW, 0);
+  assert.equal(sparRes.status, 'ok');
+  assert.ok(store.userBond(G, 'a', 'b').grudge > 0);
+});
+
+test('NPC đa chủng tộc: có nhiều chủng tộc khác nhân tộc và hệ số chiến lực theo tộc', () => {
+  const { store, db } = make(9);
+  const races = new Set();
+  for (let i = 0; i < 40; i += 1) {
+    for (const npc of store.npcs(G)) races.add(npc.race);
+    db.prepare('DELETE FROM npcs').run();
+  }
+  assert.ok(races.size >= 3, `Chỉ thấy chủng tộc: ${[...races].join(', ')}`);
+  assert.ok([...races].every((race) => Object.hasOwn(RACES, race)));
+
+  const humanPower = npcPower({ realm: 2, qi: 0, race: 'nhan' });
+  const ancientPower = npcPower({ realm: 2, qi: 0, race: 'co' });
+  assert.ok(ancientPower > humanPower);
+  assert.equal(raceOf({ race: 'yeu' }).coreDrop, true);
 });

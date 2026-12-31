@@ -7,6 +7,8 @@ import {
   capacityOf,
   gearCost,
   gearName,
+  isSpecialItem,
+  itemSpaceOf,
   lureCapacity,
   maxDurability,
   realmNeed,
@@ -18,7 +20,7 @@ import {
   slotLevel,
 } from '../rules/gear.js';
 import { priceFor } from '../rules/renown.js';
-import { isItem } from '../rules/items.js';
+import { ITEMS, isCore, isItem } from '../rules/items.js';
 import { WEAPONS, classOf, spiritPool } from '../rules/weapons.js';
 
 const SCHEMA = `
@@ -69,20 +71,53 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
     return row;
   }
 
-  /** Kích thước đồ trong túi. Đồ đang mặc và đan đã lắp vào ô không tính. */
+  /** Kích thước đồ trong túi. Đồ đang mặc và đan đã lắp vào ô không tính. Vật phẩm không đặc biệt cùng loại chỉ chiếm 1 slot. */
   function usedSpace(row) {
     const items = sql('SELECT item, count FROM inventory WHERE guild_id = ? AND user_id = ? AND count > 0').all(...owner(row));
     const loose = all(row).filter(({ worn }) => !worn);
     return (
-      items.reduce((sum, { item, count }) => sum + (isItem(item) ? sizeOf(item) * count : 0), 0) +
+      items.reduce((sum, { item, count }) => sum + (isItem(item) ? itemSpaceOf(item, count) : 0), 0) +
       loose.reduce((sum, { slot }) => sum + SLOTS[slot].size, 0)
     );
   }
   const freeSpace = (row) => capacityOf(row) - usedSpace(row);
 
-  /** Cất tối đa `count` vật phẩm vào túi, trả về số đã cất. Túi đầy thì phần còn lại bị bỏ lại. */
+  /** Tự động dọn túi (bán đồ thường không đặc biệt dư thừa có giá thu mua) khi túi đầy. */
+  function autoClearBag(row) {
+    const items = sql('SELECT item, count FROM inventory WHERE guild_id = ? AND user_id = ? AND count > 0').all(...owner(row));
+    const sold = [];
+    let totalPoints = 0;
+    for (const { item, count } of items) {
+      if (!isItem(item) || isSpecialItem(item) || isCore(item)) continue;
+      const def = ITEMS[item];
+      if (!def.sell || def.base === 'hoi_luc' || def.use?.qi || def.use?.buff) continue;
+      if (def.size === 0) continue;
+      takeItem(...owner(row), item, count);
+      const earned = count * def.sell;
+      addPoints(...owner(row), earned, `Tự dọn túi bán ${def.name}`);
+      sold.push({ item, count, points: earned });
+      totalPoints += earned;
+    }
+    return { sold, totalPoints };
+  }
+
+  /** Cất tối đa `count` vật phẩm vào túi, trả về số đã cất. Vật phẩm không đặc biệt cùng loại đã có trong túi không tốn thêm slot. */
   function stow(row, item, count = 1) {
-    const fits = Math.min(count, sizeOf(item) ? Math.max(0, Math.floor(freeSpace(row) / sizeOf(item))) : count);
+    const size = sizeOf(item);
+    if (!size) {
+      addItem(...owner(row), item, count);
+      return count;
+    }
+    if (!isSpecialItem(item)) {
+      if (countItem(...owner(row), item) > 0) {
+        addItem(...owner(row), item, count);
+        return count;
+      }
+      if (freeSpace(row) < size) return 0;
+      addItem(...owner(row), item, count);
+      return count;
+    }
+    const fits = Math.min(count, Math.max(0, Math.floor(freeSpace(row) / size)));
     if (fits) addItem(...owner(row), item, fits);
     return fits;
   }
@@ -166,9 +201,11 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
     });
 
   return {
-    attach, stow, gain, wear, mint, nurture, discard,
+    attach, stow, gain, wear, mint, nurture, discard, autoClearBag: (row) => autoClearBag(row),
     freeSpace,
     methods: {
+      /** Tự động dọn túi (bán đồ thường không đặc biệt) trả về { sold, totalPoints }. */
+      clearBag: withRow((row) => autoClearBag(row)),
       /** { row, worn, loose, used, capacity, ore, lures: [{ item, count }] }. */
       gear: withRow((row) => ({
         row,

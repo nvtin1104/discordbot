@@ -47,6 +47,7 @@
     "meet.teachQi": "Linh khí khi được chỉ điểm, nhân như khi nhắn tin",
     "meet.sparPoints": "Linh thạch khi thắng tỉ thí, thêm find.realmBonus mỗi cảnh giới",
     "names": "Họ và tên để đặt cho NPC mới",
+    "races": "Chủng tộc của NPC (không chỉ là nhân tộc): weight trọng số, powerRate hệ số chiến lực, qiRate hệ số tu luyện, note mô tả, ho họ đặc trưng",
     "lines": "Lời nói khi trò chuyện, theo tính cách chính. {ban} là cách gọi người chơi"
   },
   "settings": {
@@ -125,6 +126,48 @@
     "items": { "linh_thao": 40, "huyet_sam": 20, "bang_tam": 20, "hoi_huyet": 10, "hoi_linh": 10 },
     "teachQi": 2500,
     "sparPoints": { "min": 20, "max": 60 }
+  },
+  "races": {
+    "nhan": { "name": "Nhân tộc", "emoji": "👤", "weight": 48, "powerRate": 1, "qiRate": 1, "note": "cân bằng, dễ kết giao và học hỏi" },
+    "yeu": {
+      "name": "Yêu tộc",
+      "emoji": "🦊",
+      "weight": 20,
+      "powerRate": 1.08,
+      "qiRate": 0.95,
+      "coreDrop": true,
+      "note": "thân thể cường hãn, mang Yêu Đan cùng cảnh giới",
+      "ho": ["Hồ", "Lang", "Ưng", "Bạch Viên", "Thanh Xà", "Huyền Quy", "Kim Sí", "Ngân Báo"]
+    },
+    "linh": {
+      "name": "Linh tộc",
+      "emoji": "🌿",
+      "weight": 12,
+      "powerRate": 0.96,
+      "qiRate": 1.15,
+      "karmaBonus": 1,
+      "note": "thân thiện với linh khí thiên địa, kết bạn dễ tăng nhân duyên",
+      "ho": ["Mộc", "Thanh Đằng", "Ngân Hạnh", "Trúc", "U Lan", "Tuyết Liên", "Tùng", "Thiên Diệp"]
+    },
+    "ma": {
+      "name": "Ma tộc",
+      "emoji": "😈",
+      "weight": 12,
+      "powerRate": 1.12,
+      "qiRate": 1.05,
+      "robBias": 0.25,
+      "note": "hung hãn, dễ gây xung đột hoặc cướp bóc",
+      "ho": ["Huyết", "U Minh", "Hắc", "Sát", "Vô Ảnh", "Cửu U", "Dạ", "Thiên Ma"]
+    },
+    "co": {
+      "name": "Cổ tộc",
+      "emoji": "🗿",
+      "weight": 8,
+      "powerRate": 1.18,
+      "qiRate": 0.9,
+      "note": "huyết mạch cổ xưa, chiến lực vượt trội",
+      "ho": ["Cự Thạch", "Thiên Cổ", "Xích Đồng", "Hoang", "Thái Cổ", "Bàn Cổ", "Huyền Cương", "Lôi Bộ"]
+    }
   },
   "names": {
     "ho": ["Lý", "Trần", "Tiêu", "Diệp", "Lâm", "Mộ Dung", "Âu Dương", "Bạch", "Tần", "Sở", "Hàn", "Vân", "Liễu", "Thẩm", "Cố", "Giang", "Lục", "Tư Đồ", "Nam Cung", "Đông Phương"],

@@ -1,6 +1,7 @@
 import { EVENT_KINDS, TRIAL_KINDS, crowdRate, trialChance } from '../rules/events.js';
 import { fighter, powerOf } from '../rules/combat.js';
 import { config } from '../config.js';
+import { coreKey } from '../rules/items.js';
 import { BOND, NPC, bondLevel } from '../rules/npc.js';
 import { REALMS } from '../rules/realms.js';
 import { split } from '../rules/share.js';
@@ -233,7 +234,7 @@ export function createEvents(tools) {
       const weights = people.map((row, index) => [index, powerWeight(row, now)]);
       for (let i = 0; i < cores; i += 1) {
         const index = pick(weights);
-        shares[index].items.push(receive(people[index], 'yeu_dan', now));
+        shares[index].items.push(receive(people[index], coreKey(people[index].realm), now));
       }
       return { win, shares };
     },

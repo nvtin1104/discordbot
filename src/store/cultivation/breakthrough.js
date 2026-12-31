@@ -1,4 +1,5 @@
 import { config } from '../../config.js';
+import { CORE_KEYS } from '../../rules/items.js';
 import { focusOf } from '../../rules/powers.js';
 import {
   REALMS,
@@ -33,7 +34,7 @@ export function createBreakthrough(tools) {
       talk: row.quest_talk,
       live: row.quest_live,
       days: joinedAt ? Math.max(0, Math.floor((now - joinedAt) / DAY_MS)) : 0,
-      cores: countItem(row.guild_id, row.user_id, 'yeu_dan'),
+      cores: CORE_KEYS.reduce((sum, key) => sum + countItem(row.guild_id, row.user_id, key), 0),
       pill: countItem(row.guild_id, row.user_id, pill),
     };
     const activities = ['messages', 'minutes', 'talk', 'live'].filter((key) => has[key] >= need[key]).length;
@@ -91,7 +92,15 @@ export function createBreakthrough(tools) {
             addMind(row, config.mind.breakthrough);
             return { status: 'fail', lost, mind: config.mind.breakthrough, realm: row.realm, chance: breakthroughChance(row, path) };
           }
-          takeItem(guildId, userId, 'yeu_dan', needs.need.cores);
+          let remainCores = needs.need.cores;
+          for (const key of CORE_KEYS) {
+            if (remainCores <= 0) break;
+            const take = Math.min(remainCores, countItem(guildId, userId, key));
+            if (take > 0) {
+              takeItem(guildId, userId, key, take);
+              remainCores -= take;
+            }
+          }
           for (const { item, count } of items) takeItem(guildId, userId, item, count);
           const table = pathsFrom(row.realm);
           const realm = row.realm + 1;
@@ -119,6 +128,7 @@ export function createBreakthrough(tools) {
           const power = learnPower(row, realm, needs.focus);
           const renown = config.renown.breakthrough * realm;
           addRenown(row, renown);
+          tools.autoMergeCores?.(row);
           const offer = tryFortune(row, table[path].fortune, now);
           return { status: 'success', offer, renown, realm, reward, path: table[path], graded: Boolean(graded), power, progress: progressOf(row) };
         });

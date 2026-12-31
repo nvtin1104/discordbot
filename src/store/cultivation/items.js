@@ -1,12 +1,13 @@
 import { config } from '../../config.js';
-import { ITEMS, battlePill, battlePillId, formation, formationId, pillFor, pillRealmRate } from '../../rules/items.js';
+import { CORE_KEYS, CORE_MERGE_COST, ITEMS, battlePill, battlePillId, coreKey, coreRealmOf, formation, formationId, isCore, pillFor, pillRealmRate } from '../../rules/items.js';
 import { willOf } from '../../rules/journey.js';
-import { ROOTS, rootSize } from '../../rules/realms.js';
+import { ROOTS, quest, rootSize } from '../../rules/realms.js';
+import { TECHNIQUES } from '../../rules/techniques.js';
 
 /** Nhận và dùng vật phẩm. */
 export function createItems(tools) {
   const {
-    read, debuffed, takeItem, grant, ensure, update, transaction, resetDay, countItem, rollElements,
+    read, debuffed, takeItem, addItem, grant, ensure, update, transaction, resetDay, countItem, rollElements,
   } = tools;
 
   /**
@@ -23,6 +24,47 @@ export function createItems(tools) {
    * Trả về { item, used, grant?, learned?, skill?, recipe?, exotic?, formula?, known?, left? }.
    * `used` là đã tự dùng nên không vào túi, `left` là túi đầy nên phải bỏ lại.
    */
+  const canAbsorbCore = (row) => Boolean(TECHNIQUES[row.technique]?.special);
+
+  /** Tự ghép Yêu Đan bậc thấp hơn cảnh giới hiện tại (3 viên -> 1 viên bậc kế, tối đa bằng cảnh giới hiện tại). */
+  function autoMergeCores(row) {
+    const merged = [];
+    const cap = Math.min(row.realm, CORE_KEYS.length - 1);
+    for (let realm = 0; realm < cap; realm += 1) {
+      const from = coreKey(realm);
+      const have = countItem(row.guild_id, row.user_id, from);
+      const sets = Math.floor(have / CORE_MERGE_COST);
+      if (!sets) continue;
+      const to = coreKey(realm + 1);
+      takeItem(row.guild_id, row.user_id, from, sets * CORE_MERGE_COST);
+      addItem(row.guild_id, row.user_id, to, sets);
+      merged.push({ from, to, used: sets * CORE_MERGE_COST, made: sets });
+    }
+    return merged;
+  }
+
+  /** Tự hấp thu Yêu Đan dư khi người chơi tu luyện công pháp đặc biệt (chừa lại số cần cho đột phá). */
+  function autoAbsorbCores(row, now) {
+    if (!canAbsorbCore(row)) return null;
+    resetDay(row, now);
+    const keep = quest(row.realm).cores;
+    let absorbed = 0;
+    let totalQi = 0;
+    let lastGrant = null;
+    while (row.pills_today < config.pillsPerDay) {
+      const total = CORE_KEYS.reduce((sum, key) => sum + countItem(row.guild_id, row.user_id, key), 0);
+      if (total <= keep) break;
+      const key = CORE_KEYS.find((k) => countItem(row.guild_id, row.user_id, k) > 0);
+      if (!key) break;
+      takeItem(row.guild_id, row.user_id, key, 1);
+      update(row, { pills_today: row.pills_today + 1 });
+      lastGrant = grant(row, Math.round(ITEMS[key].use.qi * pillRealmRate(row.realm)));
+      absorbed += 1;
+      totalQi += lastGrant.amount;
+    }
+    return absorbed ? { absorbed, totalQi, grant: lastGrant } : null;
+  }
+
   function receive(row, item, now, grades = config.technique.find) {
     const { auto, use } = ITEMS[item];
     if (auto && use.qi) return { item, used: true, grant: grant(row, use.qi) };
@@ -35,19 +77,50 @@ export function createItems(tools) {
       update(row, { debuff_speed: 0, debuff_combat: 0 });
       return { item, used: true };
     }
-    return { item, used: false, left: !tools.gear.stow(row, item) };
+    const stored = tools.gear.stow(row, item);
+    if (stored && isCore(item)) {
+      autoMergeCores(row);
+      const absorbed = autoAbsorbCores(row, now);
+      if (absorbed) return { item, used: true, grant: absorbed.grant };
+    }
+    return { item, used: false, left: !stored };
   }
 
   return {
     receive,
+    autoMergeCores,
+    autoAbsorbCores,
+    canAbsorbCore,
     methods: {
-      /** Dùng một vật phẩm: { status: 'none' | 'limit' | 'active' | 'useless' (dùng cũng không có tác dụng) | 'realm' (chưa đủ cảnh giới) | 'full' (đã dùng hết số viên cả đời) | 'ok', ... }. */
+      /** Dung hợp 3 Yêu Đan cùng cảnh giới thành 1 viên bậc kế: { status: 'none' | 'top' | 'poor' | 'ok', from?, to?, used? }. */
+      mergeCore(guildId, userId, item) {
+        return transaction(() => {
+          if (!isCore(item)) return { status: 'none' };
+          const realm = coreRealmOf(item);
+          if (realm >= CORE_KEYS.length - 1) return { status: 'top' };
+          if (countItem(guildId, userId, item) < CORE_MERGE_COST) return { status: 'poor' };
+          const to = coreKey(realm + 1);
+          takeItem(guildId, userId, item, CORE_MERGE_COST);
+          addItem(guildId, userId, to, 1);
+          return { status: 'ok', from: item, to, used: CORE_MERGE_COST };
+        });
+      },
+
+      /** Tự ghép Yêu Đan dưới cảnh giới hiện tại của người chơi. */
+      autoMergeCores: (guildId, userId) =>
+        transaction(() => {
+          ensure(guildId, userId);
+          return autoMergeCores(read(guildId, userId));
+        }),
+
+      /** Dùng một vật phẩm: { status: 'none' | 'limit' | 'active' | 'useless' | 'realm' | 'full' | 'special' | 'ok', ... }. */
       useItem(guildId, userId, item, now) {
         return transaction(() => {
           const { grade = 1, base = item } = ITEMS[item];
           if (!ITEMS[item].use || !countItem(guildId, userId, item)) return { status: 'none' };
           ensure(guildId, userId);
           const row = read(guildId, userId);
+          if (isCore(item) && !canAbsorbCore(row)) return { status: 'special' };
           const { use } = pillFor(item, row.realm);
           resetDay(row, now);
           if (use.qi && row.pills_today >= config.pillsPerDay) return { status: 'limit' };

@@ -86,6 +86,7 @@ export function createDuel(tools) {
             }
           }
           if (bet) addPoints(guildId, battle.win ? firstId : secondId, bet * 2, 'Thắng cược tỉ thí');
+          tools.npcs?.addUserRelation?.(guildId, firstId, secondId, { grudge: bet ? 10 : 5 });
           return { ...battle, counted, paid, bet };
         });
       },
