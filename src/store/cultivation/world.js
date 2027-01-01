@@ -1,9 +1,31 @@
 import { config } from '../../config.js';
-import { worldInfo, worldLevel, worldYear } from '../../rules/world.js';
+import { WORLD_HARVEST_GOAL, worldInfo, worldLevel, worldVein, worldYear } from '../../rules/world.js';
+import { vietnamDay } from '../../rules/attendance.js';
 
 /** Thế giới của máy chủ: cấp, lịch năm, sự kiện nhân linh khí và role mốc. */
 export function createWorld(tools) {
-  const { addItem, sql, ensure, getOption, addPoints, setOption, transaction, activePeople } = tools;
+  const { db, addItem, sql, ensure, getOption, addPoints, setOption, transaction, activePeople } = tools;
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS world_harvests (
+      guild_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      day TEXT NOT NULL,
+      item TEXT NOT NULL,
+      bonus INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (guild_id, user_id, day)
+    );
+    CREATE INDEX IF NOT EXISTS world_harvests_day ON world_harvests (guild_id, day);
+  `);
+
+  function worldHarvestStatus(guildId, userId, now) {
+    const day = vietnamDay(now);
+    const { level } = getWorld(guildId);
+    const activity = sql('SELECT active_at FROM cultivators WHERE guild_id = ? AND user_id = ?').get(guildId, userId)?.active_at ?? 0;
+    const active = activity > 0 && activity <= now && vietnamDay(activity) === day;
+    const { participants } = sql('SELECT COUNT(*) AS participants FROM world_harvests WHERE guild_id = ? AND day = ?').get(guildId, day);
+    const harvest = sql('SELECT item, bonus FROM world_harvests WHERE guild_id = ? AND user_id = ? AND day = ?').get(guildId, userId, day) ?? null;
+    return { level, day, active, participants, goal: WORLD_HARVEST_GOAL, harvest };
+  }
 
   /** Sự kiện nhân linh khí đang chạy của máy chủ: { rate, ends_at }, hoặc null. */
   const getBoost = (guildId, now) =>
@@ -30,6 +52,36 @@ export function createWorld(tools) {
     methods: {
       getBoost,
       getWorld,
+      worldHarvestStatus,
+      harvestWorld(guildId, userId, item, now) {
+        return transaction(() => {
+          const vein = worldVein(item);
+          const state = worldHarvestStatus(guildId, userId, now);
+          if (!vein || state.level < vein.level) return { status: 'locked' };
+          if (state.harvest) return { status: 'done' };
+          if (!state.active) return { status: 'inactive' };
+          const inserted = sql('INSERT OR IGNORE INTO world_harvests (guild_id, user_id, day, item) VALUES (?, ?, ?, ?)').run(guildId, userId, state.day, item);
+          if (!inserted.changes) return { status: 'done' };
+          ensure(guildId, userId);
+          addItem(guildId, userId, item, vein.count);
+          sql('DELETE FROM world_harvests WHERE guild_id = ? AND day < ?').run(guildId, vietnamDay(now - 7 * 86_400_000));
+          return { status: 'ok', item, count: vein.count };
+        });
+      },
+      claimWorldResonance(guildId, userId, now) {
+        return transaction(() => {
+          const state = worldHarvestStatus(guildId, userId, now);
+          if (!state.harvest) return { status: 'unharvested' };
+          if (state.harvest.bonus) return { status: 'done' };
+          if (state.participants < state.goal) return { status: 'waiting' };
+          const { item } = state.harvest;
+          if (!worldVein(item)) return { status: 'locked' };
+          const updated = sql('UPDATE world_harvests SET bonus = 1 WHERE guild_id = ? AND user_id = ? AND day = ? AND bonus = 0').run(guildId, userId, state.day);
+          if (!updated.changes) return { status: 'done' };
+          addItem(guildId, userId, item, 1);
+          return { status: 'ok', item, count: 1 };
+        });
+      },
 
       /** Năm thứ mấy của thế giới, từ 1. */
       worldYear: (guildId, now) => transaction(() => worldYear(worldBorn(guildId, now), now)),

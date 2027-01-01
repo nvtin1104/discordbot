@@ -1,0 +1,66 @@
+{
+  "moTa": "Tiến cấp chỉ số phụ. Điểm hiện có không bị tiêu hao; mỗi cấp dùng tổng buff của cấp đó, không cộng lặp các cấp trước.",
+  "chuThich": {
+    "thresholds": "Số điểm tối thiểu của từng cấp, theo thứ tự từ cấp 1.",
+    "tracks": "Mỗi chỉ số có danh hiệu, bảng buff theo cấp và hai nội tại mở tự động. Hiệu ứng dùng hệ số thập phân, riêng maxWill là số điểm tinh lực cộng thêm."
+  },
+  "thresholds": [0, 10, 25, 50, 100, 200, 400],
+  "tracks": {
+    "ngo_tinh": {
+      "names": ["Phàm Trí", "Khai Khiếu", "Linh Tuệ", "Minh Đạo", "Thông Huyền", "Thiên Ngộ", "Vạn Pháp Quy Tâm"],
+      "effects": {
+        "chatQi": [0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.25],
+        "learn": [0, 0.03, 0.06, 0.1, 0.15, 0.2, 0.25],
+        "craftChance": [0, 0, 0.02, 0.035, 0.05, 0.065, 0.08],
+        "autoBrew": [0, 0, 0.1, 0.15, 0.2, 0.25, 0.3],
+        "craftSpeed": [0, 0, 0, 0, 0.08, 0.12, 0.16]
+      },
+      "passives": [
+        { "level": 3, "name": "Đan Tâm Thông Tuệ", "effects": ["craftChance", "autoBrew"] },
+        { "level": 5, "name": "Nhất Niệm Thành Pháp", "effects": ["craftSpeed"] }
+      ]
+    },
+    "can_cot": {
+      "names": ["Phàm Cốt", "Linh Cốt", "Huyền Cốt", "Ngọc Cốt", "Tiên Cốt", "Đạo Cốt", "Thiên Địa Thần Cốt"],
+      "effects": {
+        "voiceQi": [0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.25],
+        "maxWill": [0, 5, 10, 15, 25, 35, 50],
+        "willRegen": [0, 0, 0.1, 0.15, 0.2, 0.25, 0.3],
+        "autoJourney": [0, 0, 0, 0, 0.15, 0.2, 0.25],
+        "journeyCost": [0, 0, 0, 0, 0.1, 0.15, 0.2],
+        "allQi": [0, 0, 0, 0, 0.03, 0.05, 0.08]
+      },
+      "passives": [
+        { "level": 3, "name": "Sinh Sinh Bất Tức", "effects": ["willRegen"] },
+        { "level": 5, "name": "Địa Mạch Thần Hành", "effects": ["autoJourney", "journeyCost", "allQi"] }
+      ]
+    },
+    "khi_van": {
+      "names": ["Phàm Vận", "Tiểu Cát", "Phúc Lộc", "Cát Tinh", "Thiên Quyến", "Đạo Vận", "Thiên Mệnh Chi Tử"],
+      "effects": {
+        "fortuneRate": [0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.3],
+        "breakthrough": [0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06],
+        "lootChance": [0, 0, 0.08, 0.12, 0.16, 0.2, 0.25],
+        "woeAvoid": [0, 0, 0, 0, 0.1, 0.15, 0.2]
+      },
+      "passives": [
+        { "level": 3, "name": "Tầm Bảo Linh Cảm", "effects": ["lootChance"] },
+        { "level": 5, "name": "Phúc Tinh Hộ Mệnh", "effects": ["woeAvoid"] }
+      ]
+    },
+    "the_phach": {
+      "names": ["Phàm Thể", "Thiết Bì", "Kim Cương", "Huyền Thể", "Thánh Thể", "Bất Hủ", "Vạn Kiếp Bất Diệt"],
+      "effects": {
+        "hp": [0, 0.04, 0.08, 0.12, 0.16, 0.2, 0.25],
+        "lossReduction": [0, 0.03, 0.05, 0.08, 0.12, 0.15, 0.2],
+        "ward": [0, 0, 0.03, 0.05, 0.07, 0.09, 0.12],
+        "wearReduction": [0, 0, 0, 0, 0.25, 0.33, 0.4],
+        "willLossReduction": [0, 0, 0, 0, 0.2, 0.3, 0.4]
+      },
+      "passives": [
+        { "level": 3, "name": "Kim Thân Hộ Mạch", "effects": ["ward"] },
+        { "level": 5, "name": "Bất Diệt Chi Thể", "effects": ["wearReduction", "willLossReduction"] }
+      ]
+    }
+  }
+}

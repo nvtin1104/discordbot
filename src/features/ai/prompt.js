@@ -1,5 +1,6 @@
 import { durationText, number } from '../../format.js';
 import { attendanceDays } from '../../rules/attendance.js';
+import { attributeEffectText, attributeInfo } from '../../rules/attributes.js';
 import { ITEMS } from '../../rules/items.js';
 import { canMultitask, physiqueLabel } from '../../rules/physiques.js';
 import { STATS, progressOf, realmName, rootLabel } from '../../rules/realms.js';
@@ -49,9 +50,10 @@ export function createPrompt({ store, lookup }) {
     const { row: person, progress } = needs;
     const missing = needs.max
       ? 'đã ở cảnh giới cao nhất'
-      : `điều kiện đã có/cần: Yêu Đan ${needs.has.cores}/${needs.need.cores}, ngày ở máy chủ ${needs.has.days}/${needs.need.days}, ${ITEMS[needs.pill].name} ${needs.has.pill}/1, hoạt động ${needs.activities}/${needs.need.activities}`;
+      : `điều kiện đã có/cần: Yêu Đan ${needs.has.cores}/${needs.need.cores}, ngày ở máy chủ ${needs.has.days}/${needs.need.days}, ${ITEMS[needs.pill].name} ${needs.has.pill}/1, mẻ tự luyện thành công đúng đan ${needs.has.brews}/${needs.need.brews}, hoạt động ${needs.activities}/${needs.need.activities}`;
     const boost = store.getBoost(guildId, now);
     const world = store.getWorld(guildId);
+    const vein = store.worldHarvestStatus(guildId, user.id, now);
     const cultivators = store.topCultivators(guildId).slice(0, 5);
     const rich = store.topPoints(guildId).slice(0, 5);
     const pending = store.pendingPredictions(guildId);
@@ -60,6 +62,7 @@ export function createPrompt({ store, lookup }) {
       `Bây giờ: ${vietnamTime.format(now)} (giờ Việt Nam), năm thứ ${number(store.worldYear(guildId, now))} của thế giới.`,
       `Người hỏi: ${oneLine(user.name, 40)}, ${realmName(person.realm, progress)}, ${progress.full ? 'đã viên mãn' : `còn ${number(progress.needed - progress.current)} linh khí để lên tầng`}, ${number(points)} linh thạch, linh căn ${rootLabel(person)}, thể chất ${physiqueLabel(person)}, công pháp chủ tu ${TECHNIQUES[person.technique].name} cấp ${levelOf(person.technique_exp)}, kỹ năng ${person.skills.map(({ key }) => SKILLS[key].name).join(', ')}, chuỗi điểm danh ${streak} ngày, ${Object.entries(STATS).map(([key, { name }]) => `${name} ${person[key]}`).join(', ')}, ${person.potential} điểm tiềm năng; ${missing}.`,
       `Điểm danh hôm nay: ${lastDay === attendanceDays(now).today ? 'đã tự điểm danh rồi, mai lại tự điểm danh khi hoạt động' : 'chưa điểm danh'}.`,
+      `Cấp độ chỉ số và buff hiện tại: ${Object.entries(STATS).map(([key, { name }]) => { const info = attributeInfo(person, key); return `${name} cấp ${info.level} ${info.name}${info.next === null ? ' (tối đa)' : ` (mốc sau ${info.next} điểm)`}, ${Object.entries(info.effects).filter(([, value]) => value).map(([effect, value]) => attributeEffectText(effect, value)).join(', ') || 'chưa có buff cấp'}, nội tại ${info.passives.filter(({ unlocked }) => unlocked).map(({ name }) => name).join(', ') || 'chưa mở'}`; }).join('; ')}.`,
       `Lò luyện: ${
         crafting
           ? `đang luyện ${job.kind === 'dan' ? 'đan' : 'khí'}, còn ${durationText(job.ends_at - now)}, ${canMultitask(person, job.kind) ? 'vẫn nhận linh khí bình thường' : 'nên đang không nhận linh khí khi nhắn tin và treo voice'}`
@@ -67,6 +70,7 @@ export function createPrompt({ store, lookup }) {
       }.`,
       `Nơi dùng lệnh: ${place ? `chỉ ở <#${place}>${place === question.channelId ? ', chính là kênh đang chat' : ', không phải kênh đang chat'}` : 'kênh nào cũng được'}.${commandsBlocked(question) ? ' Người hỏi ĐANG BỊ CHẶN dùng lệnh ở đó vì thiếu quyền View Channel, Send Messages hoặc Use Application Commands: phải nhờ quản trị bật.' : ''}`,
       `Thế giới: cấp ${world.level} ${worldInfo(world.level).name}, đã có ${number(world.qi)} linh khí.`,
+      `Linh mạch hôm nay: ${vein.harvest ? `đã lấy ${ITEMS[vein.harvest.item]?.name}, ${vein.harvest.bonus ? 'đã nhận cộng hưởng' : 'chưa nhận cộng hưởng'}` : vein.active ? 'chưa khai thác, đã đủ hoạt động' : 'chưa có hoạt động tu luyện hôm nay'}, cộng hưởng ${vein.participants}/${vein.goal} người.`,
       `Sự kiện đang chạy: ${boost ? `linh khí ×${boost.rate}, còn ${durationText(boost.ends_at - now)}` : 'không có'}.`,
       `Dự đoán chưa có kết quả: ${pending.map(({ question, options, status }) => `${oneLine(question, 200)} [${options.map((name) => oneLine(name, 80)).join(' / ')}] (${status === 'open' ? 'đang mở' : 'đã đóng'})`).join('; ') || 'không có'}.`,
       `Top cảnh giới: ${cultivators.map((item, i) => `${i + 1}. <@${item.user_id}> ${realmName(item.realm, progressOf(item))}`).join('; ') || 'chưa có'}.`,

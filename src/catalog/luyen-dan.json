@@ -92,6 +92,12 @@
     "tay_tuy": { "rarity": "thien", "level": 7, "minutes": 360, "chance": 0.38, "count": 1, "items": { "long_huyet": 1, "tien_thao": 1, "hon_nguyen_dich": 1 }, "keep": 1 },
     "huyen_cong": { "rarity": "thien", "level": 7, "minutes": 540, "chance": 0.35, "count": 1, "items": { "tien_thao": 1, "thien_tinh": 1, "cuu_khieu": 1 }, "keep": 1 },
     "phi_thang": { "rarity": "thien", "level": 8, "minutes": 600, "chance": 0.33, "count": 1, "items": { "long_huyet": 4, "tien_thao": 2, "cuu_khieu": 2 }, "keep": 1 },
-    "tien_dan": { "rarity": "thien", "level": 9, "minutes": 720, "chance": 0.3, "count": 1, "items": { "long_huyet": 5, "tien_thao": 3, "cuu_khieu": 2, "yeu_dan": 5 }, "keep": 1 }
+    "tien_dan": { "rarity": "thien", "level": 9, "minutes": 720, "chance": 0.3, "count": 1, "items": { "long_huyet": 5, "tien_thao": 3, "cuu_khieu": 2, "yeu_dan": 5 }, "keep": 1 },
+    "linh_mach_dan": { "worldLevel": 2, "rarity": "pham", "level": 2, "minutes": 35, "chance": 0.72, "count": 1, "items": { "linh_mach_tinh_sa": 2, "huyet_sam": 2 }, "keep": 2 },
+    "dia_linh_dan": { "worldLevel": 4, "rarity": "linh", "level": 3, "minutes": 70, "chance": 0.65, "count": 1, "items": { "dia_linh_ngoc": 2, "dia_mach": 1, "huyet_sam": 2 }, "keep": 2 },
+    "thien_minh_dan": { "worldLevel": 6, "rarity": "linh", "level": 5, "minutes": 120, "chance": 0.55, "count": 1, "items": { "thien_dia_tinh": 2, "tu_chi": 2, "long_huyet": 1 }, "keep": 1 },
+    "tien_nguyen_dan": { "worldLevel": 8, "rarity": "dia", "level": 7, "minutes": 240, "chance": 0.48, "count": 1, "items": { "tien_mach_nguyen_tinh": 2, "thien_tinh": 1, "long_huyet": 2 }, "keep": 1 },
+    "dao_van_dan": { "worldLevel": 10, "rarity": "thien", "level": 8, "minutes": 360, "chance": 0.4, "count": 1, "items": { "dao_van_tinh": 2, "tien_thao": 1, "cuu_khieu": 1 }, "keep": 1 },
+    "hon_don_nguyen_dan": { "worldLevel": 15, "rarity": "thien", "level": 9, "minutes": 540, "chance": 0.35, "count": 1, "items": { "hon_don_nguyen_tinh": 2, "tien_thao": 2, "hon_nguyen_dich": 1 }, "keep": 1 }
   }
 }

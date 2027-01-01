@@ -1,7 +1,7 @@
 import { config } from '../config.js';
 import { mention, number, percent, time } from '../format.js';
 import { itemLabel } from '../rules/items.js';
-import { REALMS, realmName } from '../rules/realms.js';
+import { REALMS, STATS, realmName } from '../rules/realms.js';
 import { techniqueLabel } from '../rules/techniques.js';
 import { lootText, prize } from './loot.js';
 
@@ -34,6 +34,10 @@ export function createReport({ channels, heaven, fortune }) {
       return `${start}phát hiện **🧭 Manh mối** về **${itemLabel(item)}**: ${clue}.`;
     }
     if (find.master) return `🧙 ${mention(userId)} gặp **${find.master}** chỉ điểm, ngộ ra **${number(find.grant.amount)} linh khí**!`;
+    if (find.stat) {
+      const { stat, amount, promotion } = find.stat;
+      return `${start}được thiên địa tôi luyện: ${STATS[stat].emoji} **+${amount} ${STATS[stat].name} vĩnh viễn**!${promotion ? ` ✨ Lên **cấp ${promotion.level} – ${promotion.name}**${promotion.unlocked.length ? `, mở nội tại **${promotion.unlocked.join(', ')}**` : ''}!` : ''}`;
+    }
     if (find.items.length) return `${start}nhặt được **${find.items.map(lootText).join('**, **')}**!`;
     return `${start}nhặt được **${prize(find)}**!`;
   }

@@ -2,7 +2,7 @@
   "moTa": "Ngũ hành và chỉ số nhân vật.",
   "chuThich": {
     "elements": "Thứ tự là vị trí bit trong cơ sở dữ liệu, không được đổi. beats: hệ bị khắc",
-    "stats": "Chỉ số cộng bằng điểm tiềm năng, trừ chỉ số có pillOnly chỉ tăng nhờ đan. Khóa là tên cột trong cơ sở dữ liệu, không được đổi",
+    "stats": "Chỉ số cộng bằng điểm tiềm năng, trừ chỉ số có pillOnly không cộng bằng tiềm năng. Cả bốn có thể tăng nhờ cơ duyên và thưởng thế giới. Khóa là tên cột trong cơ sở dữ liệu, không được đổi",
     "settings": "Tác dụng của mỗi điểm chỉ số",
     "settings.speed": "Ngộ tính (nhắn tin), Căn cốt (voice): phần linh khí thêm",
     "settings.learn": "Ngộ tính: phần thuần thục công pháp, kỹ năng, kinh nghiệm luyện đan và luyện khí thêm",

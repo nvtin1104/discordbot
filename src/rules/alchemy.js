@@ -50,9 +50,9 @@ const skilled = (recipe, level, mastery, perLevel, perMastery) =>
   Math.max(0, level - FORMULAS[recipe].level) * perLevel + (mastery - 1) * perMastery;
 
 /** Tỉ lệ thành công. */
-export function brewChance(recipe, level, mastery) {
+export function brewChance(recipe, level, mastery, attributeChance = 0) {
   const { levelChance, masteryChance, maxChance } = config.alchemy;
-  return Math.min(FORMULAS[recipe].chance + skilled(recipe, level, mastery, levelChance, masteryChance), maxChance);
+  return Math.min(FORMULAS[recipe].chance + skilled(recipe, level, mastery, levelChance, masteryChance) + attributeChance, maxChance);
 }
 /** Tỉ lệ ra thêm 1 viên khi thành công. */
 export function bonusChance(recipe, level, mastery) {

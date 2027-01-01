@@ -63,6 +63,9 @@ test('voice: bỏ bot và kênh AFK, một mình hoặc tắt tiếng được m
   join('e', 'afk'); join('f', 'afk');
   const expected = [['a', 1, true, false], ['b', 1, false, true], ['c', 0.5, false, false], ['d', 0.5, false, false]];
   assert.deepEqual(idlePeople(guild).map(({ id, rate, talk, live }) => [id, rate, talk, live]), expected);
+  assert.deepEqual(idlePeople(guild).map(({ id, room, roomPeers }) => [id, room, roomPeers]), [
+    ['a', '1', 2], ['b', '1', 2], ['c', undefined, 1], ['d', '2', 1],
+  ]);
   const calls = [];
   await tickVoice({ idled: async (...args) => calls.push(args) }, [guild]);
   assert.deepEqual(calls, [['g', idlePeople(guild)]]);

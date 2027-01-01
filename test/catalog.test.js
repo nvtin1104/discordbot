@@ -9,6 +9,7 @@ import { GEAR_GRADES, LURES, SLOTS, STARTER, capacityOf, gearCost, pieceBonus, p
 import { FORMULAS, RARITIES, bonusChance, brewChance, brewGrades } from '../src/rules/alchemy.js';
 import { BLUEPRINTS, COMMON_BLUEPRINTS, forgeBoost, forgeChance, forgeGrades, isTool, planOf } from '../src/rules/forge.js';
 import { WEAPONS, WEAPON_CLASSES, spiritPool, weaponBonus } from '../src/rules/weapons.js';
+import { FLYING_SWORDS, FLYING_SWORD_ELEMENTS, FLYING_SWORD_RANKS, HIDDEN_STATS, flyingSwordBonus, hiddenPool } from '../src/rules/flying-swords.js';
 import { dealPrice } from '../src/store/market.js';
 import { AUCTION, MERCHANT } from '../src/rules/market.js';
 import { BUFFS, FOUND_GRADES, ITEMS, PILL_GRADES, isItem, pillFor, pillKey, pillRange, pillRealmRate, pillShare } from '../src/rules/items.js';
@@ -21,7 +22,7 @@ import { POWERS, POWER_RANKS, POWER_TYPES, focusOf, powerBonus, powerText } from
 import { MIND, RENOWN, mindOf, renownOf } from '../src/rules/renown.js';
 import { RECIPES } from '../src/rules/roots.js';
 import { SKILLS, SKILL_TYPES, skillAt, skillExpOf, skillLevel } from '../src/rules/skills.js';
-import { WORLD_LEVELS, worldInfo } from '../src/rules/world.js';
+import { WORLD_LEVELS, worldInfo, worldVein } from '../src/rules/world.js';
 import { fleeChance, willOf } from '../src/rules/journey.js';
 import { craftMs } from '../src/rules/furnace.js';
 import { ELEMENTS, GRADES, TECHNIQUES, bonusOf, expOf, fitOf } from '../src/rules/techniques.js';
@@ -75,7 +76,7 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
   for (const { lure } of Object.values(config.journey.kinds)) assert.ok(LURES.includes(lure), lure);
   for (const kind of Object.keys(config.journey.kinds)) known(kind, BEASTS, 'kinds');
   for (const slot of STARTER) known(slot, SLOTS, 'starter');
-  for (const [slot, { names }] of Object.entries(SLOTS)) if (slot !== 'vu_khi') assert.equal(names.length, GEAR_GRADES.length, slot);
+  for (const [slot, { names }] of Object.entries(SLOTS)) if (slot !== 'vu_khi' && slot !== 'phi_kiem') assert.equal(names.length, GEAR_GRADES.length, slot);
   assert.deepEqual([WORLD_LEVELS[0].qi, WORLD_LEVELS[0].speed], [0, 0]);
   for (const item of Object.keys(worldInfo(WORLD_LEVELS.length + 1).items)) assert.ok(isItem(item), item);
   for (const [index, { name, qi, speed: rate, items }] of WORLD_LEVELS.entries()) {
@@ -134,7 +135,7 @@ test('catalog: các file chỉ tham chiếu tới thứ có thật', () => {
 
 test('đan 9 phẩm: phẩm cao mạnh hơn, chỉ phẩm 1 bán và nhặt theo trọng số', () => {
   const bases = Object.keys(ITEMS).filter((key) => ITEMS[key].grade === 1);
-  assert.equal(bases.length, 18);
+  assert.equal(bases.length, 24);
   // Mọi loại đan đều có đan phương: đan chia phẩm, đan đột phá và các đan dùng được khác. Bùa, nguyên liệu và thư tịch thì không.
   const pills = Object.keys(ITEMS).filter((key) => (ITEMS[key].grade ?? 1) === 1 && /Đan( phẩm 1)?$/.test(ITEMS[key].name) && key !== 'yeu_dan' && !ITEMS[key].use?.insight);
   assert.deepEqual(Object.keys(FORMULAS).sort(), pills.sort());
@@ -215,8 +216,31 @@ test('1.468 vũ khí: tên không trùng, món nào cũng luyện được, cả
   // Khoáng và thiên tài địa bảo nào cũng kiếm được và có chỗ dùng.
   const needed = new Set([...Object.keys(WEAPONS), ...COMMON_BLUEPRINTS.filter(isTool), ...['dai', 'ngoc'].map((slot) => `${slot}@4`)].flatMap((target) => Object.keys(planOf(target).items)));
   for (const item of [...Object.keys(config.journey.ores), 'hoa_lien', 'phuong_vu', 'long_lan', 'nguyet_hoa', 'thai_duong', 'bo_de']) assert.ok(needed.has(item), item);
-  for (const item of needed) assert.ok(item === 'yeu_dan' || [config.journey.ores, config.journey.treasures, config.journey.herbs].some((table) => Object.hasOwn(table, item)), item);
+  for (const item of needed) assert.ok(item === 'yeu_dan' || worldVein(item) || [config.journey.ores, config.journey.treasures, config.journey.herbs].some((table) => Object.hasOwn(table, item)), item);
   for (const [key, { minutes }] of Object.entries(FORMULAS)) assert.ok(minutes > 0, key);
+});
+
+test('136 Phi Kiếm: 6 bậc, 9 thuộc tính, 19 độc bản, 11 chỉ số ẩn, tên không trùng và luyện được', () => {
+  const list = Object.values(FLYING_SWORDS);
+  assert.equal(list.length, 136);
+  assert.equal(new Set(list.map(({ name }) => name)).size, 136);
+  assert.equal(FLYING_SWORD_RANKS.length, 6);
+  assert.equal(FLYING_SWORD_ELEMENTS.length, 9);
+  assert.equal(Object.keys(HIDDEN_STATS).length, 11);
+  assert.ok(Object.hasOwn(FLYING_SWORDS, config.flyingSword.starter));
+  for (const sword of list) {
+    const plan = planOf(sword.key);
+    assert.ok(plan && plan.piece?.slot === 'phi_kiem', sword.key);
+    for (const [item, count] of Object.entries(plan.items)) assert.ok(isItem(item) && count > 0, `${sword.key}: ${item}`);
+    assert.ok(plan.level >= 1 && plan.level <= 9 && plan.minutes > 0 && plan.chance > 0, sword.key);
+    for (const hidden of hiddenPool(sword.key)) assert.ok(Object.hasOwn(HIDDEN_STATS, hidden), `${sword.key}: ${hidden}`);
+  }
+  const row = person();
+  for (let realm = 1; realm < REALMS.length; realm += 1) {
+    const low = flyingSwordBonus(row, { model: `pk_phong_${realm - 1}`, grade: 0, level: 0, durability: 100 });
+    const high = flyingSwordBonus(row, { model: `pk_phong_${realm}`, grade: 0, level: 0, durability: 100 });
+    assert.ok(high.attack > low.attack && high.maxWill > low.maxWill && high.journeyCost > low.journeyCost);
+  }
 });
 
 test('danh vọng, tâm tính: bậc tăng dần, giảm giá không để mua đi bán lại có lời', () => {

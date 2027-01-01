@@ -2,12 +2,18 @@ import type { DiscordJson, Interaction, Message, Reply } from "../src/discord.ts
 import { exports } from "cloudflare:workers";
 import { runInDurableObject } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
+import {
+	clientIdFromToken,
+	handleActivityApi,
+	signSession,
+	verifySession,
+} from "../src/activity.ts";
 import { Bot } from "../src/bot.ts";
 import type { AiInput, RunAi } from "../src/bot.ts";
 import { Rest } from "../src/discord.ts";
 import { importData, isAuthorized } from "../src/import.ts";
 import type { ImportData } from "../src/import.ts";
-import { announceRebirth, resetOnce } from "../src/reset.ts";
+import { announceRebirth, DATA_VERSION, resetOnce } from "../src/reset.ts";
 import { openStore } from "../src/store.ts";
 import { XiDach } from "../src/xidach.ts";
 
@@ -312,8 +318,9 @@ describe("linh khí", () => {
 			expect(qi("203")).toBe(0);
 			await join("201", "80");
 			await bot.tickVoice();
-			expect(qi("101")).toBe(half * 3);
-			expect(qi("201")).toBe(half * 3);
+			const groupTotal = qi("101");
+			expect(groupTotal).toBeGreaterThan(half * 3); // tu luyện chung được thưởng thêm
+			expect(qi("201")).toBe(groupTotal);
 			await bot.dispatch("VOICE_STATE_UPDATE", {
 				guild_id: "1",
 				user_id: "201",
@@ -325,12 +332,12 @@ describe("linh khí", () => {
 				member: { user: { id: "201", username: "201" }, roles: [] },
 			});
 			expect(bot.guilds.get("1")?.idlePeople()).toEqual([
-				{ id: "101", rate: 1, talk: true, live: false },
-				{ id: "201", rate: 1, talk: false, live: true },
+				{ id: "101", rate: 1, talk: true, live: false, room: "80", roomPeers: 2 },
+				{ id: "201", rate: 1, talk: false, live: true, room: "80", roomPeers: 2 },
 			]);
 			await join("201", null);
 			await bot.tickVoice();
-			expect(qi("201")).toBe(half * 3);
+			expect(qi("201")).toBe(groupTotal);
 		});
 	});
 });
@@ -388,6 +395,114 @@ describe("xì dách", () => {
 });
 
 describe("tính năng dùng chung", () => {
+	it("dị tượng chờ Presence người thật và thưởng sự kiện chính cả tu sĩ offline", async () => {
+		await setup("events-presence-stats", async ({ bot, rest, store, storage }) => {
+			const now = Date.now();
+			bot.presenceIntent = true;
+			await bot.dispatch("VOICE_STATE_UPDATE", {
+				guild_id: "1",
+				user_id: "101",
+				channel_id: null,
+				deaf: false,
+				self_deaf: false,
+			});
+			for (const user of ["101", "102"]) {
+				store.getCultivator("1", user);
+			}
+			storage.sql.exec(
+				"UPDATE cultivators SET qi = 100, active_at = ? WHERE guild_id = '1' AND user_id = '101'",
+				now,
+			);
+			storage.sql.exec("UPDATE cultivators SET qi = 100 WHERE guild_id = '1' AND user_id = '102'");
+			storage.sql.exec(
+				"INSERT INTO worlds (guild_id, qi, rewarded) VALUES ('1', 200, 1) ON CONFLICT DO UPDATE SET qi = excluded.qi",
+			);
+			store.setOption("1", "next_heaven", now);
+			store.setOption("1", "next_omen_kind", "linh_trieu");
+			await bot.features.tick(now);
+			expect(storage.sql.exec("SELECT COUNT(*) AS count FROM omens").one()).toEqual({ count: 0 });
+			await bot.dispatch("PRESENCE_UPDATE", {
+				guild_id: "1",
+				user: { id: "999", bot: true },
+				status: "online",
+			});
+			await bot.features.tick(now + 300_000);
+			expect(storage.sql.exec("SELECT COUNT(*) AS count FROM omens").one()).toEqual({ count: 0 });
+			await bot.dispatch("PRESENCE_UPDATE", { guild_id: "1", user: { id: "101" }, status: "idle" });
+			await bot.features.tick(now + 600_000);
+			expect(storage.sql.exec("SELECT kind FROM omens WHERE guild_id = '1'").one()).toEqual({
+				kind: "linh_trieu",
+			});
+			await bot.dispatch("PRESENCE_UPDATE", {
+				guild_id: "1",
+				user: { id: "101" },
+				status: "offline",
+			});
+			// Sự kiện nhóm đã hoàn tất vẫn phát quà cho người vắng mặt.
+			storage.sql.exec(
+				"INSERT INTO world_events (id, guild_id, channel_id, points, expires_at) VALUES ('test-stat', '1', '10', 10, ?)",
+				now + 600_001,
+			);
+			storage.sql.exec("INSERT INTO event_members VALUES ('test-stat', '101')");
+			await bot.features.tick(now + 600_001);
+			expect(
+				storage.sql
+					.exec("SELECT khi_van FROM cultivators WHERE guild_id = '1' AND user_id = '102'")
+					.one(),
+			).toEqual({ khi_van: 1 });
+			expect(rest.sent.some((entry) => text(entry).includes("Khí vận vĩnh viễn"))).toBe(true);
+			expect(
+				storage.sql.exec("SELECT scope FROM stat_reward_days WHERE guild_id = '1'").one(),
+			).toEqual({ scope: "world:khi_van" });
+		});
+	});
+
+	it("linh mạch: khai thác và cộng hưởng không nhận trùng trên Durable Object", async () => {
+		await setup("world-veins", async ({ bot, rest, run, store, storage }) => {
+			storage.sql.exec(
+				"INSERT INTO worlds (guild_id, qi, rewarded) VALUES ('1', 1500000, 2) ON CONFLICT DO UPDATE SET qi = excluded.qi, rewarded = 2",
+			);
+			for (const user of ["101", "102", "201"]) {
+				store.getCultivator("1", user);
+				storage.sql.exec(
+					"UPDATE cultivators SET active_at = ? WHERE guild_id = '1' AND user_id = ?",
+					Date.now(),
+					user,
+				);
+			}
+			const press = async (user: string, action: string, values?: Array<string>) => {
+				await bot.dispatch("INTERACTION_CREATE", {
+					id: `vein-${++counter}`,
+					application_id: "7",
+					token: "p",
+					type: 3,
+					guild_id: "1",
+					channel_id: "10",
+					member: { user: { id: user, username: user }, roles: [], permissions: "0" },
+					data: { custom_id: `thegioi:${action}`, values },
+				});
+				return text(rest.last);
+			};
+			expect(await run("101", "thegioi")).toContain("thegioi:mach");
+			expect(await press("101", "mach")).toContain("thegioi:harvest");
+			for (const user of ["101", "102", "201"]) {
+				expect(await press(user, "harvest", ["linh_mach_tinh_sa"])).toContain("Đã khai thác");
+			}
+			expect(await press("101", "bonus")).toContain("Đã nhận cộng hưởng");
+			expect(await press("101", "bonus")).toContain("đã nhận phần này");
+			expect(
+				storage.sql
+					.exec(
+						"SELECT count FROM inventory WHERE guild_id = '1' AND user_id = '101' AND item = 'linh_mach_tinh_sa'",
+					)
+					.one(),
+			).toEqual({ count: 4 });
+			expect(storage.sql.exec("SELECT COUNT(*) AS count FROM world_harvests").one()).toEqual({
+				count: 3,
+			});
+		});
+	});
+
 	it("chào thành viên mới một lần, theo intent hoặc tin nhắn hệ thống", async () => {
 		await setup("welcome", async ({ bot, rest, store }) => {
 			const user = { id: "300", username: "moi" };
@@ -444,6 +559,18 @@ describe("tính năng dùng chung", () => {
 });
 
 describe("reset dữ liệu", () => {
+	it("giữ dữ liệu nếu version cũ hoặc mất marker mà không duyệt reset", async () => {
+		await setup("reset-safe", async ({ storage, store }) => {
+			store.adjust("1", "101", 500);
+			storage.kv.delete("dataVersion");
+			expect(resetOnce(storage)).toBe(false);
+			expect(store.getMember("1", "101").points).toBe(500);
+			expect(storage.kv.get("dataVersion")).toBe(DATA_VERSION);
+			storage.kv.put("dataVersion", DATA_VERSION - 1);
+			expect(resetOnce(storage, DATA_VERSION + 1)).toBe(false);
+			expect(store.getMember("1", "101").points).toBe(500);
+		});
+	});
 	it("xóa sạch người chơi đúng một lần, giữ cài đặt kênh và bộ đếm đăng nhập, báo thế giới hủy diệt", async () => {
 		await setup("reset", async ({ storage, store }) => {
 			expect(resetOnce(storage)).toBe(false); // đã chạy khi bot khởi động
@@ -455,7 +582,7 @@ describe("reset dữ liệu", () => {
 			storage.kv.put("logins", { day: "x", count: 3 });
 			storage.kv.put("hand:1", {});
 			storage.kv.delete("dataVersion");
-			expect(resetOnce(storage)).toBe(true);
+			expect(resetOnce(storage, DATA_VERSION)).toBe(true);
 			const fresh = openStore(storage);
 			expect(fresh.getMember("1", "101").points).toBe(0);
 			expect(fresh.getChannel("1")).toBe("10");
@@ -487,6 +614,20 @@ describe("reset dữ liệu", () => {
 });
 
 describe("nhập dữ liệu", () => {
+	it("rollback toàn bộ khi một dòng dữ liệu nhập không hợp lệ", async () => {
+		await setup("import-rollback", async ({ storage, store }) => {
+			fresh(storage);
+			const data: ImportData = {
+				members: [{ guild_id: "1", user_id: "5", points: 100 }],
+				settings: [],
+				level_roles: [],
+				inventory: [{ guild_id: "1", user_id: "5", item: "tu_khi", count: -1 }],
+			};
+			expect(() => importData(storage, data)).toThrow();
+			expect(store.getMember("1", "5").points).toBe(0);
+			expect(storage.sql.exec("SELECT COUNT(*) AS count FROM members").one()).toEqual({ count: 0 });
+		});
+	});
 	it("chỉ nhập khi chưa có thành viên", async () => {
 		await setup("import", async ({ storage, store }) => {
 			fresh(storage);
@@ -499,7 +640,16 @@ describe("nhập dữ liệu", () => {
 				realm_roles: [{ guild_id: "1", realm: 2, role_id: "51" }],
 				cultivators: [
 					{ guild_id: "1", user_id: "5", realm: 1, qi: 1000, root: 0 },
-					{ guild_id: "1", user_id: "6", realm: 1, qi: 1000, root: 0, technique: "kim_1" },
+					{
+						guild_id: "1",
+						user_id: "6",
+						realm: 1,
+						qi: 1000,
+						root: 0,
+						technique: "kim_1",
+						will_bonus: 8,
+						brew_count: 5,
+					},
 				],
 				gear: [
 					{ id: 1, guild_id: "1", user_id: "6", slot: "ao", grade: 0, durability: 30, worn: 0 },
@@ -507,8 +657,38 @@ describe("nhập dữ liệu", () => {
 				techniques: [{ guild_id: "1", user_id: "6", technique: "kim_1", exp: 70 }],
 				skills: [{ guild_id: "1", user_id: "6", skill: "kim_1", exp: 5 }],
 				loadouts: [{ guild_id: "1", user_id: "6", element: "kim", slot: 1, skill: "kim_1" }],
-				npcs: [{ id: 7, guild_id: "1", name: "Lý Vô Cực", gioi_tinh: 1, tinh_cach: 1, tinh_cach_phu: 2 }],
-				npc_bonds: [{ guild_id: "1", npc_id: 7, user_id: "6", points: 90 }],
+				formulas: [{ guild_id: "1", user_id: "6", formula: "truc_co", exp: 90, successes: 2 }],
+				worlds: [{ guild_id: "1", qi: 999, rewarded: 1 }],
+				world_harvests: [
+					{ guild_id: "1", user_id: "5", day: "2026-12-28", item: "linh_mach_tinh_sa", bonus: 1 },
+				],
+				stat_reward_days: [{ guild_id: "1", scope: "world:ngo_tinh", day: "2026-12-28" }],
+				npcs: [
+					{
+						id: 7,
+						guild_id: "1",
+						name: "Lý Vô Cực",
+						gioi_tinh: 1,
+						tinh_cach: 1,
+						tinh_cach_phu: 2,
+						race: "yeu",
+					},
+				],
+				npc_bonds: [
+					{
+						guild_id: "1",
+						npc_id: 7,
+						user_id: "6",
+						points: 90,
+						affection: 0,
+						grudge: 12,
+						nhan_duyen: 5,
+					},
+					{ guild_id: "1", npc_id: 7, user_id: "5", points: 20 },
+				],
+				user_bonds: [
+					{ guild_id: "1", first: "5", second: "6", points: 18, affection: 3, grudge: -1 },
+				],
 			};
 			expect(importData(storage, data)).toMatch(/Đã nhập 1/);
 			expect(store.getMember("1", "5").points).toBe(100);
@@ -525,6 +705,41 @@ describe("nhập dữ liệu", () => {
 			expect(store.getChannel("1")).toBe("10");
 			expect(store.getRealmRoles("1")).toHaveLength(1);
 			expect(store.npcInfo("1", "6", 7, Date.now())?.bond.points).toBe(90);
+			expect(
+				storage.sql
+					.exec("SELECT will_bonus, brew_count FROM cultivators WHERE user_id = '6'")
+					.one(),
+			).toEqual({ will_bonus: 8, brew_count: 5 });
+			expect(storage.sql.exec("SELECT race FROM npcs WHERE id = 7").one()).toEqual({ race: "yeu" });
+			expect(
+				storage.sql
+					.exec(
+						"SELECT affection, grudge, nhan_duyen FROM npc_bonds WHERE npc_id = 7 AND user_id = '6'",
+					)
+					.one(),
+			).toEqual({ affection: 0, grudge: 12, nhan_duyen: 5 });
+			expect(
+				storage.sql
+					.exec("SELECT affection FROM npc_bonds WHERE npc_id = 7 AND user_id = '5'")
+					.one(),
+			).toEqual({ affection: 20 });
+			expect(storage.sql.exec("SELECT affection, grudge FROM user_bonds").one()).toEqual({
+				affection: 3,
+				grudge: 0,
+			});
+			expect(
+				storage.sql.exec("SELECT exp, successes FROM formulas WHERE user_id = '6'").one(),
+			).toEqual({ exp: 90, successes: 2 });
+			expect(storage.sql.exec("SELECT qi FROM worlds WHERE guild_id = '1'").one()).toEqual({
+				qi: 999,
+			});
+			expect(
+				storage.sql.exec("SELECT day, item, bonus FROM world_harvests WHERE user_id = '5'").one(),
+			).toEqual({ day: "2026-12-28", item: "linh_mach_tinh_sa", bonus: 1 });
+			expect(storage.sql.exec("SELECT scope, day FROM stat_reward_days").one()).toEqual({
+				scope: "world:ngo_tinh",
+				day: "2026-12-28",
+			});
 			expect(store.npcs("1")).toHaveLength(12); // bổ sung cho đủ số
 			expect(importData(storage, data)).toMatch(/Không nhập/);
 			await Promise.resolve();
@@ -543,7 +758,9 @@ const fakeAi = (inputs: Array<AiInput>): RunAi => {
 	const call = { function: { name: "doi_cai_dat", arguments: args } };
 	return (_model, input) => {
 		inputs.push(input);
-		const answer = JSON.stringify(input.tools).includes("doi_cai_dat") ? { tool_calls: [call] } : { content: "Chào đạo hữu" };
+		const answer = JSON.stringify(input.tools).includes("doi_cai_dat")
+			? { tool_calls: [call] }
+			: { content: "Chào đạo hữu" };
 		return Promise.resolve({
 			choices: [{ message: answer }],
 			usage: { prompt_tokens: 10, completion_tokens: 10 },
@@ -630,5 +847,113 @@ describe("trợ lý AI", () => {
 			undefined,
 			fakeAi(inputs),
 		);
+	});
+});
+
+describe("Discord Activity API", () => {
+	it("ký và xác thực session token HMAC-SHA256, tách được clientId từ token", async () => {
+		const token = await signSession(
+			{
+				userId: "42",
+				guildId: "g-act",
+				username: "Thanh Vân",
+				avatar: null,
+				exp: Date.now() + 60_000,
+			},
+			"test-secret",
+		);
+		const verified = await verifySession(token, "test-secret");
+		expect(verified?.userId).toBe("42");
+		expect(verified?.username).toBe("Thanh Vân");
+		expect(await verifySession(`${token}x`, "test-secret")).toBeNull();
+		expect(await verifySession(token, "wrong-secret")).toBeNull();
+		expect(clientIdFromToken(`${btoa("123456789012345678")}.abc.xyz`)).toBe("123456789012345678");
+	});
+
+	it("phục vụ /api/activity/config, chế độ demo và state/action có xác thực trên Durable Object", async () => {
+		const stub = exports.DiscordBot.getByName("activity-test");
+		const env = {
+			DISCORD_TOKEN: `${btoa("987654321098765432")}.x.y`,
+			DISCORD_CLIENT_SECRET: "secret-1",
+		};
+
+		const cfgRes = await handleActivityApi(
+			new Request("https://act.test/api/activity/config"),
+			env,
+			stub,
+		);
+		expect(cfgRes.status).toBe(200);
+		const cfg = await cfgRes.json<{ clientId: string; oauthEnabled: boolean }>();
+		expect(cfg.clientId).toBe("987654321098765432");
+		expect(cfg.oauthEnabled).toBe(true);
+
+		const demoRes = await handleActivityApi(
+			new Request("https://act.test/api/activity/state?demo=1"),
+			env,
+			stub,
+		);
+		expect(demoRes.status).toBe(200);
+		const demo = await demoRes.json<{ mode: string; world: { veins: Array<unknown> } }>();
+		expect(demo.mode).toBe("demo");
+		expect(demo.world.veins.length).toBe(6);
+
+		const sessionToken = await signSession(
+			{
+				userId: "u-act",
+				guildId: "g-act",
+				username: "Đạo Hữu Test",
+				avatar: null,
+				exp: Date.now() + 60_000,
+			},
+			env.DISCORD_CLIENT_SECRET,
+		);
+		const liveRes = await handleActivityApi(
+			new Request("https://act.test/api/activity/state?guild_id=g-act", {
+				headers: { Authorization: `Bearer ${sessionToken}` },
+			}),
+			env,
+			stub,
+		);
+		expect(liveRes.status).toBe(200);
+		const live = await liveRes.json<{
+			mode: string;
+			user: { name: string };
+			cultivator: { attributes: Array<unknown>; equipmentSlots: Array<unknown> };
+			world: { veins: Array<unknown> };
+		}>();
+		expect(live.mode).toBe("live");
+		expect(live.user.name).toBe("Đạo Hữu Test");
+		expect(live.cultivator.attributes.length).toBe(4);
+		expect(live.cultivator.equipmentSlots.length).toBe(9);
+		expect(live.world.veins.length).toBe(6);
+		const wrongGuild = await handleActivityApi(
+			new Request("https://act.test/api/activity/action", {
+				method: "POST",
+				headers: { Authorization: `Bearer ${sessionToken}` },
+				body: JSON.stringify({
+					guildId: "another",
+					action: "join_secret_realm",
+					payload: { eventId: "a" },
+				}),
+			}),
+			env,
+			stub,
+		);
+		expect(wrongGuild.status).toBe(403);
+
+		const unauthAct = await handleActivityApi(
+			new Request("https://act.test/api/activity/action", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					guildId: "g-act",
+					action: "raise_stat",
+					payload: { stat: "can_cot" },
+				}),
+			}),
+			env,
+			stub,
+		);
+		expect(unauthAct.status).toBe(401);
 	});
 });

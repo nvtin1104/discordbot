@@ -19,7 +19,7 @@ export function createCultivation({ store, syncRoles, report, tell, journey, alc
     async idled(guildId, people, now) {
       const rooms = new Map();
       for (const person of people) {
-        if (!person.room) continue;
+        if (!person.room || person.roomPeers === 1) continue;
         if (!rooms.has(person.room)) rooms.set(person.room, []);
         rooms.get(person.room).push(person.id);
       }

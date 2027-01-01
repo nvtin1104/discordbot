@@ -40,6 +40,7 @@ export type VoiceState = {
 	self_video?: boolean;
 	member?: Member;
 };
+export type Presence = { guild_id?: string; user: { id: string; bot?: boolean }; status: string };
 export type GuildCreate = {
 	id: string;
 	name: string;
@@ -49,6 +50,7 @@ export type GuildCreate = {
 	channels: Array<Channel>;
 	members: Array<Member>;
 	voice_states: Array<VoiceState>;
+	presences?: Array<Presence>;
 	unavailable?: boolean;
 };
 export type Message = {

@@ -73,9 +73,11 @@ export function createEvents({ store, api, channels, heaven, fortune, report, te
       mentor: `${event.hostNpc ? `${npcName(event.hostNpc)} mở đàn giảng đạo, người càng thân càng dễ ngộ.` : 'Một vị đại năng dừng chân giảng đạo.'} Ngộ ra được thì nhận khoảng **${number(event.qi)} linh khí**${qiNote}.`,
     }[event.kind];
     const allies = event.allyNpcs?.length ? `\n🤝 ${event.allyNpcs.map(npcName).join(', ')} cũng tham gia, tăng ${percent(event.allyNpcs.length * NPC.allies.bonus)} sức cả nhóm và không chia thưởng.` : '';
+    const statPrize = STATS[config.world.statRewards[event.kind]];
+    const globalPrize = statPrize ? `\n${statPrize.emoji} Thành công sẽ ban **+1 ${statPrize.name} vĩnh viễn** cho mọi tu sĩ của máy chủ (mỗi chỉ số một lần/ngày, kể cả offline).` : '';
     const joined = members.length ? `\n\nĐã tham gia (${members.length}): ${listed(members.map(mention)).join(', ')}` : '';
     return {
-      embeds: [{ color: COLOR, title: `${title} xuất hiện`, description: `${body}${odds}${allies}\nAi hoạt động từ ${durationText(config.world.activeMs)} trước đến khi kết thúc đều **tự động tham gia**. Kết thúc ${time(event.expiresAt)}.${joined}` }],
+      embeds: [{ color: COLOR, title: `${title} xuất hiện`, description: `${body}${odds}${allies}${globalPrize}\nAi hoạt động từ ${durationText(config.world.activeMs)} trước đến khi kết thúc đều **tự động tham gia**. Kết thúc ${time(event.expiresAt)}.${joined}` }],
       components: [row(button(`drop:join:${event.id}`, action, style))],
     };
   }
@@ -86,7 +88,7 @@ export function createEvents({ store, api, channels, heaven, fortune, report, te
   }
 
   /** Kết quả của một sự kiện nhóm đã chốt. */
-  function resultEmbed({ event, empty, rate, win, shares = [], victims = [], fails = [] }) {
+  function resultEmbed({ event, empty, rate, win, shares = [], victims = [], fails = [], worldStat }) {
     const { title } = EVENT_TEXT[event.kind];
     const lines = [];
     if (empty) {
@@ -104,6 +106,12 @@ export function createEvents({ store, api, channels, heaven, fortune, report, te
       lines.push(`✅ **${shares.length}** người thành công, 💥 **${fails.length}** người thất bại.`);
     } else {
       lines.push(win ? '⚔️ Đã đẩy lùi yêu thú!' : '💥 Thất thủ, người tham chiến bị thương.');
+    }
+    if (worldStat) {
+      const stat = STATS[worldStat.stat];
+      lines.push(`${stat.emoji} Thiên đạo ban **+${worldStat.amount} ${stat.name} vĩnh viễn** cho **${number(worldStat.people)} tu sĩ toàn máy chủ**, kể cả offline.`);
+    } else if (!empty && shares.length && (event.kind !== 'secretRealm' || rate >= 1)) {
+      lines.push('Thưởng chỉ số toàn máy chủ của loại này đã được nhận hôm nay (hoặc chưa có tu sĩ đủ điều kiện).');
     }
     const shareLines = shares.map(({ userId, points, qi, items, offer }) => {
       const parts = [
@@ -143,7 +151,7 @@ export function createEvents({ store, api, channels, heaven, fortune, report, te
       await sendEvent(guildId, channelId, data).catch((failure) => console.error('Không báo được kết quả sự kiện:', failure));
     }
     const { title, description } = data.embeds[0];
-    await heaven.note(guildId, null, `${title}: ${description.split('\n')[0]}`, channelId);
+    await heaven.note(guildId, null, `${title}: ${description.split('\n')[0]}${result.worldStat ? ` · +${result.worldStat.amount} ${STATS[result.worldStat.stat].name} cho ${number(result.worldStat.people)} tu sĩ` : ''}`, channelId);
     for (const { userId, grant, offer } of result.shares ?? []) {
       await fortune.announce(guildId, userId, offer, channelId);
       if (grant) await report(guildId, userId, grant, channelId).catch((error) => console.error('Không báo được lên tầng:', error));

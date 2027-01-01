@@ -1,7 +1,9 @@
-import { ARMOR, coCultivateBonus, fleeChance, tired, willOf } from '../rules/journey.js';
+import { ARMOR, coCultivateBonus, fleeChance, journeyCost, tired, willOf } from '../rules/journey.js';
+import { attributeBonus, extraLootChance, maxAttributeBonus, reducedWillLoss } from '../rules/attributes.js';
 import { fight, monster } from '../rules/combat.js';
 import { config } from '../config.js';
-import { LURES, SLOTS } from '../rules/gear.js';
+import { LURES, SLOTS, flyingSwordEffect } from '../rules/gear.js';
+import { FLYING_SWORD_ELEMENTS, flyingSwordKey } from '../rules/flying-swords.js';
 import { ITEMS, PILL_GRADES, coreKey, oreKey, oreWeights, pillFor, pillKey } from '../rules/items.js';
 import { BOND } from '../rules/npc.js';
 import { dread, outcomesFor } from '../rules/personality.js';
@@ -13,7 +15,7 @@ const BOMB = 'phich_lich';
 
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivation/index.js. */
 export function createJourney(tools) {
-  const { transaction, ensure, addPoints, random, between, pick, read, update, takeItem, countItem, resetDay } = tools;
+  const { sql, transaction, ensure, addPoints, random, between, pick, read, update, takeItem, countItem, resetDay } = tools;
   const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind, npcs, tryFortune } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
   /** Tự ăn Hồi Lực Đan khi tinh lực không đủ đi lịch luyện (nếu có trong túi và chưa quá giới hạn ngày). */
@@ -56,14 +58,19 @@ export function createJourney(tools) {
 
   const tire = (row, amount, now) => update(row, tired(row, amount, now));
   const any = (list) => list[Math.floor(random() * list.length)];
-  /** Một món ngẫu nhiên. Vũ khí thì vừa với cảnh giới hiện tại hoặc thấp hơn một bậc, không có món độc bản. */
+  /** Một món ngẫu nhiên. Vũ khí và phi kiếm thì vừa với cảnh giới hiện tại hoặc thấp hơn một bậc, không có món độc bản. */
   function findGear(row, grades) {
     const slot = any(Object.keys(SLOTS));
     const grade = pick(grades.map((weight, index) => [index, weight]));
+    if (slot === 'phi_kiem') {
+      const realm = between(Math.max(0, row.realm - 1), row.realm);
+      return gear.gain(row, gear.mint(flyingSwordKey(any(FLYING_SWORD_ELEMENTS), realm), grade));
+    }
     if (slot !== 'vu_khi') return gear.gain(row, { slot, grade });
     const realm = between(Math.max(0, row.realm - 1), row.realm);
     return gear.gain(row, gear.mint(weaponKey(any(Object.keys(WEAPON_TYPES)), any(WEAPON_ELEMENTS), realm), grade));
   }
+  const lootChance = (row, base) => Math.min(1, extraLootChance(row, base) * (1 + flyingSwordEffect(row, 'lootChance') + flyingSwordEffect(row, 'luck')));
   /** Bốc một nguyên liệu theo bảng { khóa: { weight, realm, min, max } }, cảnh giới càng cao càng dễ gặp loại hiếm và khoáng phẩm chất tốt. */
   function gather(row, table) {
     const base = pick(Object.entries(table).map(([key, { weight, realm }]) => [key, weight + realm * row.realm]));
@@ -87,7 +94,8 @@ export function createJourney(tools) {
     gear.nurture(row, win);
     const result = { kind, me, enemy, left, rounds, win, used: used[0], bombed };
     if (!win) {
-      tire(row, lostWill, now);
+      result.lostWill = Math.min(willOf(row, now).now, reducedWillLoss(row, lostWill));
+      tire(row, result.lostWill, now);
       addMind(row, config.mind.lost);
       result.broken = [...gear.wear(row, ARMOR, gearWearLost), ...gear.wear(row, ['nhan', 'tui'], 1)];
       return result;
@@ -97,17 +105,17 @@ export function createJourney(tools) {
     const points = Math.round(between(prize.minPoints, prize.maxPoints) * (1 + row.realm * config.find.realmBonus));
     addPoints(...owner(row), points, `Hạ ${enemy.name}`);
     const loot = [];
-    if (random() < prize.chance) {
+    if (random() < lootChance(row, prize.chance)) {
       for (let i = 0; i < prize.cores; i += 1) {
         const coreRealm = kind === 'boss' && i === 0 && random() < 0.5 ? row.realm + 1 : row.realm;
         loot.push(receive(row, coreKey(coreRealm), now));
       }
     }
-    if (kind === 'boss' && random() < config.journey.bossBook) loot.push(receive(row, 'ngoc_gian', now));
-    if (kind === 'boss' && random() < config.root.bossChance) loot.push(receive(row, rollExotic(), now));
+    if (kind === 'boss' && random() < lootChance(row, config.journey.bossBook)) loot.push(receive(row, 'ngoc_gian', now));
+    if (kind === 'boss' && random() < lootChance(row, config.root.bossChance)) loot.push(receive(row, rollExotic(), now));
     const treasure = config.journey.treasureChance[kind];
-    if (treasure && random() < treasure) loot.push(receive(row, rollTreasure(), now));
-    const found = random() < prize.gear ? findGear(row, prize.grades) : null;
+    if (treasure && random() < lootChance(row, treasure)) loot.push(receive(row, rollTreasure(), now));
+    const found = random() < lootChance(row, prize.gear) ? findGear(row, prize.grades) : null;
     return { ...result, points, loot, gear: found, grant: grant(row, Math.round(prize.qi * gainRate(row, now))) };
   }
 
@@ -133,7 +141,7 @@ export function createJourney(tools) {
     /** Mỏ khoáng: khoáng thạch để luyện khí, thỉnh thoảng có khí phổ tiền nhân để lại. */
     ore(row) {
       const ore = gather(row, config.journey.ores);
-      return { ore, ...(random() < config.journey.blueprintChance && { learned: readBlueprint(row) }) };
+      return { ore, ...(random() < lootChance(row, config.journey.blueprintChance) && { learned: readBlueprint(row) }) };
     },
     recipe: (row) => ({ learned: readFormula(row) }),
     merchant: (row, now) => ({ deal: market.meet(row, now) }),
@@ -160,19 +168,21 @@ export function createJourney(tools) {
   /** Đi một chuyến, có thể gặp NPC (event 'npc', xem npcs.js) nếu không đi cùng ai: { event, lured?, will, coCultivate?, ... }, hoặc null nếu không đủ tinh lực. Đang lắp đan dụ yêu thì tự đốt 1 viên. */
   function travel(row, now, { roomPeers = 1 } = {}) {
     let recoveredPill = null;
-    if (willOf(row, now).now < config.journey.cost) {
+    const cost = journeyCost(row);
+    if (willOf(row, now).now < cost) {
       recoveredPill = autoRecoverWill(row, now);
-      if (willOf(row, now).now < config.journey.cost) return null;
+      if (willOf(row, now).now < cost) return null;
     }
     const co = coCultivateBonus(roomPeers);
     row.partyBonus = co.combat;
-    tire(row, config.journey.cost, now);
+    tire(row, cost, now);
     row.companion = npcs.companionOf(row);
     const met = row.lure_count || row.companion ? null : npcs.meet(row, now);
     if (met) {
       const bonusQi = co.reward && met.grant ? grant(row, Math.round(met.grant.amount * co.reward)) : null;
       return {
         event: 'npc',
+        cost,
         ...met,
         ...(bonusQi && { grant: { ...met.grant, amount: met.grant.amount + bonusQi.amount, after: bonusQi.after, reward: met.grant.reward + bonusQi.reward } }),
         ...(co.peers >= 2 && { coCultivate: { peers: co.peers, combatBonus: co.combat, rewardBonus: co.reward, recoveredPill } }),
@@ -224,7 +234,7 @@ export function createJourney(tools) {
     const coCultivate = co.peers >= 2 || recoveredPill
       ? { peers: co.peers, combatBonus: co.combat, rewardBonus: co.reward, fortuneOffer, willGained, recoveredPill }
       : undefined;
-    return { event, lured, ...result, ...(coCultivate && { coCultivate }), companion: row.companion, will: willOf(row, now) };
+    return { event, lured, ...result, cost, ...(coCultivate && { coCultivate }), companion: row.companion, will: willOf(row, now) };
   }
   const start = (guildId, userId) => {
     ensure(guildId, userId);
@@ -239,7 +249,13 @@ export function createJourney(tools) {
       /** Có thể tự đi một chuyến khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không đi, ví dụ khi đang canh lò. */
       wander: (guildId, userId, source, now, options = {}) =>
         transaction(() => {
-          if (random() >= config.journey.chance[source]) return null;
+          const roll = random();
+          const base = config.journey.chance[source];
+          if (roll >= base * (1 + maxAttributeBonus('autoJourney'))) return null;
+          if (roll >= base) {
+            const stats = sql('SELECT can_cot FROM cultivators WHERE guild_id = ? AND user_id = ?').get(guildId, userId) ?? {};
+            if (roll >= base * (1 + attributeBonus(stats, 'autoJourney'))) return null;
+          }
           const row = start(guildId, userId);
           return sealed(row, now) ? null : travel(row, now, options);
         }),

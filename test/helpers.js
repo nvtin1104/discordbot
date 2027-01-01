@@ -91,7 +91,7 @@ export function make({ autoCheckIn = false } = {}) {
       store.buy(G, user, REALMS[realm + 1].pill, 1);
       dice.value = 0.2; // đánh trước, thắng yêu thú thường và luôn rơi Yêu Đan
       const need = questOf(realm);
-      db.prepare('INSERT INTO formulas (guild_id, user_id, formula, exp) VALUES (?, ?, ?, 1) ON CONFLICT (guild_id, user_id, formula) DO UPDATE SET exp = MAX(exp, 1)')
+      db.prepare('INSERT INTO formulas (guild_id, user_id, formula, exp, successes) VALUES (?, ?, ?, 1, 1) ON CONFLICT (guild_id, user_id, formula) DO UPDATE SET exp = MAX(exp, 1), successes = MAX(successes, 1)')
         .run(G, user, REALMS[realm + 1].pill);
       db.prepare('UPDATE cultivators SET brew_count = MAX(brew_count, ?) WHERE guild_id = ? AND user_id = ?').run(need.brews, G, user);
       const fights = need.cores;
@@ -151,7 +151,7 @@ export function withPeople(rows, check) {
 export function alchemist({ store, db }, formulas, exp = 0) {
     store.getCultivator(G, U);
   db.prepare('UPDATE cultivators SET alchemy_exp = ? WHERE user_id = ?').run(exp, U);
-  for (const [key, used] of Object.entries(formulas)) db.prepare('INSERT INTO formulas VALUES (?, ?, ?, ?)').run(G, U, key, used);
+  for (const [key, used] of Object.entries(formulas)) db.prepare('INSERT INTO formulas (guild_id, user_id, formula, exp) VALUES (?, ?, ?, ?)').run(G, U, key, used);
 }
 
 /** Khai lò rồi mở lò ngay khi đủ giờ, trả về kết quả luyện. `dice` là xúc xắc lúc mở lò. */

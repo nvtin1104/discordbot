@@ -16,6 +16,7 @@ import attributes from './catalog/thuoc-tinh.json' with { type: 'json' };
 import gear from './catalog/trang-bi.json' with { type: 'json' };
 import world from './catalog/the-gioi.json' with { type: 'json' };
 import weapons from './catalog/vu-khi.json' with { type: 'json' };
+import flyingSwords from './catalog/phi-kiem.json' with { type: 'json' };
 import items from './catalog/vat-pham.json' with { type: 'json' };
 
 // Mọi con số có thể chỉnh của bot. Phần tu tiên nằm trong các file JSON ở src/catalog, mỗi file có mục `chuThich` giải thích.
@@ -44,6 +45,7 @@ export const config = {
   alchemy: alchemy.settings,
   forge: forge.settings,
   weapon: weapons.settings,
+  flyingSword: flyingSwords.settings,
   trade: trade.settings,
   combat: battle.settings,
   technique: techniques.settings,

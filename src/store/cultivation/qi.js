@@ -1,4 +1,5 @@
 import { config } from '../../config.js';
+import { attributeBonus } from '../../rules/attributes.js';
 import { luckOf } from '../../rules/physiques.js';
 import { REALMS, costRate, progressOf, realmCost, speed } from '../../rules/realms.js';
 import { worldRate } from '../../rules/world.js';
@@ -13,7 +14,7 @@ export function createQi(tools) {
   const activityRate = (row, now, source) => gainRate(row, now, source) * config.activity.realmQi ** row.realm;
 
   /** Trọng số chia cơ duyên. */
-  const luckWeight = (row) => 1 + luckOf(row) * config.drop.luckWeight + row.realm * config.drop.realmWeight;
+  const luckWeight = (row) => (1 + luckOf(row) * config.drop.luckWeight + row.realm * config.drop.realmWeight) * (1 + attributeBonus(row, 'fortuneRate'));
 
   /** Thưởng linh thạch cho các tầng vừa đạt lần đầu trong cảnh giới. */
   function rewardTiers(row) {
@@ -43,7 +44,7 @@ export function createQi(tools) {
     resetDay(row, now);
     const { maxLostShare, maxLostEarned } = config.woe;
     const most = Math.min(Math.round(realmCost(row.realm, costRate(row)) * maxLostShare), Math.round(row.earned_today * maxLostEarned));
-    return Math.min(Math.round(amount), Math.max(0, most - row.lost_today), row.qi);
+    return Math.min(Math.round(amount * (1 - attributeBonus(row, 'lossReduction'))), Math.max(0, most - row.lost_today), row.qi);
   }
 
   /** Trừ linh khí trong giới hạn của lossOf. Trả về số đã mất. */

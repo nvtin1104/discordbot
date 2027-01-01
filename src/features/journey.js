@@ -23,7 +23,7 @@ export function createJourney({ store, heaven, market, report, fortune }) {
   const willText = ({ now, max, fullAt }) => `💪 Tinh lực: **${now}/${max}**${now < max ? `, đầy ${time(fullAt)}` : ''}`;
 
   /** Kết quả một trận đánh. */
-  function battleLines({ me, enemy, left, rounds, win, points, grant, loot, gear, used, bombed, broken = [] }) {
+  function battleLines({ me, enemy, left, rounds, win, points, grant, loot, gear, used, bombed, lostWill = config.journey.lostWill, broken = [] }) {
     const lines = [
       `**${enemy.name}** (${power(enemy)})`,
       ...(bombed ? [`Ném 1 ${itemLabel('phich_lich')}, yêu thú trọng thương trước khi giao chiến.`] : []),
@@ -38,7 +38,7 @@ export function createJourney({ store, heaven, market, report, fortune }) {
         ...(gear ? [`🎁 Rơi ra ${gearText(gear)}.`] : []),
       );
     } else {
-      lines.push(`😵 Bạn thua và bị thương, mất thêm ${config.journey.lostWill} tinh lực, trang bị mòn đi.`);
+      lines.push(`😵 Bạn thua và bị thương, mất thêm ${lostWill} tinh lực, trang bị mòn đi.`);
     }
     if (used.length) lines.push(`💊 Đã tự dùng ${pillsText(used)}.`);
     if (broken.length) lines.push(`🔧 Đã hỏng: ${broken.join(', ')}. Sửa ở \`/trangbi\`.`);
@@ -117,7 +117,7 @@ export function createJourney({ store, heaven, market, report, fortune }) {
         ...(result.companion ? [`🤝 **${result.companion.name}** đồng hành${result.companion.trips > 1 ? `, còn ${result.companion.trips - 1} chuyến` : ', chuyến này là chuyến cuối'}.`] : []),
         ...coLines,
         '',
-        `${willText(result.will)} (chuyến này tốn ${config.journey.cost})`,
+        `${willText(result.will)} (chuyến này tốn ${result.cost ?? config.journey.cost})`,
       ].join('\n');
       const { deal, auction } = result;
       await heaven.tell(

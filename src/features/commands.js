@@ -33,7 +33,7 @@ export const commandData = [
     description: 'Xem hồ sơ tu tiên: cảnh giới, linh khí, linh thạch và chỉ số',
     options: [user('thanhvien', 'Thành viên muốn xem (mặc định là bạn)', false)],
   },
-  { name: 'thegioi', description: 'Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc' },
+  { name: 'thegioi', description: 'Xem cấp thế giới, thưởng mốc, khai thác linh mạch và công thức' },
   { name: 'dotpha', description: 'Xem điều kiện và đột phá lên cảnh giới mới' },
   { name: 'trangbi', description: 'Xem, thay, nâng cấp, sửa trang bị và ô trang bị' },
   { name: 'tithi', description: 'Mời một thành viên tỉ thí để rèn luyện, có thể đặt cược linh thạch', options: [user('doithu', 'Đối thủ'), { ...points('cuoc', 'Số linh thạch mỗi bên cược (mặc định không cược)', config.pk.minBet, config.pk.maxBet), required: false }] },

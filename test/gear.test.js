@@ -7,8 +7,12 @@ import { test } from 'node:test';
 import { config } from '../src/config.js';
 import { openStore } from '../src/node/db.js';
 import { fighter } from '../src/rules/combat.js';
+import { FLYING_SWORDS, FLYING_SWORD_RANKS, HIDDEN_STATS, hiddenStatOf } from '../src/rules/flying-swords.js';
 import { forgeGrades, planOf } from '../src/rules/forge.js';
-import { SLOTS, capacityOf, gearCost, maxDurability } from '../src/rules/gear.js';
+import { SLOTS, capacityOf, flyingSwordEffect, gearCost, maxDurability } from '../src/rules/gear.js';
+import { journeyCost, willOf } from '../src/rules/journey.js';
+import { speed } from '../src/rules/realms.js';
+import { NEW_YEAR_2027_AT } from '../src/store/heaven.js';
 import { WEAPONS, spiritSkill } from '../src/rules/weapons.js';
 import { DAY, G, NOW, U, give, make } from './helpers.js';
 
@@ -156,4 +160,114 @@ test('mỏ khoáng, khí phổ và bản nâng cấp trang bị cũ', () => {
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+});
+
+test('phi kiếm: ô riêng, giảm tinh lực lịch luyện, tăng chiến đấu, tốc độ, tổng tinh lực và có chỉ số ẩn', async () => {
+  const { store, db, press, run, dice } = make();
+  store.adjust(G, U, 10_000);
+  const beforeRow = store.getCultivator(G, U);
+  const baseFight = fighter(beforeRow, NOW);
+  const baseWill = willOf(beforeRow, NOW).max;
+  const baseCost = journeyCost(beforeRow);
+  const baseSpeed = speed(beforeRow, NOW);
+
+  // Mua Phi Kiếm khởi đầu ở cửa hàng và mặc lên ô phi_kiem
+  assert.match(await press(U, 'gear:buy:phi_kiem'), /Đã mua .*Phàm Thiết Phi Kiếm/);
+  const starter = store.gear(G, U).loose.find(({ slot }) => slot === 'phi_kiem');
+  assert.equal(starter.model, config.flyingSword.starter);
+  assert.equal(store.wearGear(G, U, starter.id).status, 'ok');
+
+  const starterRow = store.getCultivator(G, U);
+  assert.ok(fighter(starterRow, NOW).attack > baseFight.attack);
+  assert.ok(fighter(starterRow, NOW).haste > baseFight.haste);
+  assert.ok(willOf(starterRow, NOW).max > baseWill);
+  assert.ok(speed(starterRow, NOW) > baseSpeed);
+  assert.ok(journeyCost(starterRow) <= baseCost);
+
+  // Đổi sang Phi Kiếm bậc cao (Phong hệ + chỉ số ẩn Ngự Phong Hành) ở cảnh giới phù hợp
+  db.exec('UPDATE cultivators SET realm = 7, truc_co = 1, kim_dan = 1');
+  const addSword = (model, grade, spirit, skill) =>
+    db.prepare("INSERT INTO gear (guild_id, user_id, slot, grade, durability, model, spirit, skill) VALUES (?, ?, 'phi_kiem', ?, 200, ?, ?, ?) RETURNING id").get(G, U, grade, model, spirit, skill).id;
+  const uniqueId = addSword('pk_dd_truy_phong', 4, 1, 'ngu_phong');
+  assert.equal(store.wearGear(G, U, uniqueId).status, 'ok');
+
+  const highRow = store.getCultivator(G, U);
+  const highCost = journeyCost(highRow);
+  assert.ok(highCost < baseCost, `expected ${highCost} < ${baseCost}`);
+  assert.ok(willOf(highRow, NOW).max > willOf({ ...highRow, gear: [] }, NOW).max + 30);
+  assert.ok(flyingSwordEffect(highRow, 'flee') > 0);
+  assert.ok(hiddenStatOf(highRow.gear.find(({ slot }) => slot === 'phi_kiem')).name === 'Côn Bằng Vạn Lý');
+
+  // Giao diện /trangbi hiện ô Phi kiếm và chỉ số ẩn; nâng cấp ô phi_kiem hoạt động
+  const ui = await run(U, 'trangbi');
+  assert.match(ui, /Phi kiếm.*Côn Bằng Ngự Phong Kiếm.*Chỉ số ẩn: 🔮 Côn Bằng Vạn Lý/);
+
+  // Chỉ số ẩn chiến đấu (Phá Giáp Kiếm Khí -> xuyên thủ) áp dụng vào fighter.powers
+  const combatId = addSword('pk_dd_tu_tieu', 3, 1, 'pha_giap');
+  assert.equal(store.wearGear(G, U, combatId).status, 'ok');
+  assert.ok(fighter(store.getCultivator(G, U), NOW).powers.pierce > 0);
+
+  // Hỏng thì mất tác dụng
+  db.exec("UPDATE gear SET durability = 0 WHERE slot = 'phi_kiem' AND worn = 1");
+  assert.equal(fighter(store.getCultivator(G, U), NOW).powers.pierce, 0);
+  assert.equal(journeyCost(store.getCultivator(G, U)), baseCost);
+
+  // Luyện Phi Kiếm ở /luyenkhi
+  db.prepare("INSERT OR IGNORE INTO blueprints VALUES (?, ?, 'phi_kiem', 0)").run(G, U);
+  const forgeUi = await press(U, 'luyenkhi:loai:kiem:0:vo:0', ['phi_kiem']);
+  assert.match(forgeUi, /Phàm Thiết Phi Kiếm.*Phàm Kiếm.*Thức tỉnh chỉ số ẩn/);
+  assert.equal(FLYING_SWORD_RANKS.length, 6);
+  assert.ok(Object.hasOwn(FLYING_SWORDS, 'pk_dd_hon_don'));
+  assert.ok(Object.hasOwn(HIDDEN_STATS, 'ngu_phong'));
+  dice.next = [];
+});
+
+test('quà năm mới Đinh Mùi 2027: chỉ phát từ 00h 01/01/2027, tặng 2027 linh khí, đan thường, Đinh Mùi Kiếm và khôi phục được đợt phát sớm', async () => {
+  const { store, db, features, sent, run } = make();
+  store.setOption(G, 'heaven_channel', 'thiendao');
+  store.getCultivator(G, U);
+  store.getCultivator(G, 'u2');
+  const beforePoints = store.getMember(G, U).points;
+  const beforeQi = store.getCultivator(G, U).qi;
+
+  // Trước 00h ngày 01/01/2027 thì chưa phát
+  assert.deepEqual(await features.announceNewYear2027(NEW_YEAR_2027_AT - 1000), []);
+
+  // Đúng 00h ngày 01/01/2027 (UTC+7) mới phát
+  const first = await features.announceNewYear2027(NEW_YEAR_2027_AT);
+  assert.equal(first.length, 1);
+  assert.equal(first[0].count, 2);
+
+  const row = store.getCultivator(G, U);
+  const sword = row.gear.find(({ slot }) => slot === 'phi_kiem');
+  assert.ok(sword && sword.model === 'pk_dd_dinh_mui' && sword.grade === 4 && sword.skill === 'dinh_mui');
+  assert.equal(flyingSwordEffect(row, 'luck'), 0.2027);
+  const afterPoints = store.getMember(G, U).points;
+  assert.equal(afterPoints, beforePoints + 2027);
+  assert.equal(row.qi, beforeQi + 2027);
+  const bag = Object.fromEntries(store.bag(G, U).map(({ item, count }) => [item, count]));
+  assert.ok(bag.tu_khi === 1 && bag.hoi_luc === 1 && bag.hoi_linh === 1 && bag.hoi_huyet === 1 && bag.thanh_tam === 1);
+  // Không tặng đan đột phá / hỗ trợ đột phá
+  assert.equal(bag.truc_co, undefined);
+  assert.equal(bag.pha_chuong, undefined);
+  assert.equal(bag.ho_mach, undefined);
+  assert.match(await run(U, 'trangbi'), /Đinh Mùi Kiếm.*\+20,27% may mắn/);
+  assert.ok(sent.some(({ path, body }) => path === '/channels/thiendao/messages' && /CHÚC MỪNG NĂM MỚI ĐINH MÙI 2027/.test(body) && /2\.027 linh khí/.test(body)));
+
+  // Chạy lần 2 không phát trùng
+  const second = await features.announceNewYear2027(NEW_YEAR_2027_AT + 1000);
+  assert.equal(second.length, 0);
+  assert.equal(store.getMember(G, U).points, afterPoints);
+
+  // Mô phỏng đợt phát sớm trước 00h và kiểm tra rollback khôi phục lại thế giới + người chơi
+  const earlyAt = NEW_YEAR_2027_AT - 60_000;
+  store.setOption(G, 'gift_dinh_mui_2027', earlyAt);
+  db.prepare('UPDATE cultivators SET qi = qi + 31122027, best_tier = 12 WHERE guild_id = ?').run(G);
+  db.prepare('UPDATE worlds SET qi = qi + 62244054, rewarded = 5 WHERE guild_id = ?').run(G);
+  const reverted = await features.rollbackEarlyNewYear2027();
+  assert.equal(reverted.length, 1);
+  assert.equal(store.getOption(G, 'gift_dinh_mui_2027'), null);
+  assert.equal(store.getCultivator(G, U).gear.some(({ model }) => model === 'pk_dd_dinh_mui'), false);
+  assert.equal(store.getCultivator(G, U).qi, beforeQi + 2027);
+  assert.equal(store.getWorld(G).level, 1);
 });

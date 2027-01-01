@@ -10,6 +10,7 @@
   },
   "scripts": {
     "start": "node --env-file=.env src/index.js",
+    "activity": "node --env-file=.env src/node/activity-server.js",
     "test": "node --test \"test/*.test.js\""
   },
   "dependencies": {

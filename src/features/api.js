@@ -8,6 +8,7 @@ export function createApi(request) {
   const original = ({ application_id: app, token }) => `/webhooks/${app}/${token}/messages/@original`;
   return {
     send: (channelId, data) => request('POST', `/channels/${channelId}/messages`, data),
+    listMessages: (channelId, limit = 25) => request('GET', `/channels/${channelId}/messages?limit=${limit}`),
     edit: (channelId, messageId, data) => request('PATCH', `/channels/${channelId}/messages/${messageId}`, data),
     remove: (channelId, messageId) => request('DELETE', `/channels/${channelId}/messages/${messageId}`),
     typing: (channelId) => request('POST', `/channels/${channelId}/typing`),

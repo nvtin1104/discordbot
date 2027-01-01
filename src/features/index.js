@@ -29,6 +29,7 @@ import { createPairing } from './pairing.js';
 import { createWorld } from './world.js';
 
 export { createApi } from './api.js';
+export { ASSET_MANIFEST, createActivity, demoSnapshot } from './activity.js';
 export { commandData, realmChoices, settingsSubcommands } from './commands.js';
 
 const TYPE = { command: 2, component: 3, modal: 5 };
@@ -43,7 +44,7 @@ const SETTINGS = new Set(['setup', 'thiendao', 'linhthach', 'xem']);
  * `sleep(ms)` chờ giữa các lượt tỉ thí, chỉ thay khi test.
  * `runAi(model, input, { signal })` gọi model AI. Không có thì trợ lý AI tắt.
  */
-export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, sleep = undefined, autoCheckIn = true, ...testing }) {
+export function createFeatures({ store, api, syncRoles = async (_target) => {}, runAi, sleep = undefined, autoCheckIn = true, isOnline = (guildId, now) => store.hasRecentActivity(guildId, now), ...testing }) {
   const channels = createChannels({ store, api });
   const members = createMembers({ store, api, broadcast: channels.broadcast });
   const setup = createSetup({ store, api, memberWelcome: members.memberWelcome });
@@ -64,7 +65,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const cultivation = createCultivation({ store, syncRoles, report, tell, journey, alchemy, events });
   const world = createWorld({ store, api, broadcast: channels.broadcast, heaven });
   const nature = createNature({ store, api });
-  const omens = createOmens({ store, channels, heaven });
+  const omens = createOmens({ store, channels, heaven, isOnline });
   const npcs = createNpcs({ store, api, channels, heaven, report, lecture: events.lecture, fortune });
   const pairing = createPairing({ store, api, heaven, report });
   const combat = createCombat({ store, api, sleep, heaven });
@@ -120,10 +121,11 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   };
 
   /** Các nút dưới /hoso, luôn mở thông tin của người bấm. */
-  const profilePages = { chiso: profile.stats, thechat: fortune.open, linhcan: roots.open, canhgioi: profile.realms, tinhcach: nature.open, lichsu: members.history };
+  const profilePages = { chiso: profile.stats, phuchiso: profile.attributes, thechat: fortune.open, linhcan: roots.open, canhgioi: profile.realms, tinhcach: nature.open, lichsu: members.history };
 
   /** Các nút và menu ai cũng dùng được, theo phần đầu của custom_id. */
   const components = {
+    thegioi: (interaction, [, action]) => world.act(interaction, action),
     duel: games.press,
     table: games.press,
     dotpha: (interaction, [, , path]) => breakthrough.act(interaction, path),
@@ -244,6 +246,56 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       // Linh khí từ điểm danh, lịch luyện, đan dược và sự kiện cũng có thể làm thế giới lên cấp.
       await quietly(world.settle(now));
     },
+    /** Khôi phục đợt phát quà sớm trước 00h và xóa tin nhắn quà tặng + lên cấp thế giới vừa đăng trên Discord. */
+    async rollbackEarlyNewYear2027() {
+      const reverted = store.rollbackEarlyNewYear2027();
+      for (const { guildId, giftAt } of reverted) {
+        const targets = [...new Set([channels.heavenChannel(guildId), store.getOption(guildId, 'notice_channel'), store.getChannel(guildId)])].filter(Boolean);
+        for (const channelId of targets) {
+          const messages = await api.listMessages(channelId, 25).catch(() => null);
+          if (!Array.isArray(messages)) continue;
+          for (const msg of messages) {
+            if (!msg?.author?.bot) continue;
+            const sentAt = Date.parse(msg.timestamp ?? '');
+            if (Number.isFinite(sentAt) && (sentAt < giftAt - 60_000 || sentAt > giftAt + 180_000)) continue;
+            const text = [msg.content ?? '', ...(msg.embeds ?? []).flatMap((e) => [e.title ?? '', e.description ?? ''])].join('\n');
+            if (/CHÚC MỪNG NĂM MỚI ĐINH MÙI 2027|Chúc Mừng Năm Mới Đinh Mùi 2027|Thế giới lên cấp/.test(text)) {
+              await quietly(api.remove(channelId, msg.id));
+            }
+          }
+        }
+      }
+      return reverted;
+    },
+    /** Phát quà Chúc Mừng Năm Mới Đinh Mùi 2027 một lần duy nhất từ 00:00 01/01/2027 và báo tại kênh Thiên Đạo. */
+    async announceNewYear2027(now = Date.now()) {
+      const gifted = store.grantNewYear2027(now);
+      for (const { guildId, count, pills } of gifted) {
+        const gist = `🎆 Chúc Mừng Năm Mới Đinh Mùi 2027! Thiên Đạo ban thưởng cho **${count}** đạo hữu: ☄️ **Đinh Mùi Kiếm** (+20,27% may mắn, tự trang bị), **+2.027 linh thạch**, **+${pills} loại đan dược dùng bình thường** (mỗi loại 1 viên) và **+2.027 linh khí**!`;
+        const payload = {
+          embeds: [
+            {
+              color: 0xf1c40f,
+              title: '🎆 CHÚC MỪNG NĂM MỚI ĐINH MÙI 2027! 🧧',
+              description: [
+                'Năm mới **Đinh Mùi 2027** đã đến! Thiên Đạo giáng phúc ban thưởng cho toàn thể **' + count + ' đạo hữu** trong máy chủ:',
+                '',
+                '☄️ **Đinh Mùi Kiếm** (Thiên phẩm, độc bản — **+20,27% may mắn**, đã **tự động trang bị** vào ô Phi kiếm)',
+                '💎 **+2.027 linh thạch**',
+                `💊 **Đan dược dùng bình thường**: mỗi loại **1 viên** (${pills} loại, không gồm đan đột phá)`,
+                '✨ **+2.027 linh khí**',
+                '',
+                '🎊 Chúc các đạo hữu năm mới an khang thịnh vượng, đạo tâm kiên định, cơ duyên ngập tràn, sớm ngày phi thăng Đạo Tổ!',
+              ].join('\n'),
+            },
+          ],
+          allowed_mentions: { parse: [] },
+        };
+        await quietly(heaven.tell(guildId, null, gist, payload));
+      }
+      if (gifted.length) await quietly(world.settle(now));
+      return gifted;
+    },
     nextDeadline: () => store.nextDeadline(),
   };
 }
@@ -252,13 +304,16 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
  * Bot có được bật Server Members Intent không. Hỏi trước khi đăng nhập, vì xin intent chưa bật
  * thì Discord từ chối luôn kết nối.
  */
-export async function hasMembersIntent(request) {
+export async function gatewayIntents(request) {
   const GATEWAY_GUILD_MEMBERS = (1 << 14) | (1 << 15);
+  const GATEWAY_PRESENCE = (1 << 12) | (1 << 13);
   try {
     const application = await request('GET', '/applications/@me');
-    return Boolean((application?.flags ?? 0) & GATEWAY_GUILD_MEMBERS);
+    const flags = application?.flags ?? 0;
+    return { members: Boolean(flags & GATEWAY_GUILD_MEMBERS), presence: Boolean(flags & GATEWAY_PRESENCE) };
   } catch (error) {
-    console.warn('Không kiểm tra được Server Members Intent, coi như chưa bật:', error);
-    return false;
+    console.warn('Không kiểm tra được intent Discord, coi như chưa bật:', error);
+    return { members: false, presence: false };
   }
 }
+export const hasMembersIntent = async (request) => (await gatewayIntents(request)).members;

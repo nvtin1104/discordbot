@@ -1,9 +1,14 @@
 import { config } from '../config.js';
+import { attributeBonus } from '../rules/attributes.js';
 import {
   AIDS, BLUEPRINTS, COMMON_BLUEPRINTS, RICH, aidBit, aidsFor, armorTarget, blueprintEmoji, blueprintLabel, blueprintName, forgeBoost, forgeChance,
-  forgeGrades, forgeLevel, forgeMastery, gatherOres, isArmor, isBlueprint, isTool, isUnique, pickedAids, planName, planOf,
+  forgeGrades, forgeLevel, forgeMastery, gatherOres, isArmor, isBlueprint, isFlyingSwordBlueprint, isTool, isUnique, pickedAids, planName, planOf,
 } from '../rules/forge.js';
 import { COLOR, durationText, number, time } from '../format.js';
+import {
+  FLYING_SWORDS, FLYING_SWORD_ELEMENTS, FLYING_SWORD_RANKS, flyingSwordElementLabel, flyingSwordKey, flyingSwordRankOf, hiddenPool, hiddenStatText,
+  isFlyingSword,
+} from '../rules/flying-swords.js';
 import { GEAR_GRADES, gearName, gradeName, maxDurability, realmNeed } from '../rules/gear.js';
 import { ITEMS, ORES, ORE_NAMES, itemLabel, oreKeys, stockOf } from '../rules/items.js';
 import { REALMS } from '../rules/realms.js';
@@ -34,7 +39,7 @@ function choose(blueprint, tier, element, picks) {
     tier: at,
     element: kind,
     picks: Number(picks) & ALL_PICKS,
-    target: isUnique(key) || isTool(key) ? key : isArmor(key) ? armorTarget(key, at) : weaponKey(key, kind, at),
+    target: isUnique(key) || isTool(key) ? key : isArmor(key) ? armorTarget(key, at) : isFlyingSwordBlueprint(key) ? flyingSwordKey(kind, at) : weaponKey(key, kind, at),
   };
 }
 
@@ -73,21 +78,34 @@ export function createForge({ store, api, heaven }) {
     const aids = pickedAids(plan, picks);
     const boost = forgeBoost(ores.fine, aids);
     const state = ['blueprint', 'tier', 'element', 'picks'].map((key) => chosen[key]).join(':');
-    const lines = goods ? [`**${planName(plan)}** mỗi lần luyện`, ITEMS[goods.item].note] : [`**${gearName(piece)}**, ${piece.model ? `${classOf(piece.model).emoji} ${classOf(piece.model).name}` : GEAR_GRADES[piece.grade].name}${isUnique(blueprint) ? ' độc bản' : ''}`];
+    const rankInfo = piece?.model ? (isFlyingSword(piece.model) ? flyingSwordRankOf(piece.model) : classOf(piece.model)) : null;
+    const lines = goods ? [`**${planName(plan)}** mỗi lần luyện`, ITEMS[goods.item].note] : [`**${gearName(piece)}**, ${rankInfo ? `${rankInfo.emoji} ${rankInfo.name}` : GEAR_GRADES[piece.grade].name}${isUnique(blueprint) ? ' độc bản' : ''}`];
     if (piece) lines.push(`Cần **${REALMS[realmNeed(piece)].name}** để mặc. ${piece.model ? 'Phàm phẩm: ' : ''}${effectLine(person, { ...piece, durability: 1 })}, độ bền ${maxDurability(piece)}`);
     if (piece?.model) {
       const weights = forgeGrades(plan, level, mastery, boost);
       const total = weights.reduce((sum, [, weight]) => sum + weight, 0);
       lines.push(`Phẩm chất ra lò: ${weights.map(([grade, weight]) => `${GEAR_GRADES[grade].name.replace(' phẩm', '')} ${percent(weight / total)}`).join(', ')}`);
-      const { spirit } = classOf(piece.model);
-      const skills = spiritPool(piece.model).map((skill) => spiritText({ ...piece, spirit: 1, skill }));
-      if (isUnique(blueprint)) lines.push(`Luôn có linh tính: ${skills.join()}`);
-      else if (spirit.at(-1)) lines.push(`Sinh linh tính ${percent(Math.min(1, spirit[0] + boost.spirit))} đến ${percent(Math.min(1, spirit.at(-1) + boost.spirit))} theo phẩm chất, một trong: ${skills.join('; ')}`);
+      if (isFlyingSword(piece.model)) {
+        const { spirit, hiddenChance } = flyingSwordRankOf(piece.model);
+        const hiddens = hiddenPool(piece.model).map((skill) => hiddenStatText({ ...piece, skill }));
+        if (isUnique(blueprint)) lines.push(`Luôn có linh tính & chỉ số ẩn: ${hiddens.join()}`);
+        else {
+          lines.push(`Thức tỉnh chỉ số ẩn ${percent(Math.min(1, hiddenChance[0] + boost.spirit))} đến ${percent(Math.min(1, hiddenChance.at(-1) + boost.spirit))}: ${hiddens.join('; ')}`);
+          if (spirit.at(-1)) lines.push(`Sinh linh tính ${percent(Math.min(1, spirit[0] + boost.spirit))} đến ${percent(Math.min(1, spirit.at(-1) + boost.spirit))} theo phẩm chất`);
+        }
+      } else {
+        const { spirit } = classOf(piece.model);
+        const skills = spiritPool(piece.model).map((skill) => spiritText({ ...piece, spirit: 1, skill }));
+        if (isUnique(blueprint)) lines.push(`Luôn có linh tính: ${skills.join()}`);
+        else if (spirit.at(-1)) lines.push(`Sinh linh tính ${percent(Math.min(1, spirit[0] + boost.spirit))} đến ${percent(Math.min(1, spirit.at(-1) + boost.spirit))} theo phẩm chất, một trong: ${skills.join('; ')}`);
+      }
     }
     lines.push(
+      ...(plan.worldLevel ? [`🌏 Khí phổ linh mạch tự mở khi thế giới cấp **${plan.worldLevel}** (xem /thegioi).`] : []),
       `Nguyên liệu: ${Object.entries(plan.items).map(([item, count]) => `${number(stockOf(stock, item))}/${count} ${itemLabel(item)}`).join(', ')}`,
       `Dùng khoáng phẩm ${picks & RICH ? 'cao' : 'thấp'} trước${boostText(boost) ? `: ${boostText(boost)}` : ''}`,
-      `Thành công **${percent(forgeChance(plan, level, mastery, boost))}**, tốn ${plan.will} tinh lực, luyện **${durationText(craftMs(config.forge, plan.minutes * (1 - boost.time), 1, level - plan.level, mastery))}**`,
+      `Thành công **${percent(forgeChance(plan, level, mastery, boost, attributeBonus(person, 'craftChance')))}**, tốn ${plan.will} tinh lực, luyện **${durationText(craftMs(config.forge, plan.minutes * (1 - boost.time), 1, level - plan.level, mastery, attributeBonus(person, 'craftSpeed')))}**`,
+      ...(attributeBonus(person, 'craftChance') ? [`🧠 Nội tại Ngộ tính: +${percent(attributeBonus(person, 'craftChance'))} thành công, giảm ${percent(attributeBonus(person, 'craftSpeed'))} thời gian.`] : []),
       used === undefined
         ? '🔒 Chưa có khí phổ này'
         : `Khí phổ ${masteryNames[mastery - 1]} ${goal ? `${number(used)}/${number(goal)}` : ''}${level < plan.level ? `\n🔒 Cần luyện khí sư phẩm ${plan.level}` : ''}`,
@@ -121,7 +139,17 @@ export function createForge({ store, api, heaven }) {
           BLUEPRINTS.slice(page * PAGE, (page + 1) * PAGE).map((key) => ({
             label: `${known.has(key) ? '' : '🔒 '}${blueprintName(key)}`,
             value: key,
-            description: isUnique(key) ? `${classOf(key).name} độc bản, ${REALMS[WEAPONS[key].realm].name}, ${elementLabel(WEAPONS[key].element)}` : isTool(key) ? ITEMS[key].note : isArmor(key) ? 'Trang bị, 5 phẩm cấp' : 'Vũ khí, mọi cảnh giới và hệ',
+            description: isUnique(key)
+              ? isFlyingSword(key)
+                ? `${flyingSwordRankOf(key).name} độc bản, ${REALMS[FLYING_SWORDS[key].realm].name}, ${flyingSwordElementLabel(FLYING_SWORDS[key].element)}`
+                : `${classOf(key).name} độc bản, ${REALMS[WEAPONS[key].realm].name}, ${elementLabel(WEAPONS[key].element)}`
+              : isTool(key)
+              ? ITEMS[key].note
+              : isArmor(key)
+              ? 'Trang bị, 5 phẩm cấp'
+              : isFlyingSwordBlueprint(key)
+              ? 'Phi kiếm, 6 bậc × 9 thuộc tính, có chỉ số ẩn'
+              : 'Vũ khí, mọi cảnh giới và hệ',
             emoji: { name: blueprintEmoji(key) },
             default: key === blueprint,
           })),
@@ -134,12 +162,22 @@ export function createForge({ store, api, heaven }) {
                 isArmor(blueprint) ? 'Chọn phẩm cấp' : 'Chọn cảnh giới',
                 isArmor(blueprint)
                   ? GEAR_GRADES.map(({ name, realm }, value) => ({ label: name, value: String(value), description: `Mặc từ ${REALMS[realm].name}`, default: value === tier }))
+                  : isFlyingSwordBlueprint(blueprint)
+                  ? REALMS.map(({ name }, value) => ({ label: name, value: String(value), description: flyingSwordRankOf(flyingSwordKey(element, value)).name, default: value === tier }))
                   : REALMS.map(({ name }, value) => ({ label: name, value: String(value), description: classOf(weaponKey(blueprint, element, value)).name, default: value === tier })),
               ),
             ]),
         ...(isUnique(blueprint) || isArmor(blueprint) || isTool(blueprint)
           ? []
-          : [select('he', 'Chọn hệ', WEAPON_ELEMENTS.map((key) => ({ label: WEAPONS[weaponKey(blueprint, key, tier)].name, value: key, description: elementLabel(key), default: key === element })))]),
+          : [
+              select(
+                'he',
+                'Chọn hệ',
+                isFlyingSwordBlueprint(blueprint)
+                  ? FLYING_SWORD_ELEMENTS.map((key) => ({ label: FLYING_SWORDS[flyingSwordKey(key, tier)].name, value: key, description: flyingSwordElementLabel(key), default: key === element }))
+                  : WEAPON_ELEMENTS.map((key) => ({ label: WEAPONS[weaponKey(blueprint, key, tier)].name, value: key, description: elementLabel(key), default: key === element })),
+              ),
+            ]),
         select('phu', 'Bỏ thêm phụ trợ (không bắt buộc)', extras, true),
         row(
           button(`luyenkhi:go:${state}`, 'Khai lò', 'success', Boolean(job) || used === undefined),
@@ -245,6 +283,7 @@ export function createForge({ store, api, heaven }) {
       const name = `**${planName(plan)}**`;
       const notes = {
         none: () => 'Bạn chưa có khí phổ này.',
+        world: () => `🔒 Khí phổ này cần thế giới cấp ${plan.worldLevel}.`,
         busy: () => 'Lò đang luyện món khác, hãy chờ xong hoặc dập lò.',
         level: () => `Luyện ${name} cần **luyện khí sư phẩm ${plan.level}**.`,
         items: () => `Không đủ nguyên liệu luyện ${name}.`,
@@ -268,7 +307,17 @@ export function createForge({ store, api, heaven }) {
       const lines = goods
         ? [`🎉 Ra lò **${name}**, xem ở \`/tuido\`.`]
         : piece
-        ? [`🎉 Ra lò **${name}** (${gradeName(piece)}), mặc ở \`/trangbi\`.`, ...(piece.spirit ? [`Khí linh thức tỉnh! ${spiritText(piece)}`] : [])]
+        ? [
+            `🎉 Ra lò **${name}** (${gradeName(piece)}), mặc ở \`/trangbi\`.`,
+            ...(piece.model && isFlyingSword(piece.model)
+              ? [
+                  ...(piece.skill ? [`Chỉ số ẩn thức tỉnh! ${hiddenStatText(piece)}`] : []),
+                  ...(piece.spirit ? ['✨ Phi Kiếm đã sinh linh tính!'] : []),
+                ]
+              : piece.spirit
+              ? [`Khí linh thức tỉnh! ${spiritText(piece)}`]
+              : []),
+          ]
         : [`💥 Nổ lò, hỏng **${name}**, ${Object.keys(back).length ? `Hộ Lô Phù giữ lại được ${listed(back)}` : 'mất nguyên liệu'}.`];
       const description = [`<@${userId}> mở lò luyện khí.`, ...lines, `+${exp} kinh nghiệm luyện khí.`, ...rose].join('\n');
       const gist = success ? `⚒️ luyện thành **${name}**${piece ? ` (${gradeName(piece)})` : ''}` : `💥 luyện hỏng **${name}**`;
@@ -281,5 +330,5 @@ export function createForge({ store, api, heaven }) {
 /** Tóm tắt luật cho trợ lý AI. */
 export const forgeRules = () => {
   const { forge, weapon } = config;
-  return `Luyện khí (/luyenkhi): luyện khí sư có ${forge.levelExp.length} phẩm, luyện được ${Object.keys(WEAPONS).length} vũ khí (${COMMON_BLUEPRINTS.filter((key) => !isArmor(key) && !isTool(key)).map(blueprintName).join(', ')}), mọi trang bị và đồ dùng (${COMMON_BLUEPRINTS.filter(isTool).map(blueprintName).join(', ')}). Vũ khí có 9 hệ: ngũ hành, vô hệ và dị hệ Lôi (gốc Kim), Băng (gốc Thủy), Phong (gốc Mộc). Khoáng thạch có 4 phẩm (${ORE_NAMES.join(', ')}), khoáng càng tốt càng dễ thành, dễ ra phẩm cao và đồ ra lò có sẵn cấp nâng. Phụ trợ bỏ kèm khi khai lò: ${AIDS.map((key) => ITEMS[key].name).join(', ')}. Trang bị thừa phân giải ở /luyenkhi, nút Kho & phân giải, để lấy lại khoáng. Hạng vũ khí: ${WEAPON_CLASSES.map(({ name }) => name).join(', ')}; mỗi món cần đủ cảnh giới mới dùng được. Có ${COMMON_BLUEPRINTS.length} khí phổ thường và ${BLUEPRINTS.length - COMMON_BLUEPRINTS.length} bản vẽ độc bản, ai cũng biết sẵn ${forge.start.map(blueprintName).join(', ')}; khí phổ và khoáng thạch gặp khi lịch luyện, mua của thương nhân, đấu giá. Vũ khí cùng hệ công pháp mạnh ×${weapon.resonance}. Pháp bảo trở lên có thể sinh linh tính (vũ khí độc bản luôn có), thêm một kỹ năng khí linh và lớn dần qua các trận đánh yêu thú: ${weapon.spiritNames.join(', ')}. Cần thêm ${ITEMS.huyen_thiet.name}.`;
+  return `Luyện khí (/luyenkhi): luyện khí sư có ${forge.levelExp.length} phẩm, luyện được ${Object.keys(WEAPONS).length} vũ khí (${COMMON_BLUEPRINTS.filter((key) => !isArmor(key) && !isTool(key) && !isFlyingSwordBlueprint(key)).map(blueprintName).join(', ')}), ${Object.keys(FLYING_SWORDS).length} Phi Kiếm (${FLYING_SWORD_RANKS.map(({ name }) => name).join(', ')} — giảm tinh lực lịch luyện, tăng sức chiến đấu, tốc độ, tinh lực tối đa và thức tỉnh chỉ số ẩn), mọi trang bị và đồ dùng (${COMMON_BLUEPRINTS.filter(isTool).map(blueprintName).join(', ')}). Vũ khí và Phi Kiếm có 9 hệ: ngũ hành, vô hệ và dị hệ Lôi (gốc Kim), Băng (gốc Thủy), Phong (gốc Mộc). Khoáng thạch có 4 phẩm (${ORE_NAMES.join(', ')}), khoáng càng tốt càng dễ thành, dễ ra phẩm cao và đồ ra lò có sẵn cấp nâng. Phụ trợ bỏ kèm khi khai lò: ${AIDS.map((key) => ITEMS[key].name).join(', ')}. Trang bị thừa phân giải ở /luyenkhi, nút Kho & phân giải, để lấy lại khoáng. Hạng vũ khí: ${WEAPON_CLASSES.map(({ name }) => name).join(', ')}; mỗi món cần đủ cảnh giới mới dùng được. Có ${COMMON_BLUEPRINTS.length} khí phổ thường và ${BLUEPRINTS.length - COMMON_BLUEPRINTS.length} bản vẽ độc bản, ai cũng biết sẵn ${forge.start.map(blueprintName).join(', ')}; khí phổ và khoáng thạch gặp khi lịch luyện, mua của thương nhân, đấu giá. Vũ khí và Phi Kiếm cùng hệ công pháp mạnh ×${weapon.resonance}. Pháp bảo trở lên có thể sinh linh tính (đồ độc bản luôn có), lớn dần qua các trận đánh yêu thú: ${weapon.spiritNames.join(', ')}. Cần thêm ${ITEMS.huyen_thiet.name}.`;
 };

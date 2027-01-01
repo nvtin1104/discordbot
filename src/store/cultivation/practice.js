@@ -1,4 +1,5 @@
 import { config } from '../../config.js';
+import { attributeBonus, reducedWillLoss } from '../../rules/attributes.js';
 import { FORMULAS } from '../../rules/alchemy.js';
 import { fight, monster } from '../../rules/combat.js';
 import { CORE_KEYS, ITEMS, coreKey } from '../../rules/items.js';
@@ -17,7 +18,7 @@ export function createPractice(tools) {
 
   /** Kiếp nạn khi đang hoạt động: { kind, blocked?, lost?, until?, enemy?, win?, points?, will?, broken? }, hoặc null. */
   function woe(row, chance, now) {
-    if (isSafe(row) || random() >= chance) return null;
+    if (isSafe(row) || random() >= chance * (1 - attributeBonus(row, 'woeAvoid'))) return null;
     resetDay(row, now);
     const { perDay, kinds, minLostShare, maxTauHoaShare, ambushShare, debuffMs } = config.woe;
     if (row.woes_today >= perDay) return null;
@@ -43,8 +44,9 @@ export function createPractice(tools) {
     }
     if (kind === 'bi_danh') {
       const { now: will } = willOf(row, now);
-      update(row, tired(row, config.woe.beatenWill, now));
-      return { kind, will: Math.min(will, config.woe.beatenWill), broken: tools.gear.wear(row, ARMOR, config.woe.wear) };
+      const loss = reducedWillLoss(row, config.woe.beatenWill);
+      update(row, tired(row, loss, now));
+      return { kind, will: Math.min(will, loss), broken: tools.gear.wear(row, ARMOR, config.woe.wear) };
     }
     if (kind === 'set_danh') {
       return { kind, lost: loseQi(row, config.woe.strikeShare, now), broken: tools.gear.wear(row, ARMOR, config.woe.wear) };
@@ -142,6 +144,10 @@ export function createPractice(tools) {
     if (nearBreak) return nearBreak;
     const { outcomes, counts, minPoints, maxPoints, realmBonus } = config.find;
     const outcome = pick(Object.entries(outcomes));
+    if (outcome === 'stat') {
+      const stat = tools.personalStatReward(row, now);
+      if (stat) return { points: 0, items: [], stat };
+    }
     if (outcome === 'item') {
       const count = Number(pick(Object.entries(counts)));
       return { points: 0, items: Array.from({ length: count }, () => receive(row, rollItem(), now)) };

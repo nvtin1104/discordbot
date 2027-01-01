@@ -18,6 +18,7 @@
   },
   "slots": {
     "vu_khi": { "name": "Vũ khí", "emoji": "⚔️", "size": 4 },
+    "phi_kiem": { "name": "Phi kiếm", "emoji": "☄️", "size": 3 },
     "ao": {
       "name": "Y phục",
       "emoji": "🥋",

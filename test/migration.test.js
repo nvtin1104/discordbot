@@ -150,7 +150,7 @@ test('repairDatabase: xóa vật phẩm sai, sửa dữ liệu mới mà không 
       INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g', 'u', 'tu_khi', 3);
       INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g', 'u', 'vat_pham_da_xoa', 5);
       INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g', 'u', 'huyet_sam', 0);
-      INSERT INTO formulas (guild_id, user_id, formula, exp) VALUES ('g', 'u', 'tu_khi', 4);
+      INSERT INTO formulas (guild_id, user_id, formula, exp, successes) VALUES ('g', 'u', 'tu_khi', 4, 2);
       UPDATE cultivators SET alchemy_exp = -10, brew_count = 0, qi = 500 WHERE user_id = 'u';
       INSERT INTO user_bonds (guild_id, first, second, points, affection, grudge) VALUES ('g', 'a', 'b', 12, 0, -3);
       INSERT INTO npcs (guild_id, name, gioi_tinh, tinh_cach, tinh_cach_phu, race) VALUES ('g', 'NPC Cu', 1, 1, 2, 'toc_la');
@@ -167,10 +167,10 @@ test('repairDatabase: xóa vật phẩm sai, sửa dữ liệu mới mà không 
     const person = next.getCultivator(G, U);
     assert.equal(person.qi, 500);
     assert.equal(person.alchemy_exp, 0);
-    assert.equal(person.brew_count, 4);
+    assert.equal(person.brew_count, 2);
 
     const bond = next.userBond(G, 'a', 'b');
-    assert.deepEqual({ ...bond }, { points: 12, affection: 12, grudge: 0 });
+    assert.deepEqual({ ...bond }, { points: 12, affection: 0, grudge: 0 }); // 0 hợp lệ, không được tự ghi đè
 
     const npc = next.npcs(G).find((one) => one.name === 'NPC Cu');
     assert.equal(npc.race, 'nhan');

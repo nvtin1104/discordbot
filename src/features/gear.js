@@ -19,12 +19,26 @@ import {
   slotLevel,
 } from '../rules/gear.js';
 import { ITEMS, itemLabel } from '../rules/items.js';
+import { flyingSwordResonates, hiddenStatText, isFlyingSword } from '../rules/flying-swords.js';
 import { REALMS } from '../rules/realms.js';
 import { resonates, spiritOf, spiritText } from '../rules/weapons.js';
 import { EPHEMERAL, button, row } from './api.js';
 
 const MAX_OPTIONS = 25; // giới hạn menu của Discord
-const STAT = { hp: 'HP', attack: 'công', defense: 'thủ', haste: 'tốc đánh', dodge: 'né đòn', guard: 'giảm thương', crit: 'chí mạng', energy: 'linh lực' };
+const STAT = {
+  hp: 'HP',
+  attack: 'công',
+  defense: 'thủ',
+  haste: 'tốc đánh',
+  dodge: 'né đòn',
+  guard: 'giảm thương',
+  crit: 'chí mạng',
+  energy: 'linh lực',
+  speed: 'tốc độ tu luyện',
+  maxWill: 'tinh lực tối đa',
+  journeyCost: 'tinh lực lịch luyện',
+  willRegen: 'hồi tinh lực',
+};
 const MISSING = {
   ore: `Không đủ ${itemLabel('huyen_thiet')}, nhặt thêm khi lịch luyện.`,
   poor: 'Không đủ linh thạch.',
@@ -33,11 +47,17 @@ const MISSING = {
   full: 'Túi không đủ chỗ. Hãy dùng hoặc bán bớt đồ trước.',
 };
 const decimal = (value) => number(Math.round(value * 10) / 10);
+function formatStat(key, value) {
+  if (key === 'maxWill') return `+${number(Math.round(value))} ${STAT[key]}`;
+  if (key === 'journeyCost') return `-${decimal(value * 100)}% ${STAT[key]}`;
+  if (key === 'willRegen') return `+${decimal(value * 100)}% ${STAT[key]}`;
+  return `+${decimal(value)}% ${STAT[key]}`;
+}
 /** Tác dụng của một món nếu `person` mặc nó. */
 export const effectLine = (person, item) =>
   SLOTS[item.slot].capacity
     ? `sức chứa +${pieceCapacity(person, item)}`
-    : Object.entries(pieceBonus(person, item)).map(([key, value]) => `+${decimal(value)}% ${STAT[key]}`).join(', ');
+    : Object.entries(pieceBonus(person, item)).map(([key, value]) => formatStat(key, value)).join(', ');
 
 /** Trang bị: xem, mặc, tháo, nâng cấp, sửa và bán. Mọi trang đều chỉ chủ nhân thấy. */
 export function createGear({ store, api }) {
@@ -46,9 +66,17 @@ export function createGear({ store, api }) {
       ? [row({ type: 3, custom_id: `gear:${action}`, placeholder, options: options.slice(0, MAX_OPTIONS), min_values: 1, max_values: 1 })]
       : [];
 
-  /** Các dòng thêm của vũ khí đang dùng: cộng hưởng và linh tính. */
+  /** Các dòng thêm của vũ khí hoặc phi kiếm đang dùng: cộng hưởng, linh tính và chỉ số ẩn. */
   function weaponLines(person, item) {
     const spirit = spiritOf(item);
+    if (item.model && isFlyingSword(item.model)) {
+      const hidden = hiddenStatText(item);
+      return [
+        ...(flyingSwordResonates(person, item.model) ? [`└ Cộng hưởng với công pháp chủ tu, mạnh ×${number(config.flyingSword.resonance)}`] : []),
+        ...(spirit ? [`└ Linh tính **${spirit.name}**${spirit.next ? ` ${spirit.exp}/${spirit.next}` : ''}`] : []),
+        ...(hidden ? [`└ Chỉ số ẩn: ${hidden}`] : []),
+      ];
+    }
     return [
       ...(item.model && resonates(person, item.model) ? [`└ Cộng hưởng với công pháp chủ tu, mạnh ×${number(config.weapon.resonance)}`] : []),
       ...(spirit ? [`└ Linh tính **${spirit.name}**${spirit.next ? ` ${spirit.exp}/${spirit.next}` : ''}: ${spiritText(item)}`] : []),

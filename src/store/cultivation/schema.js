@@ -1,4 +1,6 @@
 import { config } from '../../config.js';
+import { isFormula } from '../../rules/alchemy.js';
+import { isBlueprint } from '../../rules/forge.js';
 import { INSIGHT_PILLS } from '../../rules/insight.js';
 import { isItem } from '../../rules/items.js';
 import { RACES } from '../../rules/npc.js';
@@ -7,7 +9,7 @@ import { DEFAULT_ROOT } from '../../rules/realms.js';
 import { DEFAULT_TECHNIQUE } from '../../rules/techniques.js';
 
 /** Phiên bản sửa dữ liệu/migration hiện tại. Tăng giá trị này để chạy lại sửa chữa tự động khi deploy. */
-export const SCHEMA_VERSION = '2026-12-31-v1';
+export const SCHEMA_VERSION = '2026-12-31-v2';
 
 // `qi` là linh khí trong cảnh giới hiện tại, không giới hạn trên nên tích trữ được khi chưa đột phá.
 // `best_tier` là tầng cao nhất đã nhận thưởng trong cảnh giới này.
@@ -107,8 +109,8 @@ const ADDED_COLUMNS = [
   'truc_co', 'kim_dan',
   // Phẩm của đan tăng tốc đang dùng, đan chiến đấu đang dùng (xem battlePill), kinh nghiệm và số lần luyện đan thành công. boost và guard cũng lưu phẩm đan.
   'buff_all_rank', 'buff_voice_rank', 'buff_chat_rank', 'war_pill', 'war_rank', 'war_until', 'alchemy_exp', 'brew_count',
-  // Cấp ô vũ khí và kinh nghiệm luyện khí sư.
-  'slot_vu_khi', 'forge_exp',
+  // Cấp ô vũ khí, phi kiếm và kinh nghiệm luyện khí sư.
+  'slot_vu_khi', 'slot_phi_kiem', 'forge_exp',
   // Người chơi đã tự tắt hoặc tự bật tự luyện đan. Cả hai là 0 thì theo thể chất.
   'brew_off', 'brew_on',
   // Cấp ô đai lưng, ngọc bội. Trận bàn đang dùng (xem formation) và lúc hết tác dụng.
@@ -168,9 +170,9 @@ export function migrate({ db, sql, transaction }) {
 
 /**
  * Sửa chữa và đồng bộ dữ liệu cũ an toàn (idempotent, không mất dữ liệu người chơi):
- * - Xóa vật phẩm sai/đã bỏ hoặc count <= 0 trong inventory, deals, auctions.
+ * - Xóa vật phẩm sai/đã bỏ hoặc count <= 0 trong inventory, deals, auctions; hoàn tiền bị giữ.
  * - Giới hạn các chỉ số không âm (qi, alchemy_exp, forge_exp, will_bonus, brew_count, affection, grudge, nhan_duyen).
- * - Cập nhật mặc định cho các cột mới (npcs.race, npc_bonds.affection, user_bonds.affection, cultivators.brew_count).
+ * - Chuẩn hóa chủng tộc và bộ đếm luyện đan đã xác nhận; không suy đoán thành công từ EXP.
  */
 export function repairDatabase({ sql, transaction }, { force = false, now = Date.now() } = {}) {
   const already = sql('SELECT 1 AS found FROM schema_migrations WHERE id = ?').get(SCHEMA_VERSION);
@@ -183,8 +185,9 @@ export function repairDatabase({ sql, transaction }, { force = false, now = Date
       removedItems: 0,
       removedDeals: 0,
       removedAuctions: 0,
+      refundedBids: 0,
+      returnedItems: 0,
       fixedRaces: 0,
-      backfilledBonds: 0,
       backfilledBrews: 0,
     };
 
@@ -200,11 +203,29 @@ export function repairDatabase({ sql, transaction }, { force = false, now = Date
     // 2. Dọn deals / auctions chứa vật phẩm không còn tồn tại.
     for (const table of ['deals', 'auctions']) {
       const key = table === 'deals' ? 'removedDeals' : 'removedAuctions';
-      const rows = sql(`SELECT id, item FROM ${table}`).all();
+      const rows = sql(`SELECT * FROM ${table}`).all();
       for (const row of rows) {
-        if (row.item !== 'dan_quyen' && row.item !== 'khi_pho' && !isItem(row.item)) {
-          report[key] += sql(`DELETE FROM ${table} WHERE id = ?`).run(row.id).changes ?? 0;
+        const validGoods = row.formula
+          ? (row.item === 'dan_quyen' && isFormula(row.formula)) || (row.item === 'khi_pho' && isBlueprint(row.formula))
+          : isItem(row.item);
+        if (validGoods && Number.isSafeInteger(row.count) && row.count > 0) continue;
+        if (table === 'auctions') {
+          if (row.bidder && Number.isSafeInteger(row.price) && row.price > 0) {
+            sql(`INSERT INTO members (guild_id, user_id, points) VALUES (?, ?, ?)
+              ON CONFLICT (guild_id, user_id) DO UPDATE SET points = points + excluded.points`).run(row.guild_id, row.bidder, row.price);
+            sql('INSERT INTO history (guild_id, user_id, amount, reason, at) VALUES (?, ?, ?, ?, ?)')
+              .run(row.guild_id, row.bidder, row.price, 'Hoàn giá đấu giá lỗi khi sửa dữ liệu', now);
+            if (row.auto) sql('UPDATE cultivators SET auto_budget = auto_budget + ? WHERE guild_id = ? AND user_id = ?')
+              .run(row.price, row.guild_id, row.bidder);
+            report.refundedBids += row.price;
+          }
+          if (row.seller && isItem(row.item) && Number.isSafeInteger(row.count) && row.count > 0) {
+            sql(`INSERT INTO inventory (guild_id, user_id, item, count) VALUES (?, ?, ?, ?)
+              ON CONFLICT (guild_id, user_id, item) DO UPDATE SET count = count + excluded.count`).run(row.guild_id, row.seller, row.item, row.count);
+            report.returnedItems += row.count;
+          }
         }
+        report[key] += sql(`DELETE FROM ${table} WHERE id = ?`).run(row.id).changes ?? 0;
       }
     }
 
@@ -238,17 +259,15 @@ export function repairDatabase({ sql, transaction }, { force = false, now = Date
       report.fixedRaces += 1;
     }
 
-    report.backfilledBonds += sql('UPDATE npc_bonds SET affection = points WHERE affection = 0 AND points > 0').run().changes ?? 0;
-    report.backfilledBonds += sql('UPDATE user_bonds SET affection = points WHERE affection = 0 AND points > 0').run().changes ?? 0;
-
+    sql('UPDATE formulas SET successes = 0 WHERE successes < 0').run();
     report.backfilledBrews += sql(`
       UPDATE cultivators SET brew_count = (
-        SELECT COALESCE(SUM(f.exp), 0) FROM formulas f
-        WHERE f.guild_id = cultivators.guild_id AND f.user_id = cultivators.user_id AND f.exp > 0
+        SELECT COALESCE(SUM(f.successes), 0) FROM formulas f
+        WHERE f.guild_id = cultivators.guild_id AND f.user_id = cultivators.user_id
       )
-      WHERE brew_count = 0 AND EXISTS (
-        SELECT 1 FROM formulas f
-        WHERE f.guild_id = cultivators.guild_id AND f.user_id = cultivators.user_id AND f.exp > 0
+      WHERE brew_count < (
+        SELECT COALESCE(SUM(f.successes), 0) FROM formulas f
+        WHERE f.guild_id = cultivators.guild_id AND f.user_id = cultivators.user_id
       )
     `).run().changes ?? 0;
 

@@ -28,7 +28,8 @@ export function createBreakthrough(tools) {
     if (row.realm === REALMS.length - 1) return { max: true, progress, row };
     const need = quest(row.realm);
     const pill = REALMS[row.realm + 1].pill;
-    const brewedPill = (sql('SELECT exp FROM formulas WHERE guild_id = ? AND user_id = ? AND formula = ?').get(row.guild_id, row.user_id, pill)?.exp ?? 0) > 0 ? 1 : 0;
+    const brewedPill = sql('SELECT successes FROM formulas WHERE guild_id = ? AND user_id = ? AND formula = ?')
+      .get(row.guild_id, row.user_id, pill)?.successes ?? 0;
     const has = {
       messages: row.quest_messages,
       minutes: row.quest_minutes,

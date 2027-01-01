@@ -1,5 +1,5 @@
 {
-  "moTa": "Các công thức tính của hệ thống tu tiên, để tra cứu. Bot tính bằng mã trong src, sửa file này không đổi cách tính. Test so các công thức có hàm riêng trong mã, còn phần thưởng và kỳ ngộ tính ngay trong các file store thì chỉ kiểm tra là tính được. Muốn chỉnh số thì sửa các file được dẫn ở mục so.",
+  "moTa": "Các công thức tính gốc của hệ thống tu tiên, để tra cứu. Buff cấp và nội tại chỉ số phụ ở chi-so-phu.json được áp dụng thêm qua src/rules/attributes.js; không cộng lặp các cấp. Bot tính bằng mã trong src, sửa file này không đổi cách tính. Test so các công thức có hàm riêng trong mã, còn phần thưởng và kỳ ngộ tính ngay trong các file store thì chỉ kiểm tra là tính được. Muốn chỉnh số thì sửa các file được dẫn ở mục so.",
   "chuThich": {
     "congThuc": "** là lũy thừa. lamTron: làm tròn, lamTronLen: làm tròn lên, lamTronXuong: làm tròn xuống, can: căn bậc hai",
     "so": "Hằng số trong công thức và nơi lưu, dạng tên-file.mục.tên; config là src/config.js",

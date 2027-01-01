@@ -20,6 +20,7 @@ import { createPractice } from './practice.js';
 import { createQi } from './qi.js';
 import { migrate, repairDatabase } from './schema.js';
 import { createWorld } from './world.js';
+import { createStatRewards } from './stat-rewards.js';
 
 /**
  * Nối các phần tu luyện của store. `base` là các hàm chung từ createStore.
@@ -48,6 +49,7 @@ export function createCultivation(base) {
   add(createPerson(tools));
   add(createBag(tools));
   add(createWorld(tools));
+  add(createStatRewards(tools));
   add(createQi(tools));
   add(createItems(tools));
   add(createDuel(tools));

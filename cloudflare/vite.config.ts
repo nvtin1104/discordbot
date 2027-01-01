@@ -8,7 +8,7 @@ export default defineConfig({
 	lint: {
 		extends: [workersLint],
 		env: workersLint.env,
-		ignorePatterns: [...workersLint.ignorePatterns, "scripts/**"],
+		ignorePatterns: [...workersLint.ignorePatterns, "scripts/**", "public/**"],
 		options: { typeAware: true, typeCheck: true },
 		overrides: [
 			{
@@ -18,8 +18,21 @@ export default defineConfig({
 				rules: { "import/no-namespace": "off" },
 			},
 			{
+				// Giao diện Discord Activity chạy trong trình duyệt.
+				files: ["client/**"],
+				env: { browser: true },
+				rules: {
+					"typescript/no-unsafe-type-assertion": "off",
+					"typescript/no-unsafe-argument": "off",
+					"typescript/no-unsafe-assignment": "off",
+					"typescript/no-unsafe-call": "off",
+					"typescript/no-unsafe-member-access": "off",
+					"typescript/no-unsafe-return": "off",
+				},
+			},
+			{
 				// Dữ liệu theo tài liệu của Discord, không kiểm tra lại từng trường.
-				files: ["src/gateway.ts", "src/bot.ts", "src/xidach.ts", "test/**"],
+				files: ["src/gateway.ts", "src/bot.ts", "src/xidach.ts", "src/activity.ts", "test/**"],
 				rules: { "typescript/no-unsafe-type-assertion": "off" },
 			},
 			{

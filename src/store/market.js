@@ -205,7 +205,7 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
             .flatMap((auction) => {
               const least = minBid(auction);
               const people = activePeople(auction.guild_id, now, config.personality.trade.activeMs)
-                .filter((row) => row.user_id !== auction.bidder)
+                .filter((row) => row.user_id !== auction.bidder && row.user_id !== auction.seller)
                 .map((row) => ({ row, limit: autoLimit(row, auction, now) }))
                 .filter(({ limit }) => limit >= least)
                 .sort((a, b) => b.limit - a.limit);
@@ -231,6 +231,7 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
         transaction(() => {
           const auction = sql('SELECT * FROM auctions WHERE id = ? AND guild_id = ? AND expires_at > ?').get(id, guildId, now);
           if (!auction) return { status: 'none' };
+          if (auction.seller === userId) return { status: 'seller', auction };
           if (auction.bidder === userId) return { status: 'leading', auction };
           if (!Number.isSafeInteger(amount) || amount < minBid(auction)) return { status: 'low', auction };
           ensure(guildId, userId);
@@ -241,10 +242,10 @@ export function createMarket({ db, sql, transaction, ensure, addPoints, takePoin
       openPlayerAuction: (guildId, userId, item, count = 1, startPrice = 0, now = Date.now()) =>
         transaction(() => {
           if (sql('SELECT 1 FROM auctions WHERE guild_id = ?').get(guildId)) return { status: 'busy' };
-          if (!ITEMS[item] || count < 1) return { status: 'none' };
+          if (!Object.hasOwn(ITEMS, item) || !Number.isSafeInteger(count) || count < 1 || !Number.isSafeInteger(startPrice) || startPrice < 0) return { status: 'none' };
           const have = countItem ? countItem(guildId, userId, item) : 0;
           if (have < count) return { status: 'poor' };
-          takeItem(guildId, userId, item, count);
+          if (!takeItem(guildId, userId, item, count)) return { status: 'poor' };
           const worth = Math.max(startPrice, (ITEMS[item].price ?? (ITEMS[item].sell ?? 50) * 2) * count);
           const price = startPrice > 0 ? startPrice : Math.max(10, Math.round(worth * config.trade.startRate));
           const auction = {

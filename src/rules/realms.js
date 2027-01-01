@@ -2,6 +2,8 @@ import roots from '../catalog/linh-can.json' with { type: 'json' };
 import attributes from '../catalog/thuoc-tinh.json' with { type: 'json' };
 import catalog from '../catalog/canh-gioi.json' with { type: 'json' };
 import { config } from '../config.js';
+import { attributeBonus } from './attributes.js';
+import { flyingSwordEffect } from './gear.js';
 import { BUFFS, formation, pillFor, pillKey } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { mindOf } from './renown.js';
@@ -29,7 +31,7 @@ export const rootLabel = ({ root, root_grade: grade, elements }) =>
 
 /** Chỉ số nhân vật. Khóa cũng là tên cột trong cơ sở dữ liệu. */
 export const STATS = attributes.stats;
-/** Các chỉ số cộng được bằng điểm tiềm năng. Ngộ tính chỉ tăng nhờ đan (xem insight.js). */
+/** Các chỉ số cộng được bằng điểm tiềm năng. Ngộ tính tăng từ đan, cơ duyên và phúc thưởng. */
 export const OPEN_STATS = Object.keys(STATS).filter((key) => !STATS[key].pillOnly);
 
 /**
@@ -127,7 +129,8 @@ export function speed(row, now, source = null) {
   const field = array?.stat === 'speed' ? array.amount / 100 : 0;
   const natural = (1 + row.realm * config.realm.speedStep) * rootSpeed(row) * (1 + row.dao_speed / 100);
   const talent = 1 + (techniqueBonus(row).speed + physiqueBonus(row).speed + powerBonus(row, 'speed')) / 100;
-  return natural * talent * (1 + stat) * (1 + buff + field) * (1 + mindOf(row).speed / 100) * (row.debuff_speed > now ? config.woe.speed : 1);
+  const sourceBonus = source === 'chat' ? attributeBonus(row, 'chatQi') : source === 'voice' ? attributeBonus(row, 'voiceQi') : 0;
+  return natural * talent * (1 + stat) * (1 + buff + field) * (1 + mindOf(row).speed / 100) * (1 + sourceBonus) * (1 + attributeBonus(row, 'allQi')) * (1 + flyingSwordEffect(row, 'speed') / 100) * (row.debuff_speed > now ? config.woe.speed : 1);
 }
 
 /** Các yêu cầu để rời cảnh giới này, ngoài linh khí và đan. */
@@ -150,7 +153,7 @@ export function breakthroughChance(row, path) {
   const { chance, chanceStep, minChance, failBonus } = config.breakthrough;
   const base = Math.max(chance - row.realm * chanceStep, minChance) + pathsFrom(row.realm)[path].chance;
   const bonus =
-    row.fails * failBonus + row.khi_van * config.stats.luckChance + mindOf(row).chance / 100 + (row.boost ? pillFor(pillKey('pha_chuong', row.boost), row.realm).chance : 0);
+    row.fails * failBonus + row.khi_van * config.stats.luckChance + attributeBonus(row, 'breakthrough') + mindOf(row).chance / 100 + (row.boost ? pillFor(pillKey('pha_chuong', row.boost), row.realm).chance : 0);
   return Math.min(Math.max(base + bonus, 0.05), 1);
 }
 
@@ -158,5 +161,5 @@ export function breakthroughChance(row, path) {
 export function breakthroughLoss(row) {
   const { guard, maxGuard } = config.stats;
   const kept = 1 - Math.min(row.the_phach * guard, maxGuard);
-  return Math.round(realmCost(row.realm, costRate(row)) * config.breakthrough.loss * kept * (row.guard ? pillFor(pillKey('ho_mach', row.guard), row.realm).keep : 1));
+  return Math.round(realmCost(row.realm, costRate(row)) * config.breakthrough.loss * kept * (1 - attributeBonus(row, 'lossReduction')) * (row.guard ? pillFor(pillKey('ho_mach', row.guard), row.realm).keep : 1));
 }

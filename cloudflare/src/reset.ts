@@ -1,5 +1,7 @@
-/** Tăng số này rồi deploy để xóa sạch dữ liệu thêm một lần nữa. KHÔNG tăng nếu không muốn mất dữ liệu. */
-const DATA_VERSION = 4;
+/** Phiên bản epoch của thế giới, độc lập với migration giữ dữ liệu. */
+export const DATA_VERSION = 4;
+// Mặc định giữ dữ liệu kể cả version KV cũ/mất. Reset phá hủy chỉ khi duyệt đúng phiên bản này.
+const APPROVED_RESET_VERSION: number | null = null;
 export const KEY = "dataVersion";
 const REBIRTH = "rebirth";
 const MAX_TRIES = 5;
@@ -39,12 +41,16 @@ function noticeChannels(sql: SqlStorage, tables: Set<string>): Array<string> {
 }
 
 /**
- * Xóa người chơi và ván đang chơi nếu dữ liệu thuộc phiên bản cũ, giữ cài đặt của quản trị.
+ * Chỉ khi duyệt đúng phiên bản: xóa người chơi và ván đang chơi thuộc phiên bản cũ, giữ cài đặt quản trị.
  * Mỗi phiên bản chỉ chạy một lần. Tin báo reset được gửi sau bằng announceRebirth.
  */
-export function resetOnce(storage: DurableObjectStorage): boolean {
+export function resetOnce(storage: DurableObjectStorage, approvedVersion = APPROVED_RESET_VERSION): boolean {
 	const { kv, sql } = storage;
 	if ((kv.get<number>(KEY) ?? 0) >= DATA_VERSION) {
+		return false;
+	}
+	if (approvedVersion !== DATA_VERSION) {
+		kv.put(KEY, DATA_VERSION);
 		return false;
 	}
 	storage.transactionSync(() => {
@@ -62,7 +68,7 @@ export function resetOnce(storage: DurableObjectStorage): boolean {
 			}
 		}
 		if (tables.has("guild_options")) {
-			sql.exec("DELETE FROM guild_options WHERE name IN ('next_drop', 'next_heaven', 'next_npc')"); // lịch sự kiện, không phải cài đặt
+			sql.exec("DELETE FROM guild_options WHERE name IN ('next_drop', 'next_heaven', 'next_npc', 'next_omen_kind')"); // lịch sự kiện, không phải cài đặt
 		}
 		for (const [key] of Array.from(kv.list())) {
 			if (!KEEP.has(key)) {

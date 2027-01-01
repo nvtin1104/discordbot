@@ -1,9 +1,10 @@
 import { config } from '../config.js';
+import { ATTRIBUTE_THRESHOLDS, ATTRIBUTE_TRACKS, attributeEffectText, attributeInfo } from '../rules/attributes.js';
 import { COLOR, number, percent, time, times } from '../format.js';
 import { attendanceDays } from '../rules/attendance.js';
 import { fighter } from '../rules/combat.js';
 import { gearName } from '../rules/gear.js';
-import { insightText, learnBonus } from '../rules/insight.js';
+import { insightText } from '../rules/insight.js';
 import { battlePill, formation, itemLabel } from '../rules/items.js';
 import { willOf } from '../rules/journey.js';
 import { natureText } from '../rules/personality.js';
@@ -65,7 +66,10 @@ export function createProfile({ store, api }) {
     const buffs = [...activeBuffs(person, now), battlePill(person, now), formation(person, now)].filter(Boolean).map(({ item, until }) => `${itemLabel(item)} hết ${time(until)}`);
     const { yesterday } = attendanceDays(now);
     const streak = member.last_day >= yesterday ? member.streak : 0; // chuỗi đã đứt thì hiện 0
-    const stats = Object.entries(STATS).map(([key, { name, emoji }]) => `${emoji} ${name}: **${person[key]}**`);
+    const stats = Object.entries(STATS).map(([key, { name, emoji }]) => {
+      const rank = attributeInfo(person, key);
+      return `${emoji} ${name}: **${person[key]}** · Cấp ${rank.level} ${rank.name}`;
+    });
     return {
       color: COLOR,
       author: { name: user.global_name ?? user.username ?? 'Đạo hữu', icon_url: avatarUrl(user) },
@@ -109,7 +113,7 @@ export function createProfile({ store, api }) {
     const { stat, luckCrit, energyStat, dodgeStat, guardStat } = config.combat;
     const fine = (value) => `${(value * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
     const effects = {
-      ngo_tinh: `+${percent(learnBonus(person))} thuần thục, +${percent(person.ngo_tinh * perSpeed)} linh khí, +${percent(person.ngo_tinh * stat)} công, +${percent(person.ngo_tinh * energyStat)} linh lực`,
+      ngo_tinh: `+${percent(person.ngo_tinh * config.stats.learn)} thuần thục, +${percent(person.ngo_tinh * perSpeed)} linh khí, +${percent(person.ngo_tinh * stat)} công, +${percent(person.ngo_tinh * energyStat)} linh lực`,
       can_cot: `+${percent(person.can_cot * perSpeed)} linh khí, +${percent(person.can_cot * stat)} thủ, +${fine(person.can_cot * guardStat)} giảm thương`,
       khi_van: `+${percent(person.khi_van * luckFind)} gặp cơ duyên, +${percent(person.khi_van * luckChance)} đột phá, +${percent(person.khi_van * luckCrit)} chí mạng, +${fine(person.khi_van * dodgeStat)} né đòn`,
       the_phach: `+${percent(person.the_phach * stat)} HP, -${percent(Math.min(person.the_phach * guard, config.stats.maxGuard))} linh khí mất`,
@@ -123,10 +127,11 @@ export function createProfile({ store, api }) {
             `Linh căn: **${rootLabel(person)}** (tốc độ ×${number(rootSpeed(person))})`,
             `Thể chất: **${physiqueLabel(person)}** (${physiqueText(person)})`,
             `Công pháp: **${TECHNIQUES[person.technique].name}** (đổi ở \`/congphap\`)`,
+            '**Hiệu ứng gốc theo điểm** (buff cấp và nội tại xem ở nút bên dưới):',
             ...Object.entries(STATS).map(
-              ([key, { name, emoji, note }]) => `${emoji} **${name} ${person[key]}**: ${note} (${effects[key]})`,
+              ([key, { name, emoji, note }]) => `${emoji} **${name} ${person[key]} · Cấp ${attributeInfo(person, key).level}**: ${note} (${effects[key]})`,
             ),
-            `Ngộ tính chỉ tăng nhờ đan hiếm gặp khi lịch luyện hoặc cơ duyên, số viên đã dùng: ${insightText(person)}`,
+            `Ngộ tính tăng nhờ đan hiếm, cơ duyên và phúc thưởng toàn thế giới, số viên đan đã dùng: ${insightText(person)}`,
             `\nĐiểm tiềm năng còn lại: **${person.potential}**. Mỗi lần đột phá được thêm ${Math.min(...potentials)}-${Math.max(...potentials)} điểm tùy cấp.`,
             `\n__Thần thông__ (mỗi lần đột phá lĩnh ngộ một môn)`,
             ...(person.powers.length ? person.powers.map((power) => `${powerLabel(power)}, ${powerText(power)}`) : ['Chưa có']),
@@ -139,7 +144,38 @@ export function createProfile({ store, api }) {
             button(`stat:${key}`, `+1 ${STATS[key].name}`, 'primary', person.potential < 1),
           ),
         ),
+        row(button('hoso:phuchiso', '🌟 Cấp độ & nội tại chỉ số', 'secondary')),
       ],
+    };
+  }
+
+  function attributeView(person) {
+    const levels = ATTRIBUTE_THRESHOLDS.length;
+    return {
+      embeds: [{
+        color: COLOR,
+        title: '🌟 Chỉ số phụ · Cấp độ & nội tại',
+        description: `Tự nâng cấp khi đạt **${ATTRIBUTE_THRESHOLDS.join(' / ')} điểm**. Không tiêu hao điểm; buff cấp hiện tại có hiệu lực ngay, nội tại tự kích hoạt, không cần trang bị.\n`,
+        fields: Object.entries(STATS).map(([key, { name, emoji }]) => {
+          const info = attributeInfo(person, key);
+          const track = ATTRIBUTE_TRACKS[key];
+          const passiveEffects = new Set(info.passives.flatMap((passive) => passive.effects));
+          const buffs = Object.entries(info.effects).filter(([effect, value]) => value && !passiveEffects.has(effect)).map(([effect, value]) => attributeEffectText(effect, value));
+          const skills = info.passives.map((passive) => {
+            const values = passive.effects.map((effect) => attributeEffectText(effect, passive.unlocked ? info.effects[effect] : track.effects[effect][passive.level - 1]));
+            return `${passive.unlocked ? '✅' : '🔒'} **${passive.name}**${passive.unlocked ? '' : ` (mốc ${number(passive.need)} điểm)`}: ${values.join(', ')}`;
+          });
+          const progress = info.next === null ? 1 : (info.points - info.start) / (info.next - info.start);
+          return {
+            name: `${emoji} ${name} · Cấp ${info.level}/${levels} — ${info.name}`,
+            value: [
+              `${progressBar(progress)} ${number(info.points)}${info.next === null ? ' điểm (tối đa cấp)' : `/${number(info.next)} điểm · còn ${number(info.next - info.points)} đến ${track.names[info.level]}`}`,
+              `**Buff cấp:** ${buffs.join(', ') || 'Chưa có bonus cấp độ.'}`,
+              ...skills,
+            ].join('\n'),
+          };
+        }),
+      }],
     };
   }
 
@@ -161,6 +197,7 @@ export function createProfile({ store, api }) {
             button('hoso:canhgioi', 'Các cảnh giới', 'secondary'),
             button('hoso:lichsu', 'Lịch sử linh thạch', 'secondary'),
           ),
+          row(button('hoso:phuchiso', '🌟 Cấp độ & nội tại chỉ số', 'secondary')),
         ],
       });
     },
@@ -211,10 +248,15 @@ export function createProfile({ store, api }) {
       await api.reply(interaction, { ...view, flags: EPHEMERAL });
     },
 
+    async attributes(interaction) {
+      const person = store.getCultivator(interaction.guild_id, interaction.member.user.id);
+      await api.reply(interaction, { ...attributeView(person), flags: EPHEMERAL });
+    },
+
     async raiseStat(interaction, stat) {
       const { guild_id: guildId, member } = interaction;
       if (!store.raiseStat(guildId, member.user.id, stat)) {
-        await api.whisper(interaction, OPEN_STATS.includes(stat) ? 'Bạn đã hết điểm tiềm năng.' : 'Chỉ số này chỉ tăng nhờ đan dược hiếm, không cộng bằng điểm tiềm năng.');
+        await api.whisper(interaction, OPEN_STATS.includes(stat) ? 'Bạn đã hết điểm tiềm năng.' : 'Ngộ tính tăng nhờ đan hiếm, cơ duyên hoặc phúc thưởng thế giới; không cộng bằng điểm tiềm năng.');
         return;
       }
       await api.update(interaction, statsView(guildId, member.user.id));

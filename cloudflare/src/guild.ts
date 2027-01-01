@@ -1,5 +1,5 @@
 import { PERMISSION } from "./discord.ts";
-import type { Channel, GuildCreate, Member, Role, VoiceState } from "./discord.ts";
+import type { Channel, GuildCreate, Member, Presence, Role, VoiceState } from "./discord.ts";
 import { config } from "../../src/config.js";
 
 type Voice = { channelId: string; deaf: boolean; bot: boolean; mute: boolean; live: boolean };
@@ -30,6 +30,9 @@ export class Guild {
 	/** ID các lệnh đã đăng ký, theo tên. Rỗng cho đến khi đăng ký xong. */
 	commandIds: Record<string, string> = {};
 	private readonly voice = new Map<string, Voice>();
+	private readonly humans = new Set<string>();
+	private readonly present = new Set<string>();
+	readonly memberNames = new Map<string, string>();
 	private botRoles: Array<string> = [];
 
 	constructor(
@@ -47,10 +50,41 @@ export class Guild {
 			this.channels.set(channel.id, channel);
 		}
 		const members = new Map(data.members.map((member) => [member.user?.id, member]));
+		for (const member of data.members) this.rememberMember(member);
+		for (const presence of data.presences ?? []) this.setPresence(presence);
 		this.setBotMember(members.get(botId));
 		for (const state of data.voice_states) {
 			this.setVoice(state, members.get(state.user_id));
 		}
+	}
+
+	rememberMember(member: Member): void {
+		if (!member.user) return;
+		if (member.user.bot || member.user.id === this.botId) this.humans.delete(member.user.id);
+		else {
+			this.humans.add(member.user.id);
+			const label = member.user.global_name ?? member.user.username;
+			if (label) this.memberNames.set(member.user.id, label);
+		}
+	}
+
+	forgetMember(userId: string): void {
+		this.humans.delete(userId);
+		this.present.delete(userId);
+		this.voice.delete(userId);
+	}
+
+	setPresence(presence: Presence): void {
+		const { user, status } = presence;
+		if (user.bot === true) this.humans.delete(user.id);
+		else if (user.bot === false && user.id !== this.botId) this.humans.add(user.id);
+		if (["online", "idle", "dnd"].includes(status) && user.id !== this.botId) this.present.add(user.id);
+		else this.present.delete(user.id);
+	}
+
+	hasOnline(presenceIntent: boolean): boolean {
+		if ([...this.voice.values()].some(({ bot, channelId }) => !bot && channelId !== this.afkChannelId)) return true;
+		return presenceIntent && [...this.present].some((id) => this.humans.has(id));
 	}
 
 	setBotMember(member: Member | undefined): void {
@@ -64,6 +98,7 @@ export class Guild {
 			this.voice.delete(state.user_id);
 			return;
 		}
+		this.rememberMember(member);
 		this.voice.set(state.user_id, {
 			channelId: state.channel_id,
 			deaf: state.deaf || state.self_deaf,
@@ -74,7 +109,7 @@ export class Guild {
 	}
 
 	/** Những người đang treo voice. Ở một mình hoặc tắt tiếng thì `rate` thấp hơn. */
-	idlePeople(): Array<{ id: string; rate: number; talk: boolean; live: boolean }> {
+	idlePeople(): Array<{ id: string; rate: number; talk: boolean; live: boolean; room?: string; roomPeers: number }> {
 		const { minPeople, idleRate } = config.voice;
 		const people = [...this.voice].filter(
 			([, { bot, channelId }]) => !bot && channelId !== this.afkChannelId,
@@ -82,8 +117,9 @@ export class Guild {
 		const active = (id: string): number =>
 			people.filter(([, { channelId, deaf }]) => channelId === id && !deaf).length;
 		return people.map(([id, { channelId, deaf, mute, live }]) => {
-			const together = !deaf && active(channelId) >= minPeople;
-			return { id, rate: together ? 1 : idleRate, talk: together && !mute, live };
+			const roomPeers = deaf ? 1 : active(channelId);
+			const together = !deaf && roomPeers >= minPeople;
+			return { id, rate: together ? 1 : idleRate, talk: together && !mute, live, room: deaf ? undefined : channelId, roomPeers };
 		});
 	}
 

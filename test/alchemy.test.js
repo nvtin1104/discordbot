@@ -8,6 +8,7 @@ import { config } from '../src/config.js';
 import { openStore } from '../src/node/db.js';
 import { FORMULAS, brewChance } from '../src/rules/alchemy.js';
 import { fight, fighter } from '../src/rules/combat.js';
+import { ITEMS } from '../src/rules/items.js';
 import { willOf } from '../src/rules/journey.js';
 import { breakthroughChance, quest as questOf } from '../src/rules/realms.js';
 import { TECHNIQUES } from '../src/rules/techniques.js';
@@ -104,6 +105,26 @@ test('phẩm đan sư và thông thạo: mở đan hiếm, dễ thành công và
   assert.deepEqual(brewed(bot, 'truc_co', 1, [0.88, 0.44]).made, { truc_co: 1 });
 });
 
+test('đột phá: chỉ mẻ đan đúng loại luyện thành công mới được tính, không tính EXP hay mẻ hỏng', () => {
+  const bot = make();
+  const { store, db } = bot;
+  alchemist(bot, { truc_co: 70 }, config.alchemy.levelExp[2]);
+  for (const [item, count] of Object.entries(FORMULAS.truc_co.items)) {
+    db.prepare('INSERT INTO inventory VALUES (?, ?, ?, ?)').run(G, U, item, count * 2);
+  }
+  const hasBrew = () => bot.needs().has.brews;
+  assert.equal(hasBrew(), 0); // Đọc/trùng đan phương vẫn có EXP, nhưng chưa luyện thành công.
+  assert.equal(brewed(bot, 'truc_co', 1, [0.999]).failed, 1);
+  assert.equal(hasBrew(), 0);
+  assert.equal(store.getCultivator(G, U).brew_count, 0);
+  assert.equal(brewed(bot, 'truc_co', 1, [0, 0.999]).failed, 0);
+  assert.equal(hasBrew(), 1);
+  assert.equal(store.getCultivator(G, U).brew_count, 1);
+  store.repairDatabase(true);
+  assert.equal(hasBrew(), 1);
+  store.close();
+});
+
 test('tự luyện đan khi tu luyện: đủ đồ mới luyện, đủ dùng thì thôi, chừa đồ đột phá, tắt được', async () => {
   const { store, db, dice, features, sent, press } = make();
   const auto = (value = 0) => {
@@ -195,7 +216,7 @@ test('đan phương: nhận là tự học, nhận trùng thì thêm thông th�
   assert.deepEqual([first.event, first.learned.known], ['recipe', false]);
   const known = () => store.formulas(G, U).known;
   assert.equal(known().length, config.alchemy.start.length + 1);
-  const rare = Object.keys(FORMULAS).filter((key) => FORMULAS[key].rarity === 'pham');
+  const rare = Object.keys(FORMULAS).filter((key) => FORMULAS[key].rarity === 'pham' && !FORMULAS[key].worldLevel);
   for (let i = 1; known().length < rare.length; i += 1) {
     dice.next = [0.1];
     store.roam(G, U, NOW + i * DAY);
@@ -262,7 +283,7 @@ test('đan tăng tốc: đúng nguồn, cộng dồn thời gian, có giới h�
 test('đan tăng linh khí có giới hạn mỗi ngày, mua cần đủ linh thạch', () => {
   const { store } = make();
   assert.equal(store.buy(G, U, 'tu_khi', 1), 'poor');
-  store.adjust(G, U, 3000);
+  store.adjust(G, U, ITEMS.tu_khi.price * 10);
   assert.equal(store.buy(G, U, 'tu_khi', 11), 'poor');
   assert.equal(store.buy(G, U, 'tu_khi', 10), 'ok');
   for (let i = 0; i < config.pillsPerDay; i += 1) assert.equal(store.useItem(G, U, 'tu_khi', NOW).status, 'ok');

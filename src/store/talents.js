@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { attributeBonus } from '../rules/attributes.js';
 import { enlightened } from '../rules/insight.js';
 import { PHYSIQUES } from '../rules/physiques.js';
 import { legacyChoice } from '../rules/personality.js';
@@ -308,7 +309,7 @@ export function createTalents({ db, sql, transaction, ensure, takePoints, random
   /** Thử vận: trả về cơ duyên vừa nhận hoặc null. `pity` là lần này có tính vào bảo hiểm không. */
   function tryFortune(row, chance, now, { pity = false } = {}) {
     if (!chance) return null;
-    if (!(pity && row.pity >= config.fortune.pity) && random() >= chance) {
+    if (!(pity && row.pity >= config.fortune.pity) && random() >= chance * (1 + attributeBonus(row, 'fortuneRate'))) {
       if (pity) update(row, { pity: row.pity + 1 });
       return null;
     }

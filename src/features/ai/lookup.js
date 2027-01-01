@@ -1,4 +1,6 @@
 import { FORMULAS, RARITIES, alchemyLevel, brewChance, masteryLevel, pillName } from '../../rules/alchemy.js';
+import { attributeBonus, attributeInfo } from '../../rules/attributes.js';
+import { worldVein } from '../../rules/world.js';
 import { fighter } from '../../rules/combat.js';
 import { config } from '../../config.js';
 import { durationText, number } from '../../format.js';
@@ -41,6 +43,7 @@ export function createLookup({ store }) {
     const { row: person, known: formulas } = store.formulas(guildId, userId);
     return {
       person,
+      world: store.getWorld(guildId).level,
       stock: Object.fromEntries(store.bag(guildId, userId).map(({ item, count }) => [item, count])),
       formulas: new Map(formulas.map(({ key, exp }) => [key, exp])),
       blueprints: store.blueprints(guildId, userId).known,
@@ -65,7 +68,9 @@ export function createLookup({ store }) {
     const own = ({ item }) => item === base;
     const inTrade = (goods) => Object.keys(goods).some((key) => own({ item: ITEMS[key]?.base ?? key }));
     const { price, find } = ITEMS[base];
+    const vein = worldVein(base);
     return [
+      vein && `khai thác linh mạch cấp ${vein.level} ở /thegioi, hoặc thưởng mốc thế giới`,
       price && `mua ở /cuahang giá ${number(price)} linh thạch`,
       Object.hasOwn(FORMULAS, base) && 'luyện ở /luyendan',
       isTool(base) && 'luyện ở /luyenkhi',
@@ -89,12 +94,13 @@ export function createLookup({ store }) {
     if (uses.length) lines.push(`Dùng để luyện: ${more(uses, 12).join(', ')}.`);
     if (isTool(base)) lines.push(forgeText(base, mine));
     if (Object.hasOwn(FORMULAS, base)) {
-      const { items, level, rarity, count } = FORMULAS[base];
+      const { items, level, rarity, count, worldLevel } = FORMULAS[base];
       const exp = mine.formulas.get(base);
       const own = alchemyLevel(mine.person.alchemy_exp);
       lines.push(
+        ...(worldLevel ? [`Đan phương tự mở khi thế giới cấp ${worldLevel} (hiện cấp ${mine.world}).`] : []),
         `Đan phương ${pillName(base)}: ${RARITIES[rarity].name}, cần đan sư phẩm ${level} (người hỏi phẩm ${own}), mỗi mẻ ${count ?? 1} viên, nguyên liệu ${materials(items, mine.stock)}. ${
-          exp === undefined ? 'Người hỏi CHƯA biết đan phương này.' : `Người hỏi đã biết, ${own < level ? 'chưa đủ phẩm đan sư' : `tỉ lệ thành công ${percent(brewChance(base, own, masteryLevel(exp)))}`}, đủ nguyên liệu cho ${batches(items, mine.stock)} mẻ.`
+          exp === undefined ? 'Người hỏi CHƯA biết đan phương này.' : `Người hỏi đã biết, ${own < level ? 'chưa đủ phẩm đan sư' : `tỉ lệ thành công ${percent(brewChance(base, own, masteryLevel(exp), attributeBonus(mine.person, 'craftChance')))}`}, đủ nguyên liệu cho ${batches(items, mine.stock)} mẻ.`
         }`,
       );
     }
@@ -107,7 +113,7 @@ export function createLookup({ store }) {
     const own = forgeLevel(mine.person.forge_exp);
     const exp = mine.blueprints.get(plan.blueprint);
     const spirits = piece?.model ? spiritPool(piece.model).map((skill) => spiritText({ ...piece, spirit: 1, skill })) : [];
-    return `Luyện ở /luyenkhi: cần luyện khí sư phẩm ${plan.level} (người hỏi phẩm ${own}), ${exp === undefined ? `CHƯA biết khí phổ ${blueprintName(plan.blueprint)}` : `đã biết khí phổ, tỉ lệ thành công ${percent(forgeChance(plan, own, forgeMastery(exp)))}`}, tốn ${plan.will} tinh lực, nguyên liệu ${materials(plan.items, mine.stock)}.${spirits.length ? ` Linh tính có thể có: ${spirits.join('; ')}.` : ''}`;
+    return `${plan.worldLevel ? `Khí phổ tự mở khi thế giới cấp ${plan.worldLevel} (hiện cấp ${mine.world}). ` : ''}Luyện ở /luyenkhi: cần luyện khí sư phẩm ${plan.level} (người hỏi phẩm ${own}), ${exp === undefined ? `CHƯA biết khí phổ ${blueprintName(plan.blueprint)}` : `đã biết khí phổ, tỉ lệ thành công ${percent(forgeChance(plan, own, forgeMastery(exp), undefined, attributeBonus(mine.person, 'craftChance')))}`}, tốn ${plan.will} tinh lực, nguyên liệu ${materials(plan.items, mine.stock)}.${spirits.length ? ` Linh tính có thể có: ${spirits.join('; ')}.` : ''}`;
   }
 
   function weaponText(key, mine) {
@@ -233,7 +239,7 @@ export function createLookup({ store }) {
       const { points } = store.getMember(guildId, id);
       const { hp, attack, defense, crit, haste, energy, dodge, guard } = fighter(person, now);
       return [
-        `${name}: ${realmName(person.realm, progressOf(person))}, ${number(points)} linh thạch, linh căn ${rootLabel(person)}, thể chất ${physiqueLabel(person)}, công pháp ${TECHNIQUES[person.technique].name} cấp ${levelOf(person.technique_exp)}, ${Object.entries(STATS).map(([key, stat]) => `${stat.name} ${person[key]}`).join(', ')}`,
+        `${name}: ${realmName(person.realm, progressOf(person))}, ${number(points)} linh thạch, linh căn ${rootLabel(person)}, thể chất ${physiqueLabel(person)}, công pháp ${TECHNIQUES[person.technique].name} cấp ${levelOf(person.technique_exp)}, ${Object.entries(STATS).map(([key, stat]) => `${stat.name} ${person[key]} (cấp ${attributeInfo(person, key).level})`).join(', ')}`,
         `chiến đấu: HP ${number(hp)}, công ${number(attack)}, thủ ${number(defense)}, chí mạng ${percent(crit)}, tốc đánh ${number(Math.round(haste))}, linh lực ${number(energy)}, né ${percent(dodge)}, giảm thương ${percent(guard)}`,
         `tỉ thí ${person.pk_wins} thắng ${person.pk_losses} thua, danh vọng ${renownText(person)}, tâm tính ${mindText(person)}`,
         `đang mặc ${join(person.gear.map((item) => `${gearName(item)}${item.durability ? '' : ' (hỏng)'}`))}`,

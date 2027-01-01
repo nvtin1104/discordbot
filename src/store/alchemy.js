@@ -1,5 +1,6 @@
 import { FORMULAS, RARITIES, alchemyLevel, bonusChance, brewChance, brewGrades, isFormula, masteryLevel, professionExpDelta, rarityOf } from '../rules/alchemy.js';
 import { config } from '../config.js';
+import { attributeBonus, maxAttributeBonus } from '../rules/attributes.js';
 import { sizeOf } from '../rules/gear.js';
 import { ITEMS, pillKey } from '../rules/items.js';
 import { canMultitask } from '../rules/physiques.js';
@@ -14,6 +15,7 @@ const SCHEMA = `
     user_id TEXT NOT NULL,
     formula TEXT NOT NULL,
     exp INTEGER NOT NULL DEFAULT 0,
+    successes INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (guild_id, user_id, formula)
   );
 `;
@@ -25,9 +27,14 @@ const PILLS = new Set(REALMS.map(({ pill }) => pill));
 const RANKS = Object.keys(RARITIES);
 
 /** Đan phương và luyện đan. Nhận các hàm chung từ cultivation/index.js. */
-export function createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace }) {
+export function createAlchemy({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace, getWorld }) {
   const isNew = !sql("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'formulas'").get();
   db.exec(SCHEMA);
+  // EXP bao gồm cả mẻ hỏng và đọc đan phương trùng: không thể suy ra số mẻ thành công từ dữ liệu cũ.
+  const columns = sql("SELECT name FROM pragma_table_info('formulas')").all();
+  if (!columns.some(({ name }) => name === 'successes')) {
+    db.exec('ALTER TABLE formulas ADD COLUMN successes INTEGER NOT NULL DEFAULT 0');
+  }
   if (isNew) {
     // Người đã luyện đan từ bản trước giữ được các đan phương đang dùng.
     transaction(() => {
@@ -40,15 +47,20 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
   /** Đan phương đã biết: Map khóa -> số lần luyện, theo thứ tự danh mục. */
   function knownBy(row) {
     const rows = new Map(config.alchemy.start.map((key) => [key, 0]));
+    const { level } = getWorld(row.guild_id);
+    for (const [key, formula] of Object.entries(FORMULAS)) {
+      if (formula.worldLevel && formula.worldLevel <= level) rows.set(key, 0);
+    }
     for (const { formula, exp } of sql('SELECT formula, exp FROM formulas WHERE guild_id = ? AND user_id = ?').all(row.guild_id, row.user_id)) {
       rows.set(formula, exp);
     }
-    return new Map(Object.keys(FORMULAS).filter((key) => rows.has(key)).map((key) => [key, rows.get(key)]));
+    return new Map(Object.keys(FORMULAS).filter((key) => rows.has(key) && (!FORMULAS[key].worldLevel || FORMULAS[key].worldLevel <= level)).map((key) => [key, rows.get(key)]));
   }
-  const practise = (row, formula, exp) =>
+  const practise = (row, formula, exp, successes = 0) =>
     sql(
-      'INSERT INTO formulas (guild_id, user_id, formula, exp) VALUES (?, ?, ?, ?) ON CONFLICT (guild_id, user_id, formula) DO UPDATE SET exp = exp + excluded.exp',
-    ).run(row.guild_id, row.user_id, formula, exp);
+      `INSERT INTO formulas (guild_id, user_id, formula, exp, successes) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (guild_id, user_id, formula) DO UPDATE SET exp = exp + excluded.exp, successes = successes + excluded.successes`,
+    ).run(row.guild_id, row.user_id, formula, exp, successes);
 
   /** Học một đan phương, đã biết thì tăng thông thạo: { formula, known }. */
   function learn(row, formula) {
@@ -60,7 +72,7 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
   /** Bốc một đan phương theo độ hiếm. Có `row` thì ưu tiên loại người đó chưa biết trong độ hiếm vừa bốc. */
   function rollFormula(row = null, rarities = RANKS) {
     const rarity = pick(rarities.map((key) => [key, RARITIES[key].weight]));
-    const all = Object.keys(FORMULAS).filter((key) => FORMULAS[key].rarity === rarity);
+    const all = Object.keys(FORMULAS).filter((key) => FORMULAS[key].rarity === rarity && !FORMULAS[key].worldLevel);
     const known = row && knownBy(row);
     const fresh = known ? all.filter((key) => !known.has(key)) : all;
     const pool = fresh.length ? fresh : all;
@@ -79,7 +91,8 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
 
   /** Vì sao chưa luyện được `count` mẻ: 'level' | 'items' | 'full' | 'will', hoặc null nếu luyện được. */
   function blocked(row, recipe, count, now, stock, spare = {}) {
-    const { level, items, count: yields } = FORMULAS[recipe];
+    const { level, items, count: yields, worldLevel } = FORMULAS[recipe];
+    if (worldLevel && getWorld(row.guild_id).level < worldLevel) return 'world';
     if (alchemyLevel(row.alchemy_exp) < level) return 'level';
     const needs = Object.entries(items).map(([item, need]) => [item, need * count]);
     if (needs.some(([item, need]) => (stock.get(item) ?? 0) - (spare[item] ?? 0) < need)) return 'items';
@@ -93,7 +106,7 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
     const { items, minutes, level } = FORMULAS[recipe];
     for (const [item, need] of Object.entries(items)) takeItem(row.guild_id, row.user_id, item, need * count);
     update(row, tired(row, rarityOf(recipe).will * count, now));
-    const ms = craftMs(config.alchemy, minutes, count, alchemyLevel(row.alchemy_exp) - level, masteryLevel(knownBy(row).get(recipe)));
+    const ms = craftMs(config.alchemy, minutes, count, alchemyLevel(row.alchemy_exp) - level, masteryLevel(knownBy(row).get(recipe)), attributeBonus(row, 'craftSpeed'));
     const { ends_at: endsAt } = furnace.light(row, { kind: 'dan', recipe, count, ms, now, channelId });
     return { status: 'ok', recipe, count, endsAt, will: willOf(row, now), sealed: furnace.sealed(row, now) };
   }
@@ -112,7 +125,7 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
       const level = alchemyLevel(Math.max(0, row.alchemy_exp + exp));
       const skill = masteryLevel(mastery + i);
       const levelDiff = reqLevel - level;
-      if (random() >= brewChance(recipe, level, skill)) {
+      if (random() >= brewChance(recipe, level, skill, attributeBonus(row, 'craftChance'))) {
         failed += 1;
         exp += professionExpDelta({ base: gain, levelDiff, success: false, failExp: config.alchemy.failExp, debuffed });
         continue;
@@ -126,7 +139,7 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
       exp += professionExpDelta({ base: gain, levelDiff, success: true, debuffed });
     }
     exp = exp > 0 ? enlightened(row, exp, random) : exp;
-    practise(row, recipe, count);
+    practise(row, recipe, count, count - failed);
     const nextExp = Math.max(0, row.alchemy_exp + exp);
     update(row, {
       alchemy_exp: nextExp,
@@ -195,6 +208,7 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
         return transaction(() => {
           ensure(guildId, userId);
           const row = read(guildId, userId);
+          if (FORMULAS[recipe].worldLevel && getWorld(guildId).level < FORMULAS[recipe].worldLevel) return { status: 'world' };
           if (!knownBy(row).has(recipe)) return { status: 'none' };
           const status = furnace.burning(row) ? 'busy' : blocked(row, recipe, count, now, stockOf(row));
           return status ? { status } : start(row, recipe, count, now, channelId);
@@ -204,8 +218,14 @@ export function createAlchemy({ db, sql, transaction, ensure, random, pick, read
       /** Có thể tự khai lò luyện một mẻ khi vừa hoạt động. `source`: 'chat' hoặc 'voice'. Null nếu không luyện. */
       autoBrew: (guildId, userId, source, now, channelId) =>
         transaction(() => {
-          // Tung xúc xắc trước, vì đa số lần không luyện thì khỏi phải đọc người và túi đồ.
-          if (random() >= config.alchemy.autoChance[source]) return null;
+          // Chỉ đọc chỉ số gọn nhẹ khi kết quả nằm trong vùng bonus có thể kích hoạt.
+          const roll = random();
+          const base = config.alchemy.autoChance[source];
+          if (roll >= base * (1 + maxAttributeBonus('autoBrew'))) return null;
+          if (roll >= base) {
+            const stats = sql('SELECT ngo_tinh FROM cultivators WHERE guild_id = ? AND user_id = ?').get(guildId, userId) ?? {};
+            if (roll >= base * (1 + attributeBonus(stats, 'autoBrew'))) return null;
+          }
           const row = read(guildId, userId);
           if (!autoOn(row) || furnace.burning(row)) return null;
           const recipe = chooseRecipe(row, now);

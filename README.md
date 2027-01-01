@@ -5,7 +5,7 @@ Bot Discord biến máy chủ thành thế giới tu tiên. Thành viên nhắn 
 - **Tu luyện:** linh căn, thể chất, công pháp, kỹ năng, thần thông, danh vọng và tâm tính.
 - **Tự diễn ra khi trò chuyện:** lịch luyện, cơ duyên, kiếp nạn, thương nhân, đấu giá và sự kiện nhóm.
 - **Thế giới sống:** kỳ ngộ tặng mọi người theo giờ, dị tượng, tính cách tự quyết và NPC tự tu luyện, kết bạn, đồng hành, song tu.
-- **Chế tạo:** 41 loại đan, 1.468 vũ khí, trang bị và đồ dùng.
+- **Chế tạo:** 47 loại đan, 1.468 vũ khí, trang bị và đồ dùng, có công thức linh mạch riêng.
 - **Cả máy chủ:** cấp thế giới, nhật ký Thiên Đạo, chuỗi điểm danh, bảng xếp hạng.
 - **Giải trí:** tỉ thí, xì dách, oẳn tù tì, tài xỉu, bầu cua và dự đoán bằng linh thạch ảo.
 - **Quản trị:** kênh setup có bảng cài đặt, chào thành viên mới, role theo cảnh giới, trợ lý AI (bản Cloudflare).
@@ -54,6 +54,26 @@ npm run deploy -- --secrets-file ../.env
   node --env-file=../.env scripts/import.mjs ../data/bot.db <địa chỉ Worker>
   ```
 
+  Sao lưu thư mục `data/` trước khi chuyển. Lệnh chỉ đọc file nguồn, giữ dữ liệu tu luyện, quan hệ NPC/người chơi, thế giới, lịch sử, lò luyện và sự kiện/dự đoán. Ván cược và đấu giá đang dở được hủy: hoàn tiền người đặt cược/trả giá, hoàn vật phẩm người bán và hạn mức tự trả giá. Không chạy lại bot Node khi Worker đã hoạt động. Sau khi nhập, đối chiếu hồ sơ, túi đồ, linh thạch, NPC và cấp thế giới trước khi mở cho người chơi.
+
+## Tiên Lộ · Discord Activity
+
+**Tiên Lộ** là giao diện game tiên hiệp pixel art 16-bit của bot. Ở màn **Tu sĩ**, chọn một trong 9 ô rồi bấm **Thử ngoại hình** để phối đồ. **Khôi phục** trả về bộ đang mặc. Thử đồ chỉ thay hình trên máy người xem. **Hành trang** hiển thị trang bị, túi, công pháp và kỹ năng. **Thiên Đạo** có nhật ký, NPC và xếp hạng.
+
+Trên **Bản đồ**, bạn có thể ngắm cả 6 thắng cảnh ngay từ cấp 1. Các linh mạch lần lượt mở ở cấp 2, 4, 6, 8, 10 và 15. Mỗi người đã tu luyện trong ngày được khai thác một mạch. Khi đủ 3 người khai thác, mỗi người có thể nhận thêm một nguyên liệu của mình. Bấm cấp thế giới để xem tiến độ và thưởng. **Bí cảnh** hiển thị các cổng đang mở của máy chủ. Tham gia bằng Activity và qua tin nhắn Discord dùng chung một lượt ghi danh. Bot chốt thưởng khi cổng đóng.
+
+Bấm vào nhân vật để thử hào quang ngũ hành, chọn vô hệ, ẩn hào quang hoặc trở về màu công pháp. Bấm **Tiên Lộ** để xem **Kho asset**. Trong chế độ **Xem trước**, chọn cấp 1, 7, 15 hoặc 16 để đặt lại dữ liệu mẫu.
+
+Bộ hiện tại gồm 84 PNG **chibi pixel art có animation (APNG)** trong `cloudflare/public/assets/pixel/` (gồm nhân vật chibi + 18 lớp trang bị, bản đồ, nền, 6 thắng cảnh + ảnh thu nhỏ, 5 chủng tộc chibi, biểu tượng và 4 khung UI pixel), ánh xạ trong `ASSET_MANIFEST` ở `src/features/activity.js`. Giữ khung 128 × 192 px cho mọi lớp nhân vật, kể cả phần trong suốt. Tọa độ và mô tả thắng cảnh nằm trong `src/catalog/dia-diem.json`. Xem [quy cách ảnh pixel](docs/ke-hoach-pixel-art.md).
+
+- **Bật trên Cloudflare Workers:**
+  1. Trong [Discord Developer Portal](https://discord.com/developers/applications) → **OAuth2**, lấy **Client Secret** và thêm `DISCORD_CLIENT_SECRET` vào `.env` rồi deploy (`npm run deploy -- --secrets-file ../.env`).
+  2. Vào **Activities → Settings** bật **Enable Activities**, sau đó ở **Activities → URL Mappings** trỏ prefix `/` tới domain Worker của bạn (ví dụ `xianxiabot.<subdomain>.workers.dev`).
+  3. Khi thành viên mở Activity trong kênh Discord, ứng dụng tự đăng nhập qua `@discord/embedded-app-sdk` (`/api/activity/token`) và đồng bộ dữ liệu thật từ Durable Object.
+- **Xem trước cục bộ trên trình duyệt:**
+  - Bản Cloudflare: `cd cloudflare && npm run dev` rồi mở địa chỉ dev server.
+  - Bản Node.js: chạy `cd cloudflare && npm run build`, sau đó ở thư mục gốc chạy `npm run activity` và mở `http://127.0.0.1:8788`. Khi mở ngoài Discord, giao diện tự bật chế độ Xem trước đầy đủ dữ liệu mẫu và tương tác.
+
 ## Lệnh
 
 | Lệnh | Công dụng |
@@ -71,7 +91,7 @@ npm run deploy -- --secrets-file ../.env
 | `/luyenkhi` | Xem vũ khí và khí phổ, luyện vũ khí, trang bị, đồ dùng; xem và bán khoáng thạch, phân giải trang bị |
 | `/thiendao` | Nhật ký Thiên Đạo của cả máy chủ hoặc của riêng bạn |
 | `/tuido` | Xem sức chứa, phẩm đan hợp cảnh giới, dùng đan dược, bán hoặc vứt vật phẩm |
-| `/thegioi` | Xem cấp độ thế giới, linh khí cộng thêm và phần thưởng các mốc |
+| `/thegioi` | Xem cấp độ thế giới, phần thưởng, khai thác linh mạch và mở công thức |
 | `/top loai` | 10 người đứng đầu theo cảnh giới hoặc linh thạch |
 | `/xidach cuoc` | Chơi xì dách với bot |
 | `/banxidach cuoc [moi1-3]` | Mở bàn xì dách 2-6 người, mời người khác cùng đấu với nhà cái |
@@ -147,6 +167,17 @@ Có 13 cảnh giới, mỗi cảnh giới 12 tầng: Luyện Khí, Trúc Cơ, Ki
 
 **Cấp thế giới:** linh khí ai nhận được, từ bất kỳ nguồn nào, cũng cộng vào linh khí của thế giới. Có 10 cấp từ Phàm Trần đến Đại Đạo Viên Mãn, sau đó là Thiên Ngoại Thiên tầng 1, 2, 3... không giới hạn, mỗi tầng cần gấp 1,5 lần linh khí của mốc trước. Lên cấp thì cả máy chủ được cộng thêm linh khí vĩnh viễn (từ +5% đến +100%, mỗi tầng Thiên Ngoại Thiên thêm 5%), và mọi người nhắn tin hoặc treo voice trong 3 ngày gần nhất nhận linh thạch cùng vật phẩm. Bot báo ở kênh Thiên Đạo hoặc kênh thông báo, xem tiến độ ở `/thegioi`. Mất linh khí không làm thế giới tụt cấp. Mốc và phần thưởng chỉnh ở `src/catalog/the-gioi.json`.
 
+**Linh mạch thế giới:** mở dần ở cấp 2, 4, 6, 8, 10 và 15. Vào `/thegioi` → Linh mạch & công thức. Mỗi người có hoạt động tu luyện trong ngày được chọn khai thác một mạch đã mở, nhận nguyên liệu không chiếm ô túi. Khi có ít nhất 3 người khác nhau cùng khai thác trong máy chủ, mỗi người tham gia có thể nhận thêm 1 nguyên liệu cùng loại. Đổi ngày lúc 0h giờ Việt Nam. Mỗi mốc mở thêm 1 đan phương và 1 khí phổ tự học; vẫn cần đủ phẩm nghề, nguyên liệu, tinh lực và thời gian luyện. Máy chủ đã đạt mốc trước bản nâng cấp được mở công thức và khai thác ngay, không phát lại phần thưởng lên cấp cũ.
+
+| Cấp | Nguyên liệu | Đan phương | Khí phổ |
+| --- | --- | --- | --- |
+| 2 | Linh Mạch Tinh Sa | Linh Mạch Đan | Linh Mạch Phù |
+| 4 | Địa Linh Ngọc | Địa Linh Đan | Địa Mạch Tinh Phù |
+| 6 | Thiên Địa Tinh | Thiên Minh Đan | Thiên Địa Tụ Linh Trận |
+| 8 | Tiên Mạch Nguyên Tinh | Tiên Nguyên Đan | Tiên Môn Hộ Giới Trận |
+| 10 | Đạo Văn Tinh | Đạo Văn Đan | Đại Đạo Tụ Linh Trận |
+| 15 | Hỗn Độn Nguyên Tinh | Hỗn Độn Nguyên Đan | Hỗn Độn Sát Trận |
+
 **Lịch năm:** thế giới tính năm từ lúc khai thiên, mỗi ngày thật là một năm, sang năm lúc 0h giờ Việt Nam. Xem ở `/thegioi`. Máy chủ có từ trước thì tính từ dấu vết cũ nhất còn lưu.
 
 **Danh vọng:** càng nổi danh mua hàng càng rẻ và càng dễ gặp cơ duyên, thương nhân. Giảm giá áp dụng cho cửa hàng, thương nhân, công pháp, kỹ năng và trang bị phàm phẩm, không áp dụng cho đấu giá.
@@ -177,7 +208,18 @@ Có danh vọng nhờ tỉ thí (thắng 3, thua 1; mỗi cặp tính một tr�
 
 Có tâm tính khi đột phá thất bại (15), thua tỉ thí (3, thắng được 1), gặp kiếp nạn mà không được Hộ Thân Phù che chở (2), thất bại trong sự kiện nhóm (2), thua yêu thú khi lịch luyện (1), luyện hỏng một mẻ đan hoặc một món khí (1). Cả danh vọng và tâm tính chỉ tăng, xem ở `/hoso`.
 
-**Ngộ tính:** mỗi điểm thêm 2% thuần thục của công pháp, kỹ năng, luyện đan, luyện khí, cùng linh khí nhắn tin, công và linh lực như trước. Không cộng bằng điểm tiềm năng, chỉ tăng nhờ bốn loại đan hiếm. Đan gặp khi lịch luyện (1% mỗi chuyến) hoặc cơ duyên riêng (khoảng 1,5% mỗi lần), không bán, không luyện được, không chiếm chỗ trong túi. Bot chỉ cho gặp loại vừa cảnh giới và còn dùng được. Tối đa 32 điểm (+64%):
+**Cấp độ chỉ số phụ:** vào `/hoso` → **Cấp độ & nội tại chỉ số**. Mỗi chỉ số tự tiến lên cấp 1–7 ở các mốc 0, 10, 25, 50, 100, 200, 400 điểm. Giữ nguyên hiệu ứng mỗi điểm; bonus cấp dùng mức hiện tại (không cộng lặp các cấp dưới). Nội tại tự mở ở 25 và 100 điểm, không phải trang bị hay tiêu điểm. Nhân vật cũ được hưởng ngay theo số điểm đang có. Các thông số nằm ở `src/catalog/chi-so-phu.json`.
+
+| Chỉ số | Buff cấp tối đa | Nội tại mốc 25 điểm (hiệu ứng tăng tới cấp 7) | Nội tại mốc 100 điểm (hiệu ứng tăng tới cấp 7) |
+| --- | --- | --- | --- |
+| Ngộ tính | +25% linh khí chat, +25 điểm % thuần thục/EXP nghề | Đan Tâm Thông Tuệ: +8 điểm % thành công luyện đan/luyện khí, tăng 30% tần suất tự luyện đan | Nhất Niệm Thành Pháp: giảm 16% thời gian luyện |
+| Căn cốt | +25% linh khí voice, +50 tinh lực tối đa | Sinh Sinh Bất Tức: hồi tinh lực nhanh hơn 30% | Địa Mạch Thần Hành: +25% tần suất lịch luyện, giảm 20% tinh lực chuyến đi, +8% tốc độ tu luyện chung |
+| Khí vận | +30% tần suất cơ duyên/thương nhân/NPC/thiên phú và trọng số chia cơ duyên, +6 điểm % thành công đột phá | Tầm Bảo Linh Cảm: +25% cơ hội chiến lợi phẩm phụ khi lịch luyện | Phúc Tinh Hộ Mệnh: giảm 20% tần suất kiếp nạn |
+| Thể phách | +25% HP, giảm 20% linh khí mất | Kim Thân Hộ Mạch: khiên đầu trận bằng 12% HP | Bất Diệt Chi Thể: giảm 40% hao mòn trang bị và tinh lực mất do thất bại/kiếp nạn |
+
+Tần suất tăng theo hệ số tương đối, không phải điểm phần trăm; ví dụ xác suất tự luyện đan chat 15% có thể tăng lên 19,5%. Các giới hạn xác suất thành công, điều kiện khai lò, vật liệu dự trữ, giới hạn nhận thưởng và giới hạn mỗi ngày vẫn được áp dụng.
+
+**Ngộ tính:** mỗi điểm thêm 2% thuần thục của công pháp, kỹ năng, luyện đan, luyện khí, cùng linh khí nhắn tin, công và linh lực như trước. Không cộng bằng điểm tiềm năng; tăng nhờ đan hiếm, cơ duyên chỉ số và phúc thưởng thế giới. Đan gặp khi lịch luyện (1% mỗi chuyến) hoặc cơ duyên riêng, không bán, không luyện được, không chiếm chỗ trong túi. Bot chỉ cho gặp loại vừa cảnh giới và còn dùng được. Riêng phần từ đan tối đa 32 điểm (+64%):
 
 | Đan | Ngộ tính | Cảnh giới | Số viên cả đời |
 |---|---|---|---|
@@ -212,6 +254,7 @@ Mỗi lần luyện tốn thêm 1 Yêu Đan. Phương thuốc học từ Linh C�
 **Đột phá** cần đủ các yêu cầu sau, số lượng tăng theo cảnh giới (xem ở `/dotpha`):
 
 - viên mãn tầng 12, có đan dược của cảnh giới đó và đủ Yêu Đan;
+- tự luyện thành công ít nhất một mẻ đúng loại đan đột phá (không tính đan mua/tặng, đọc đan phương trùng hoặc mẻ hỏng); đan đang sở hữu có thể là viên mua được;
 - ở máy chủ đủ số ngày (từ 1 đến 240);
 - làm xong 1 đến 3 loại hoạt động, tính từ lúc viên mãn: nhắn tin, treo voice, mở mic nói chuyện khi có từ 2 người, hoặc live stream / bật camera trong voice.
 
@@ -269,7 +312,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 - **Đan tăng tốc** cùng phẩm dùng nối tiếp được tối đa 12 giờ. Phẩm cao hơn thì thay viên đang dùng và tính lại thời gian.
 - **Đan chiến đấu** dùng ở `/tuido`, mỗi lúc một loại. Đan tự dùng trong trận thì để sẵn trong túi, phẩm cao được dùng trước.
 
-**Luyện đan:** ai cũng luyện được. Cả 41 loại đan, kể cả đan đột phá và đan dụ yêu, đều có đan phương với nguyên liệu và số viên mỗi mẻ cố định.
+**Luyện đan:** ai cũng luyện được. Cả 47 loại đan, kể cả đan đột phá, đan dụ yêu và 6 đan linh mạch, đều có đan phương với nguyên liệu và số viên mỗi mẻ cố định.
 
 | Độ hiếm | Đan sư | Tỉ lệ gốc | Tinh lực mỗi mẻ | Ví dụ |
 |---|---|---|---|---|
@@ -283,7 +326,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 - **Thông thạo:** mỗi đan phương tính riêng, luyện 5, 15, 35, 70 lần thì lên bậc. Mỗi bậc +4% thành công và +10% cơ hội ra thêm 1 viên.
 - **Đan sư:** 9 phẩm, lên bằng kinh nghiệm luyện đan. Mỗi phẩm cao hơn yêu cầu +3% thành công và +3% cơ hội ra thêm 1 viên; đan chia 9 phẩm thì ra phẩm gần với phẩm đan sư. Tỉ lệ thành công tối đa 95%.
 - **Tự luyện:** khi đủ đan phương, nguyên liệu và tinh lực, mỗi tin nhắn được tính linh khí có 15%, mỗi phút treo voice có 5% khả năng tự khai lò một mẻ. Bot luyện loại hiếm trước, đã có đủ dùng thì thôi, và luôn chừa nguyên liệu cho lần đột phá tới. Chỉ bật sẵn cho thể chất vừa luyện đan vừa tu luyện được, người khác tự bật ở `/luyendan`.
-- **Thất bại** mất nguyên liệu và tinh lực, vẫn được 1 kinh nghiệm và thông thạo.
+- **Kinh nghiệm nghề:** luyện món khó hơn thưởng nhiều EXP nghề, món dễ hơn thưởng ít hơn. Thất bại mất nguyên liệu và tinh lực, vẫn tăng thông thạo; nếu đang bị tâm ma có thể mất EXP nghề (không âm). Số mẻ thành công được lưu riêng, dùng cho điều kiện đột phá.
 - **Dược liệu:** Linh Thảo, Huyết Sâm, Băng Tâm Thảo, Tử Linh Chi, Long Huyết Thảo, Cửu Thiên Tiên Thảo hái khi lịch luyện, không chiếm chỗ trong túi. Cảnh giới cao dễ gặp loại hiếm hơn. Cửa hàng chỉ bán Linh Thảo.
 
 **Lò luyện:** luyện đan và luyện khí dùng chung một lò, mỗi lúc một món. Nguyên liệu và tinh lực trừ lúc khai lò, bot báo khi luyện xong.
@@ -327,7 +370,7 @@ Có thể thất bại: mất đan và một phần linh khí, giữ thiên tài
 | Phiên đấu giá | 1% |
 
 - **Thương nhân** bán một món với 60–85% giá trị, chỉ người gặp mua được trong 30 phút. Bạn chưa quyết thì tính cách có thể tự mua ở 5 phút cuối, xem [Tính cách](#tính-cách-và-giới-tính).
-- **Đấu giá** mở cho cả máy chủ trong 10 phút, khởi điểm bằng nửa giá trị, mỗi lần trả thêm ít nhất 10%. Trả giá thì linh thạch bị giữ ngay, bị vượt giá được trả lại. Trả giá trong phút cuối thì phiên kéo dài thêm 1 phút. Mỗi máy chủ một phiên một lúc.
+- **Đấu giá** mở cho cả máy chủ trong 10 phút, khởi điểm bằng nửa giá trị, mỗi lần trả thêm ít nhất 10%. Trả giá thì linh thạch bị giữ ngay, bị vượt giá được trả lại. Trả giá trong phút cuối thì phiên kéo dài thêm 1 phút. Mỗi máy chủ một phiên một lúc. Người chơi có thể đăng vật phẩm ở `/tuido`, NPC cũng tham gia trả giá; người bán không được trả giá món của chính mình. Bán được thì nhận linh thạch, không ai mua thì nhận lại vật phẩm.
 
 **Thiên Đạo:** mọi chuyện tu luyện (lịch luyện, luyện đan, đan phương, mua bán, đấu giá, cơ duyên, kiếp nạn, đột phá, tỉ thí, sự kiện nhóm) được ghi lại, xem ở `/thiendao`, giữ khoảng 500 dòng gần nhất. Quản trị dùng `/caidat thiendao` để tạo kênh Thiên Đạo, từ đó các tin này cùng sự kiện nhóm và tin chung tự đăng vào kênh đó thay vì kênh thông báo hoặc kênh đang chat.
 
@@ -361,7 +404,11 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 - **Nâng cấp:** cả trang bị (mỗi cấp +5% tác dụng) và ô (mỗi cấp +3%) lên được cấp 10, tốn linh thạch và Huyền Thiết. Cấp ô gắn với ô, đổi trang bị không mất.
 - **Độ bền:** từ 120 (Phàm) đến 340 (Thiên), vũ khí hạng cao bền hơn tới ×3. Đồ mặc mòn khi đánh yêu thú, thua thì mòn nhiều hơn. Hỏng thì mất tác dụng đến khi sửa.
 - **Bán và vứt đồ:** ở `/tuido`. Đan và món có bán ở cửa hàng được thu mua ít nhất 10% giá, đan phẩm cao được giá hơn. Món nào cũng vứt được, bot hỏi lại trước khi vứt.
-- **Sức chứa:** mọi vật phẩm có kích thước (dược liệu 0, dị vật 2, y phục 5, vũ khí 4, mũ và giày 3, túi và đai lưng 2, còn lại 1; khoáng thạch 0). Đồ đang mặc không tính, đồ cất trong túi thì tính. Túi đầy thì không mua thêm được và đồ rơi bị bỏ lại.
+- **Sức chứa:** vật phẩm thường cùng loại gộp chung một ô; vật phẩm đặc biệt tính theo số lượng. Dược liệu, khoáng thạch và Yêu Đan không chiếm chỗ. Trang bị đang mặc không tính, đồ cất trong túi tính theo kích thước. Túi đầy thì không mua thêm được món cần ô mới; vật phẩm rơi vượt sức chứa bị bỏ lại.
+
+**Yêu Đan:** có 13 bậc theo cảnh giới; dung hợp 3 viên cùng bậc thành 1 viên bậc kế ở `/tuido`. Đột phá tính tổng số viên các bậc, tiêu bậc thấp trước. Công pháp đặc biệt có thể hấp thu Yêu Đan để nhận linh khí; khi tự hấp thu bot chừa số cần cho đột phá.
+
+**Tu luyện chung:** người không tắt tiếng nghe trong cùng phòng voice được +15% tốc độ tu luyện mỗi người khác (tối đa +75%), hồi thêm tinh lực, tăng chiến lực và thưởng lịch luyện. Lịch luyện chung có cơ hội tăng tinh lực tối đa; khi thiếu tinh lực có thể tự dùng Hồi Lực Đan.
 
 **Vũ khí:** có 1.468 món: 12 loại (Kiếm, Đao, Thương, Côn, Phủ, Cung, Phiến, Chung, Ấn, Cầm, Kính, Tháp) × 13 cảnh giới × 9 hệ, cộng 64 món độc bản. Xem hết ở `/luyenkhi`. Chưa đủ cảnh giới của món đó thì không dùng được.
 
@@ -379,7 +426,7 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 
 **Luyện khí** ở `/luyenkhi`: chọn khí phổ, cảnh giới (hoặc phẩm cấp) và hệ, bỏ thêm phụ trợ nếu muốn, rồi khai lò.
 
-- **Khí phổ:** 28 quyển thường (mỗi loại vũ khí, mỗi ô trang bị và mỗi đồ dùng một quyển) và 64 bản vẽ độc bản. Ai cũng biết sẵn Kiếm và Y phục. Loại khác có ở mỏ khoáng, cơ duyên, thương nhân; bản vẽ độc bản chỉ gặp khi cảnh giới đủ gần, hoặc mua ở đấu giá.
+- **Khí phổ:** 34 quyển thường (gồm 6 khí phổ linh mạch tự mở theo cấp thế giới) và 64 bản vẽ độc bản. Ai cũng biết sẵn Kiếm và Y phục. Loại khác có ở mỏ khoáng, cơ duyên, thương nhân; bản vẽ độc bản chỉ gặp khi cảnh giới đủ gần, hoặc mua ở đấu giá.
 - **Luyện khí sư:** 9 phẩm. Phẩm và độ thông thạo từng khí phổ tăng tỉ lệ thành công, dễ ra vũ khí phẩm cấp cao và luyện nhanh hơn. Trang bị khác vũ khí luôn ra đúng phẩm cấp đã chọn.
 - **Nguyên liệu:** Huyền Thiết, khoáng thạch theo hạng (Tinh Thiết, Vạn Niên Hàn Thiết, Thái Ất Tinh Kim, Cửu Thiên Tiên Kim, Hỗn Độn Thạch), tinh thạch theo hệ, từ Linh khí cần thêm Yêu Đan và thiên tài địa bảo. Vũ khí dị hệ, đai lưng và ngọc bội dùng khoáng khác: Thanh Đồng Khoáng, Tử Tinh Ngân, Huyền Minh Ngọc, Tinh Thần Sa, Hồng Mông Tử Kim; phẩm cao cần thêm thiên tài địa bảo riêng. Hỏng thì mất nguyên liệu.
 - **Phẩm chất khoáng:** hạ, trung, thượng, cực phẩm, bán được ×1, ×2, ×4, ×10. Phẩm nào cũng dùng được, khoáng có từ trước là hạ phẩm. Tính trung bình các khoáng đã bỏ vào lò, mỗi phẩm trên hạ phẩm: +3% thành công, dễ ra vũ khí phẩm cao hơn, đồ ra lò có sẵn thêm một cấp nâng (đồ dùng thì ra thêm nửa món). Mặc định dùng phẩm thấp trước, chọn được phẩm cao trước. Cảnh giới cao thì dễ đào được khoáng tốt. Huyền Thiết không chia phẩm.
@@ -397,9 +444,9 @@ Yêu thú mạnh dần theo cảnh giới của người gặp, bù cho trang b�
 - **Đồ dùng khác:** Phích Lịch Châu để trong túi, tự ném khi gặp tinh anh hoặc Yêu Vương, lấy ngay 15% HP. Trận bàn dùng ở `/tuido`, kéo dài 4 giờ, mỗi lúc một trận: Tụ Linh (+30% tốc độ tu luyện), Sát Phạt (+8% công), Hộ Sơn (+10% thủ).
 - **Phân giải:** nút "Kho & phân giải" ở `/luyenkhi`, chọn được nhiều món không mặc một lúc. Thu lại 40% Huyền Thiết và khoáng thạch theo công thức của món đó cùng 50% Huyền Thiết đã nâng cấp; phẩm cấp càng cao càng dễ ra khoáng tốt. Không thu lại Yêu Đan và thiên tài địa bảo. Trang này cũng để xem và bán khoáng thạch.
 
-**Cơ duyên:** khi nhắn tin hoặc treo voice tối đa 8 lần mỗi ngày có thể nhặt được 1–3 vật phẩm (45%), linh thạch (40%), hoặc gặp **đại năng chỉ điểm** (15%) được 8.000–120.000 linh khí nhân với tốc độ tu luyện. Ai gặp thì người đó nhận trọn, không chia cho người khác. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
+**Cơ duyên:** khi nhắn tin hoặc treo voice tối đa 8 lần mỗi ngày có thể nhặt được 1–3 vật phẩm, linh thạch, gặp **đại năng chỉ điểm** được 8.000–120.000 linh khí nhân với tốc độ tu luyện hoặc nhận **+1 chỉ số phụ vĩnh viễn** (Ngộ tính, Căn cốt, Khí vận, Thể phách). Nhánh chỉ số có trọng số 4/105,5; mỗi người chỉ nhận một lần/ngày, hết hạn mức thì nhận linh thạch. Ai gặp thì người đó nhận trọn, không chia cho người khác. Bí Tịch, Ngọc Giản và Linh Khí Châu tự dùng ngay, Thanh Tâm Đan tự dùng nếu đang có trạng thái xấu.
 
-**Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. **Ai nhắn tin hoặc treo voice từ 10 phút trước khi mở đến lúc kết thúc đều tự động tham gia**, người khác vẫn bấm nút được. Bot không đọc trạng thái online của Discord, nên chỉ mở Discord mà không hoạt động thì không được tính. Hết giờ thì chia theo chỉ số từng người. Linh khí nhận được nhân với tốc độ tu luyện và thêm ×1,4 sau mỗi cảnh giới:
+**Sự kiện nhóm:** mỗi 2–4 giờ lúc có người hoạt động, bot mở một sự kiện. **Ai nhắn tin hoặc treo voice từ 10 phút trước khi mở đến lúc kết thúc đều tự động tham gia**, người khác vẫn bấm nút được. Chỉ có mặt online mà không hoạt động không tự ghi danh. Hết giờ thì chia theo chỉ số từng người. Linh khí nhận được nhân với tốc độ tu luyện và thêm ×1,4 sau mỗi cảnh giới:
 
 - **Cơ duyên** (3 phút): linh thạch chia theo khí vận và cảnh giới, vật phẩm thì bốc thăm một người.
 - **Bí cảnh** (5 phút): độ khó theo tổng chiến lực cả nhóm lúc kết thúc, được 50%, 100% hoặc 150% thưởng, chia theo chiến lực. Có thể rơi vật phẩm, Bí Tịch và Ngọc Giản.
@@ -419,14 +466,18 @@ Năm sự kiện sau (3 phút) thì mỗi người tự thử riêng và **có t
 
 Sự kiện hiện ở kênh Thiên Đạo, chưa có thì ở kênh thông báo. Nếu chưa chọn cả hai, sự kiện hiện ngay ở kênh đang chat dù lệnh chỉ dùng được ở kênh bot, nên bot cần quyền gửi tin ở kênh đó; nếu không gửi được hoặc chỉ có người treo voice thì hiện ở kênh bot.
 
+**Phúc thưởng toàn máy chủ:** khi sự kiện thành công (bí cảnh từ 100% thưởng, tập kích thắng, thử thách có ít nhất một người qua), mọi tu sĩ đã thực sự tu luyện đều được +1 chỉ số phụ vĩnh viễn, kể cả offline và không tham gia. Cơ duyên/động phủ: Khí vận; bí cảnh/truyền thừa/giảng đạo: Ngộ tính; tẩy thể: Căn cốt; tập kích/thí luyện: Thể phách. Mỗi chỉ số nhận tối đa một lần/ngày trong cả máy chủ, dùng chung hạn mức với thiên cơ chỉ số, làm mới lúc 0h Việt Nam.
+
 **Kiếp nạn:** khi nhắn tin hoặc treo voice có thể gặp tẩu hỏa nhập ma (mất 1–3% linh khí của cảnh giới, giảm 30% tốc độ trong 2 giờ), tâm ma (giảm 20% công và thủ trong 2 giờ), yêu thú đánh lén (thua mất 2%), bị cướp (mất 5% linh thạch, tối đa 300 × thứ tự cảnh giới), bị đánh (mất 15 tinh lực, mòn trang bị) hoặc sét đánh (mất 1,5% linh khí, mòn trang bị). Tối đa 4 lần mỗi ngày. Có thể tụt tầng nhưng không tụt cảnh giới, mỗi ngày mất tối đa 5% linh khí của cảnh giới và không quá 30% linh khí nhận được trong ngày, tính cả khi thua sự kiện nhóm. Luyện Khí tầng 1–3 được miễn. Có Hộ Thân Phù trong túi thì tự chặn một lần.
 
 ### Thiên cơ
 
-Mỗi 2–4 giờ, cả ban đêm, một kỳ ngộ hoặc dị tượng tự đến mà không cần ai hoạt động. Máy chủ không ai hoạt động suốt 7 ngày thì tạm ngưng. Bot tắt lâu thì khi bật lại chỉ có một lần.
+Mỗi 2–4 giờ, cả ban đêm, một kỳ ngộ hoặc dị tượng được chọn. Kỳ ngộ tức thời vẫn phát cho tu sĩ offline. Dị tượng có thời hạn chỉ bắt đầu khi có người online; nếu chưa có thì giữ nguyên loại và kiểm tra lại sau 5 phút. Máy chủ không ai online hoặc hoạt động suốt 7 ngày thì tạm ngưng. Bot tắt lâu thì khi bật lại chỉ có một lần.
 
 - **Kỳ ngộ** tặng mọi người đã tu luyện, **kể cả khi offline**: linh vũ (3.500–6.500 linh khí, nhân như khi nhắn tin), mưa linh thạch (90–170), tiên nhân ban đan, thương hội phát lộc. Vật phẩm luôn vào túi, kể cả khi túi đầy. Mỗi lần chỉ có một tin, không nhắc tên từng người.
 - **Dị tượng** kéo dài 1–2 giờ, xem ở `/thegioi`: linh triều (+25% linh khí), thiên cơ hiển lộ (+50% gặp cơ duyên riêng), đại đạo minh âm (+50% thuần thục), thiên địa an hòa (không gặp kiếp nạn). Không đè lên sự kiện nhân linh khí của quản trị.
+- **Thiên cơ chỉ số:** Đạo tâm khai ngộ (+1 Ngộ tính), Địa mạch tẩy tủy (+1 Căn cốt), Phúc tinh chiếu mệnh (+1 Khí vận), Thiên quang tôi thể (+1 Thể phách); kèm 40–80 linh thạch nhân theo cảnh giới. Cùng hạn mức chỉ số toàn máy chủ ở sự kiện nhóm.
+- Bot tự xin **Presence Intent** nếu đã được bật trong Discord Developer Portal. Khi có quyền, nhận trạng thái online/idle/dnd của thành viên không phải bot hoặc người đang ở voice. Nếu chưa có quyền, chỉ dựa vào voice thực tế và tu luyện trong 2 phút gần nhất; đó là dấu hiệu hoạt động, không đảm bảo biết chính xác trạng thái online. Buff không mở khi Gateway mất kết nối.
 
 ### Tính cách và giới tính
 
@@ -441,6 +492,8 @@ Bot không bao giờ tự đột phá hoặc tự thay thể chất. Cũng ở t
 ### NPC
 
 Mỗi máy chủ có 12 NPC, có tên, giới tính và tính cách riêng. Mỗi người tự làm tối đa 8 việc mỗi ngày: tu luyện, lịch luyện, đột phá, gặp nhau. Họ kết bạn, trở mặt, thành đạo lữ; có thể vẫn lạc, vân du hoặc phi thăng, khi đó người mới đến thay. NPC không vượt người chơi mạnh nhất quá 2 cảnh giới và không vào bảng xếp hạng. Chỉ chuyện lớn được báo, tối đa 6 tin mỗi ngày. Máy chủ vắng 3 ngày thì NPC cũng nghỉ.
+
+NPC thuộc Nhân, Yêu, Linh, Ma và các chủng tộc khác theo danh mục `npc.json`, có hệ số chiến lực và tốc độ riêng. Ngoài điểm tương tác, lưu riêng thiện cảm, cừu hận và nhân duyên; người chơi cũng có thiện cảm/cừu hận theo cặp. Có thể tặng vật phẩm cho NPC ở `/tuido`. Đại năng có thể tự ghé thăm người chơi hoạt động và tặng cơ duyên.
 
 - **Điểm tương tác:** gặp NPC khi lịch luyện (kết giao, trao đổi, cứu giúp, chỉ điểm, tỉ thí, xung đột), hoặc trò chuyện và tặng quà ở `/npc`. Mỗi NPC 3 lượt mỗi ngày, tổng 10 lượt.
 - **Bậc quan hệ:** Quen biết (20), Bằng hữu (80), Tri kỷ (200). Đủ 350 điểm thì kết đạo lữ được, phải bấm xác nhận. Từ Bằng hữu, NPC không vân du hay vẫn lạc nữa.
@@ -531,6 +584,10 @@ Thêm một tính năng thường đi theo thứ tự: số liệu ở `catalog`
 
 **Bản Node.js:** dữ liệu nằm trong thư mục `data/`. Tắt bot rồi chép cả thư mục này để sao lưu.
 
-**Bản Cloudflare:** tăng `DATA_VERSION` trong `cloudflare/src/reset.ts` rồi deploy sẽ **xóa sạch** dữ liệu người chơi và role mốc, đúng một lần. Cài đặt kênh, lời chào và mục tiêu chuỗi được giữ lại, và bot báo tin thế giới hủy diệt ở kênh Thiên Đạo, chưa có thì ở kênh thông báo.
+**Migration giữ dữ liệu:** `SCHEMA_VERSION` trong `src/store/cultivation/schema.js` theo dõi sửa dữ liệu tự động khi mở store. Không suy số mẻ đan thành công từ EXP cũ; lịch sử mẻ thành công chưa được lưu theo đan phương trước bản này nên người chơi cũ có thể phải tự luyện lại một mẻ đan của lần đột phá tiếp theo. Tu vi, EXP và đan đã có được giữ nguyên.
+
+**Bản Cloudflare:** `DATA_VERSION` là epoch reset thế giới, không phải phiên bản migration. Mặc định `APPROVED_RESET_VERSION = null`: giữ nguyên người chơi kể cả marker cũ/mất. Chỉ khi chủ động muốn xóa sạch thế giới, đã sao lưu và xác minh bản khôi phục, mới tăng `DATA_VERSION` và đặt `APPROVED_RESET_VERSION` đúng phiên bản đó trong `cloudflare/src/reset.ts`, rồi deploy. Reset xóa người chơi và role mốc đúng một lần, giữ cài đặt kênh, lời chào, mục tiêu chuỗi; sau đó đặt phê duyệt về `null`.
+
+**Deploy thủ công an toàn:** chạy toàn bộ test Node và Cloudflare, kiểm tra kiểu dữ liệu và build Worker. Sao lưu dữ liệu production và thử khôi phục ở môi trường riêng trước khi deploy; không tăng epoch reset khi cập nhật thông thường. Sau deploy kiểm tra `/status`, xác nhận bot kết nối, thử `/hoso`, `/tuido`, `/dotpha`, `/npc` và thử voice/đấu giá trên máy chủ thử nghiệm. Nếu chưa có bản sao lưu đã xác minh, không thực hiện reset hay import production.
 
 Chạy `npm test` ở thư mục gốc để test phần chung, và trong `cloudflare/` để test bản Cloudflare.

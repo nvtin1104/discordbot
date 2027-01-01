@@ -13,6 +13,7 @@ const DEFAULT_URL = "https://gateway.discord.gg";
 // Guilds, GuildVoiceStates, GuildMessages. Không cần intent đặc quyền.
 const INTENTS = 1 | (1 << 7) | (1 << 9);
 const GUILD_MEMBERS = 1 << 1;
+const GUILD_PRESENCES = 1 << 8;
 // Discord trả các mã này khi cấu hình sai: kết nối lại sẽ không giúp được gì.
 export const FATAL_CODES = new Set([4004, 4010, 4011, 4012, 4013, 4014]);
 // Phiên cũ không dùng tiếp được, phải đăng nhập lại từ đầu.
@@ -26,6 +27,7 @@ export class Gateway {
 	private session: Session | null = null;
 	/** Chỉ bật khi Server Members Intent đã được cấp, nếu không Discord từ chối kết nối. */
 	membersIntent = false;
+	presenceIntent = false;
 
 	constructor(
 		private readonly token: string,
@@ -164,7 +166,7 @@ export class Gateway {
 		}
 		this.send(2, {
 			token: this.token,
-			intents: this.membersIntent ? INTENTS | GUILD_MEMBERS : INTENTS,
+			intents: INTENTS | (this.membersIntent ? GUILD_MEMBERS : 0) | (this.presenceIntent ? GUILD_PRESENCES : 0),
 			properties: { os: "linux", browser: "chambo-bot", device: "chambo-bot" },
 		});
 	}

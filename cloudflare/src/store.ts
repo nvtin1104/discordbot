@@ -11,6 +11,7 @@ export type Cultivator = {
 
 /** Phần của createStore mà bản Cloudflare gọi trực tiếp, vì file gốc là JavaScript dùng chung với bản Node. */
 export type Store = {
+	hasRecentActivity(guildId: string, now: number): boolean;
 	getMember(guildId: string, userId: string): MemberRow;
 	getCultivator(guildId: string, userId: string): Cultivator;
 	adjust(guildId: string, userId: string, amount: number): number;
@@ -31,10 +32,10 @@ export type Store = {
 	): { bond: { points: number } } | null;
 };
 
-/** Bọc SQLite của Durable Object thành driver mà createStore cần. */
-export function openStore(storage: DurableObjectStorage, random = Math.random): Store {
+/** Bọc SQLite của Durable Object thành driver dùng chung cho store và import. */
+export function storageDriver(storage: DurableObjectStorage) {
 	const { sql } = storage;
-	const driver = {
+	return {
 		exec: (text: string) => sql.exec(text),
 		prepare: (text: string) => ({
 			run(...params: Array<unknown>) {
@@ -52,5 +53,8 @@ export function openStore(storage: DurableObjectStorage, random = Math.random): 
 		transaction: <T>(work: () => T) => storage.transactionSync(work),
 		close() {},
 	};
-	return createStore(driver, random);
+}
+
+export function openStore(storage: DurableObjectStorage, random = Math.random): Store {
+	return createStore(storageDriver(storage), random);
 }

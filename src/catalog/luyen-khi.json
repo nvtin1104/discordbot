@@ -92,7 +92,13 @@
     "dan_linh": { "rank": 2, "level": 5, "minutes": 100, "count": 2, "items": { "tinh_kim": 2, "thach_moc": 2, "hoa_lien": 1 } },
     "tran_tu_linh": { "rank": 2, "level": 4, "minutes": 120, "count": 2, "items": { "huyen_ngoc": 3, "thach_moc": 2, "bo_de": 1 } },
     "tran_sat": { "rank": 2, "level": 5, "minutes": 120, "count": 2, "items": { "huyen_ngoc": 3, "thach_kim": 2, "thai_duong": 1 } },
-    "tran_ho": { "rank": 2, "level": 5, "minutes": 120, "count": 2, "items": { "huyen_ngoc": 3, "thach_tho": 2, "thai_duong": 1 } }
+    "tran_ho": { "rank": 2, "level": 5, "minutes": 120, "count": 2, "items": { "huyen_ngoc": 3, "thach_tho": 2, "thai_duong": 1 } },
+    "linh_mach_phu": { "worldLevel": 2, "rank": 1, "level": 2, "minutes": 35, "count": 2, "items": { "linh_mach_tinh_sa": 2, "tinh_thiet": 2, "thach_moc": 1 } },
+    "dia_mach_tinh_phu": { "worldLevel": 4, "rank": 1, "level": 3, "minutes": 65, "count": 2, "items": { "dia_linh_ngoc": 2, "tu_ngan": 2, "thach_tho": 2 } },
+    "thien_dia_tran": { "worldLevel": 6, "rank": 2, "level": 5, "minutes": 150, "count": 1, "items": { "thien_dia_tinh": 2, "huyen_ngoc": 3, "bo_de": 1 } },
+    "tien_mon_tran": { "worldLevel": 8, "rank": 3, "level": 7, "minutes": 300, "count": 1, "items": { "tien_mach_nguyen_tinh": 2, "tinh_kim": 3, "thai_duong": 1 } },
+    "dao_van_tran": { "worldLevel": 10, "rank": 4, "level": 8, "minutes": 420, "count": 1, "items": { "dao_van_tinh": 2, "tinh_kim": 4, "bo_de": 2 } },
+    "hon_don_tran": { "worldLevel": 15, "rank": 4, "level": 9, "minutes": 600, "count": 1, "items": { "hon_don_nguyen_tinh": 2, "tinh_kim": 5, "thai_duong": 2, "long_lan": 1 } }
   },
   "unique": { "chance": -0.05, "level": 1, "time": 1.2, "items": { "long_huyet": 2, "dia_mach": 2 } }
 }

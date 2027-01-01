@@ -1,13 +1,23 @@
 import { vietnamDay } from './attendance.js';
 import catalog from '../catalog/the-gioi.json' with { type: 'json' };
+import geography from '../catalog/dia-diem.json' with { type: 'json' };
 
 /** Các cấp có tên riêng của thế giới từ thấp đến cao, cấp 1 là phần tử đầu. Sau đó còn các cấp nối tiếp không giới hạn. */
 export const WORLD_LEVELS = catalog.levels;
 const { beyond } = catalog;
+export const WORLD_VEINS = catalog.veins;
+export const WORLD_LOCATIONS = geography.locations;
+export const WORLD_HARVEST_GOAL = catalog.settings.harvestGoal;
+export const worldVein = (item) => WORLD_VEINS.find((vein) => vein.item === item);
 
 /** Tên, mốc linh khí, tốc độ và thưởng của một cấp thế giới (từ 1), kể cả các cấp nối tiếp. */
 export function worldInfo(level) {
-  if (level <= WORLD_LEVELS.length) return WORLD_LEVELS[level - 1];
+  const vein = WORLD_VEINS.find((entry) => entry.level === level);
+  const reward = (items) => vein ? { ...items, [vein.item]: vein.count } : items;
+  if (level <= WORLD_LEVELS.length) {
+    const info = WORLD_LEVELS[level - 1];
+    return { ...info, items: reward(info.items) };
+  }
   const last = WORLD_LEVELS.at(-1);
   const step = level - WORLD_LEVELS.length;
   return {
@@ -15,7 +25,7 @@ export function worldInfo(level) {
     qi: Math.round(last.qi * beyond.growth ** step),
     speed: last.speed + beyond.speed * step,
     points: last.points + beyond.points * step,
-    items: beyond.items,
+    items: reward(beyond.items),
   };
 }
 

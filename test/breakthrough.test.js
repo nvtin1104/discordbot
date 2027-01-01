@@ -154,7 +154,7 @@ test('tâm tính tăng tỉ lệ đột phá và tốc độ tu luyện, ngộ t
   assert.ok(Math.abs(speed({ ...row, tam_tinh: points }, NOW) / speed(row, NOW) - (1 + bonus / 100)) < 1e-9);
   assert.ok(Math.abs(breakthroughChance({ ...row, tam_tinh: points }, 'nhan') - breakthroughChance(row, 'nhan') - chance / 100) < 1e-9);
   assert.equal(enlightened({ tam_tinh: points, ngo_tinh: 0 }, 7, () => assert.fail('không cần xúc xắc')), 7);
-  assert.equal(enlightened({ ngo_tinh: 10 }, 100, () => 0.99), 100 + 1000 * config.stats.learn);
+  assert.equal(enlightened({ ngo_tinh: 10 }, 100, () => 0.99), 100 + 1000 * config.stats.learn + 3); // +3% cấp Khai Khiếu
   assert.deepEqual([0, 0.99].map((dice) => enlightened({ ngo_tinh: 10 }, 1, () => dice)), [2, 1]);
 });
 

@@ -1,210 +1,16 @@
-import { QI_ROUNDING } from "../../src/store/cultivation/schema.js";
+import { QI_ROUNDING, repairDatabase } from "../../src/store/cultivation/schema.js";
 import { config } from "../../src/config.js";
 import { OLD_DURABILITY_RATE } from "../../src/store/gear.js";
 import { DEFAULT_ROOT } from "../../src/rules/realms.js";
+import { IMPORT_TABLES } from "./import-tables.js";
+import { storageDriver } from "./store.ts";
 
 type Row = Record<string, string | number | null>;
 export type ImportData = {
 	members: Array<Row>;
 	settings: Array<Row>;
 	level_roles: Array<Row>;
-	guild_options?: Array<Row>;
-	server_streaks?: Array<Row>;
-	cultivators?: Array<Row>;
-	inventory?: Array<Row>;
-	realm_roles?: Array<Row>;
-	techniques?: Array<Row>;
-	skills?: Array<Row>;
-	loadouts?: Array<Row>;
-	offers?: Array<Row>;
-	recipes?: Array<Row>;
-	gear?: Array<Row>;
-	powers?: Array<Row>;
-	formulas?: Array<Row>;
-	blueprints?: Array<Row>;
-	furnaces?: Array<Row>;
-	npcs?: Array<Row>;
-	npc_ties?: Array<Row>;
-	npc_bonds?: Array<Row>;
-	user_bonds?: Array<Row>;
-};
-
-const COLUMNS = {
-	members: ["guild_id", "user_id", "xp", "points", "streak", "last_day", "last_message_at"],
-	settings: ["guild_id", "channel_id"],
-	level_roles: ["guild_id", "level", "role_id"],
-	guild_options: ["guild_id", "name", "value"],
-	server_streaks: ["guild_id", "streak", "last_day"],
-	cultivators: [
-		"guild_id",
-		"user_id",
-		"realm",
-		"qi",
-		"best_tier",
-		"root",
-		"potential",
-		"ngo_tinh",
-		"can_cot",
-		"khi_van",
-		"the_phach",
-		"quest_messages",
-		"quest_minutes",
-		"fails",
-		"retry_at",
-		"boost",
-		"guard",
-		"day",
-		"pills_today",
-		"finds_today",
-		"quest_talk",
-		"quest_live",
-		"quest_pk",
-		"buff_all",
-		"buff_voice",
-		"buff_chat",
-		"buff_all_rank",
-		"buff_voice_rank",
-		"buff_chat_rank",
-		"war_pill",
-		"war_rank",
-		"war_until",
-		"alchemy_exp",
-		"brew_off",
-		"brew_on",
-		"forge_exp",
-		"slot_vu_khi",
-		"slot_dai",
-		"slot_ngoc",
-		"tran",
-		"tran_until",
-		"khai_tri",
-		"minh_ngo",
-		"tue_can",
-		"thien_ngo",
-		"dao_speed",
-		"dao_hp",
-		"dao_attack",
-		"dao_defense",
-		"dao_nhan",
-		"dao_dia",
-		"dao_thien",
-		"will_used",
-		"will_at",
-		"will_pills",
-		"outfitted",
-		"slot_ao",
-		"slot_mu",
-		"slot_giay",
-		"slot_nhan",
-		"slot_tui",
-		"slot_dan",
-		"lure",
-		"lure_count",
-		"pk_at",
-		"pk_wins",
-		"pk_losses",
-		"elements",
-		"physique",
-		"active_at",
-		"debuff_speed",
-		"debuff_combat",
-		"woes_today",
-		"lost_today",
-		"earned_today",
-		"danh_vong",
-		"tam_tinh",
-		"spars_today",
-		"technique",
-		"pity",
-		"technique_at",
-		"root_grade",
-		"truc_co",
-		"kim_dan",
-		"tinh_cach",
-		"tinh_cach_phu",
-		"gioi_tinh",
-		"trade_off",
-		"songtu_off",
-		"auto_budget",
-		"npc_today",
-		"dual_today",
-	],
-	powers: ["guild_id", "user_id", "realm", "power", "grade"],
-	formulas: ["guild_id", "user_id", "formula", "exp"],
-	inventory: ["guild_id", "user_id", "item", "count"],
-	realm_roles: ["guild_id", "realm", "role_id"],
-	techniques: ["guild_id", "user_id", "technique", "exp"],
-	skills: ["guild_id", "user_id", "skill", "exp"],
-	loadouts: ["guild_id", "user_id", "element", "slot", "skill"],
-	recipes: ["guild_id", "user_id", "recipe"],
-	blueprints: ["guild_id", "user_id", "blueprint", "exp"],
-	furnaces: [
-		"guild_id",
-		"user_id",
-		"kind",
-		"recipe",
-		"count",
-		"channel_id",
-		"started_at",
-		"ends_at",
-		"extra",
-	],
-	gear: [
-		"id",
-		"guild_id",
-		"user_id",
-		"slot",
-		"grade",
-		"level",
-		"durability",
-		"worn",
-		"model",
-		"spirit",
-		"skill",
-	],
-	offers: ["id", "guild_id", "user_id", "kind", "value", "expires_at"],
-	npcs: [
-		"id",
-		"guild_id",
-		"name",
-		"gioi_tinh",
-		"tinh_cach",
-		"tinh_cach_phu",
-		"realm",
-		"qi",
-		"day",
-		"acts_today",
-		"last",
-		"left_at",
-	],
-	npc_ties: ["guild_id", "first", "second", "points", "lover"],
-	npc_bonds: ["guild_id", "npc_id", "user_id", "points", "partner", "trips", "day", "times"],
-	user_bonds: ["guild_id", "first", "second", "points"],
-} as const;
-const TABLES = [
-	"members",
-	"settings",
-	"level_roles",
-	"guild_options",
-	"server_streaks",
-	"cultivators",
-	"inventory",
-	"realm_roles",
-	"techniques",
-	"skills",
-	"loadouts",
-	"offers",
-	"recipes",
-	"gear",
-	"powers",
-	"formulas",
-	"blueprints",
-	"furnaces",
-	"npcs",
-	"npc_ties",
-	"npc_bonds",
-	"user_bonds",
-] as const;
+} & Partial<Record<(typeof IMPORT_TABLES)[number], Array<Row>>>;
 
 /** Đổi người chơi trong file cũ sang luật mới, như khi nâng cấp tại chỗ. */
 function upgrade(source: Row): Row {
@@ -236,10 +42,26 @@ export function importData(storage: DurableObjectStorage, data: ImportData): str
 		if (count > 0) {
 			return `Không nhập: đã có sẵn ${count} thành viên.`;
 		}
-		for (const table of TABLES) {
-			for (const source of data[table] ?? []) {
+		for (const table of IMPORT_TABLES) {
+			const rows = data[table] ?? [];
+			if (!rows.length) {
+				continue;
+			}
+			// Tên bảng cố định, tên cột lấy từ schema đích, không lấy từ payload.
+			const fields = sql
+				.exec<{ name: string }>(`PRAGMA table_info(${table})`)
+				.toArray()
+				.map(({ name }) => name);
+			if (!fields.length) {
+				throw new Error(`Thiếu bảng nhập: ${table}`);
+			}
+			for (const source of rows) {
 				// Đề nghị linh căn từ trước khi có phẩm cấp không dùng được nữa.
-				if (table === "offers" && source["kind"] === "root" && !String(source["value"]).includes("root_grade")) {
+				if (
+					table === "offers" &&
+					source["kind"] === "root" &&
+					!String(source["value"]).includes("root_grade")
+				) {
 					continue;
 				}
 				const row =
@@ -247,9 +69,18 @@ export function importData(storage: DurableObjectStorage, data: ImportData): str
 						? upgrade(source)
 						: table === "gear"
 							? upgradeGear(source)
-							: source;
+							: { ...source };
+				// Chỉ bổ sung thiện cảm khi dữ liệu nguồn chưa có cột mới.
+				if ((table === "npc_bonds" || table === "user_bonds") && row["affection"] === undefined) {
+					row["affection"] = Math.max(0, Number(row["points"] ?? 0));
+				}
 				// File cũ có thể thiếu cột mới, khi đó dùng giá trị mặc định của bảng.
-				const columns = COLUMNS[table].filter((column) => row[column] !== undefined);
+				const columns = fields.filter(
+					(column) => Object.hasOwn(row, column) && row[column] !== undefined,
+				);
+				if (!columns.length) {
+					throw new Error(`Dòng dữ liệu không hợp lệ: ${table}`);
+				}
 				const marks = columns.map(() => "?").join(", ");
 				sql.exec(
 					`INSERT OR REPLACE INTO ${table} (${columns.join(", ")}) VALUES (${marks})`,
@@ -257,6 +88,11 @@ export function importData(storage: DurableObjectStorage, data: ImportData): str
 				);
 			}
 		}
+		// Store đã mở trước khi nhập: sửa ngay trong cùng transaction thay vì chờ lần khởi động sau.
+		repairDatabase(
+			{ sql: storageDriver(storage).prepare, transaction: <T>(work: () => T) => work() },
+			{ force: true },
+		);
 		return `Đã nhập ${data.members.length} thành viên, ${data.settings.length} cài đặt, ${data.realm_roles?.length ?? 0} role mốc.`;
 	});
 }
@@ -270,5 +106,11 @@ export async function isAuthorized(request: Request, token: string): Promise<boo
 		digest(request.headers.get("Authorization") ?? ""),
 		digest(`Bot ${token}`),
 	]);
-	return crypto.subtle.timingSafeEqual(given, expected);
+	// Kiểu DOM dùng chung với Activity thiếu phần mở rộng này của Workers.
+	const subtle = crypto.subtle;
+	return (
+		"timingSafeEqual" in subtle &&
+		typeof subtle.timingSafeEqual === "function" &&
+		subtle.timingSafeEqual(given, expected)
+	);
 }

@@ -1,12 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { Client, Events, GatewayIntentBits, MessageFlags, MessageType, REST } from 'discord.js';
-import { onMessage, tickVoice } from './node/activity.js';
+import { idlePeople, onMessage, tickVoice } from './node/activity.js';
 import { guildInfo, toRaw } from './node/bridge.js';
 import { requiredChannel } from './node/channelGate.js';
 import * as caidat from './node/commands/caidat.js';
 import * as xidach from './node/commands/xidach.js';
 import { openStore } from './node/db.js';
-import { commandData as sharedCommands, createApi, createFeatures, hasMembersIntent, settingsSubcommands } from './features/index.js';
+import { commandData as sharedCommands, createApi, createFeatures, gatewayIntents, settingsSubcommands } from './features/index.js';
 import { syncRealmRoles } from './node/roles.js';
 
 if (!process.env.DISCORD_TOKEN) {
@@ -31,6 +31,14 @@ const request = (method, path, body) => rest.request({ method, fullRoute: path, 
 const features = createFeatures({
   store,
   api: createApi(request),
+  isOnline(guildId, now) {
+    const guild = client.guilds.cache.get(guildId);
+    if (!client.isReady() || !guild?.available) return false;
+    if (idlePeople(guild).length) return true;
+    if (!presenceIntent) return store.hasRecentActivity(guildId, now);
+    return guild.presences.cache.some((presence) =>
+      ['online', 'idle', 'dnd'].includes(presence.status) && presence.user && !presence.user.bot);
+  },
   async syncRoles({ guildId, userId, realm }) {
     const guild = client.guilds.cache.get(guildId);
     if (guild) await syncRealmRoles(store, guild, userId, realm);
@@ -38,7 +46,7 @@ const features = createFeatures({
 });
 const context = { store, features };
 
-const membersIntent = await hasMembersIntent(request);
+const { members: membersIntent, presence: presenceIntent } = await gatewayIntents(request);
 if (!membersIntent) {
   console.log('Server Members Intent chưa bật: chỉ chào mừng được khi máy chủ bật tin nhắn hệ thống báo có người vào.');
 }
@@ -49,6 +57,7 @@ const client = new Client({
     GatewayIntentBits.GuildMessages,
     GatewayIntentBits.GuildVoiceStates,
     ...(membersIntent ? [GatewayIntentBits.GuildMembers] : []),
+    ...(presenceIntent ? [GatewayIntentBits.GuildPresences] : []),
   ],
 });
 

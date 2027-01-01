@@ -1,4 +1,5 @@
 import { vietnamDay } from '../rules/attendance.js';
+import { attributeBonus } from '../rules/attributes.js';
 import { natureOf, rollTraits } from '../rules/personality.js';
 import { fight, fighter } from '../rules/combat.js';
 import { config } from '../config.js';
@@ -76,7 +77,10 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
   };
   ensureCols('npcs', [['race', "TEXT NOT NULL DEFAULT 'nhan'"]]);
   ensureCols('npc_ties', ['grudge']);
+  const npcBondCols = new Set(sql("SELECT name FROM pragma_table_info('npc_bonds')").all().map(({ name }) => name));
   ensureCols('npc_bonds', ['affection', 'grudge', 'nhan_duyen']);
+  // Chỉ suy ra thiện cảm khi thêm cột lần đầu; 0 ở bản mới là dữ liệu hợp lệ.
+  if (!npcBondCols.has('affection')) sql('UPDATE npc_bonds SET affection = MAX(0, points)').run();
   const userBondCols = new Set(sql("SELECT name FROM pragma_table_info('user_bonds')").all().map(({ name }) => name));
   if (!userBondCols.has('affection')) {
     db.exec('ALTER TABLE user_bonds ADD COLUMN affection INTEGER NOT NULL DEFAULT 0');
@@ -376,7 +380,7 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
 
   /** Có thể gặp một NPC khi đang lịch luyện, người quen dễ gặp hơn. Null nếu không gặp. */
   function meet(row, now) {
-    if (!MEET.chance || random() >= MEET.chance * Math.max(0.3, 1 + natureOf(row).warmth * MEET.warmth)) return null;
+    if (!MEET.chance || random() >= MEET.chance * Math.max(0.3, 1 + natureOf(row).warmth * MEET.warmth) * (1 + attributeBonus(row, 'fortuneRate'))) return null;
     const npc = pick(living(row.guild_id).map((one) => [one, 1 + bondLevel(bondOf(one, row.user_id).points)]));
     const prevBond = bondOf(npc, row.user_id);
     const [mine, theirs] = [natureOf(row), natureOf(npc)];

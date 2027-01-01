@@ -1,8 +1,9 @@
 import { config } from '../config.js';
 import { COLOR, durationText, number } from '../format.js';
 import { itemLabel } from '../rules/items.js';
-import { WORLD_LEVELS, worldInfo } from '../rules/world.js';
+import { WORLD_LEVELS, WORLD_VEINS, worldInfo } from '../rules/world.js';
 import { progressBar } from './progress.js';
+import { EPHEMERAL, button, row } from './api.js';
 
 const MAX_NAMES = 25;
 
@@ -12,6 +13,41 @@ const rewardText = ({ points, items }) =>
 
 /** Cấp độ thế giới, tăng nhờ mọi người tu luyện. */
 export function createWorld({ store, api, broadcast, heaven }) {
+  function veinsView(guildId, userId, now, note = '') {
+    const { level, active, participants, goal, harvest } = store.worldHarvestStatus(guildId, userId, now);
+    const stock = Object.fromEntries(store.bag(guildId, userId).map(({ item, count }) => [item, count]));
+    const unlocked = WORLD_VEINS.filter((vein) => vein.level <= level);
+    const ready = Boolean(harvest && !harvest.bonus && participants >= goal);
+    return {
+      embeds: [{
+        color: COLOR,
+        title: '⛰️ Linh mạch thế giới',
+        description: [
+          ...(note ? [note, ''] : []),
+          `**Thế giới cấp ${level}** · Đã mở ${unlocked.length}/${WORLD_VEINS.length} linh mạch`,
+          `Cộng hưởng hôm nay: **${participants}/${goal}** người khai thác · ${progressBar(Math.min(1, participants / goal))}`,
+          harvest ? `✅ Đã khai thác ${itemLabel(harvest.item)} hôm nay.${harvest.bonus ? ' Đã nhận cộng hưởng.' : ready ? ' Có thể nhận thêm 1 nguyên liệu.' : ''}`
+            : active ? '✅ Đã hoạt động hôm nay; chọn một linh mạch để khai thác.' : '🔒 Hãy nhắn tin hoặc treo voice được tính tu luyện hôm nay.',
+          '',
+          ...WORLD_VEINS.flatMap((vein) => [
+            `${vein.level <= level ? '✅' : '🔒'} **Cấp ${vein.level} · ${vein.name}**`,
+            `  ${vein.count} × ${itemLabel(vein.item)} / ngày (có ${number(stock[vein.item] ?? 0)})`,
+            `  Mở đan phương ${itemLabel(vein.pill)} và khí phổ ${itemLabel(vein.tool)}`,
+          ]),
+          '',
+          'Mỗi người khai thác một lần/ngày, chọn một mạch đã mở. Khi đủ người cùng khai thác, mỗi người đã tham gia nhận thêm 1 nguyên liệu từ mạch đã chọn. Làm mới lúc 0h giờ Việt Nam.',
+          'Công thức tự mở theo cấp thế giới; chế tạo tại `/luyendan` và `/luyenkhi`.',
+        ].join('\n'),
+      }],
+      components: [
+        ...(unlocked.length && !harvest && active ? [row({
+          type: 3, custom_id: 'thegioi:harvest', placeholder: 'Chọn linh mạch khai thác',
+          options: unlocked.map((vein) => ({ label: vein.name, value: vein.item, description: `${vein.count} nguyên liệu · cấp ${vein.level}` })),
+        })] : []),
+        row(button('thegioi:bonus', 'Nhận cộng hưởng', 'success', !ready), button('thegioi:refresh', 'Làm mới', 'secondary')),
+      ],
+    };
+  }
   function risenEmbed({ level, reached, people }, year) {
     const { name, speed } = worldInfo(level);
     const more = people.length > MAX_NAMES ? ` và ${people.length - MAX_NAMES} người khác` : '';
@@ -68,12 +104,35 @@ export function createWorld({ store, api, broadcast, heaven }) {
               '',
               ...levels,
               `♾️ Sau cấp ${WORLD_LEVELS.length}, thế giới còn lên cấp mãi.`,
+              `⛰️ Linh mạch: **${WORLD_VEINS.filter((vein) => vein.level <= level).length}/${WORLD_VEINS.length}** đã mở. Khai thác nguyên liệu và mở công thức mới ở nút bên dưới.`,
               '',
               `Linh khí ai nhận được cũng góp cho thế giới. Khi lên cấp, người nhắn tin hoặc treo voice trong ${durationText(config.worldLevel.activeMs)} gần nhất đều được thưởng.`,
             ].join('\n'),
           },
         ],
+        components: [row(button('thegioi:mach', '⛰️ Linh mạch & công thức', 'primary'))],
       });
+    },
+    async act(interaction, action) {
+      const { guild_id: guildId, member } = interaction;
+      const userId = member.user.id;
+      const now = Date.now();
+      if (action === 'mach') return api.reply(interaction, { ...veinsView(guildId, userId, now), flags: EPHEMERAL });
+      let note = '';
+      if (action === 'harvest' || action === 'bonus') {
+        const result = action === 'harvest'
+          ? store.harvestWorld(guildId, userId, interaction.data.values?.[0], now)
+          : store.claimWorldResonance(guildId, userId, now);
+        const notes = {
+          locked: '🔒 Linh mạch chưa mở hoặc không hợp lệ.',
+          inactive: 'Hãy hoạt động tu luyện trong ngày trước khi khai thác.',
+          done: 'Bạn đã nhận phần này hôm nay.',
+          unharvested: 'Bạn cần khai thác linh mạch trước.',
+          waiting: 'Chưa đủ người tham gia để cộng hưởng.',
+        };
+        note = result.status === 'ok' ? `✅ Nhận **${result.count} × ${itemLabel(result.item)}**.` : notes[result.status];
+      }
+      return api.update(interaction, veinsView(guildId, userId, now, note));
     },
   };
 }

@@ -1,4 +1,5 @@
 import { config } from '../config.js';
+import { attributeBonus } from '../rules/attributes.js';
 import {
   ALL_SLOTS,
   LURES,
@@ -21,6 +22,8 @@ import {
 } from '../rules/gear.js';
 import { priceFor } from '../rules/renown.js';
 import { ITEMS, isCore, isItem } from '../rules/items.js';
+import { FLYING_SWORDS, flyingSwordRankOf, hiddenPool, isFlyingSword } from '../rules/flying-swords.js';
+import { flyingSwordEffect } from '../rules/gear.js';
 import { WEAPONS, classOf, spiritPool } from '../rules/weapons.js';
 
 const SCHEMA = `
@@ -122,8 +125,22 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
     return fits;
   }
 
-  /** Một vũ khí mới, có thể sinh linh tính tùy hạng và phẩm chất: { slot, grade, model, spirit, skill }. `more` cộng vào tỉ lệ sinh linh tính. */
+  /** Một vũ khí hoặc phi kiếm mới, có thể sinh linh tính / chỉ số ẩn tùy hạng và phẩm chất. `more` cộng vào tỉ lệ sinh linh tính. */
   function mint(model, grade, more = 0) {
+    if (isFlyingSword(model)) {
+      const sword = FLYING_SWORDS[model];
+      const rank = flyingSwordRankOf(model);
+      const awake = sword.unique || random() < rank.spirit[grade] + more;
+      const hasHidden = sword.unique || random() < rank.hiddenChance[grade] + more;
+      const pool = hiddenPool(model);
+      return {
+        slot: 'phi_kiem',
+        grade,
+        model,
+        spirit: Number(awake),
+        skill: hasHidden ? pool[Math.floor(random() * pool.length)] : null,
+      };
+    }
     const awake = WEAPONS[model].unique || random() < classOf(model).spirit[grade] + more;
     const pool = spiritPool(model);
     return { slot: 'vu_khi', grade, model, spirit: Number(awake), skill: awake ? pool[Math.floor(random() * pool.length)] : null };
@@ -144,19 +161,22 @@ export function createGear({ db, sql, transaction, ensure, addPoints, takePoints
     return item;
   }
 
-  /** Khí linh của vũ khí đang dùng lớn lên sau một trận. */
+  /** Khí linh của vũ khí và phi kiếm đang dùng lớn lên sau một trận. */
   function nurture(row, win) {
-    const weapon = row.gear.find(({ slot, spirit, durability }) => slot === 'vu_khi' && spirit && durability > 0);
-    if (!weapon) return;
-    weapon.spirit += win ? config.weapon.spiritWin : config.weapon.spiritLoss;
-    sql('UPDATE gear SET spirit = ? WHERE id = ?').run(weapon.spirit, weapon.id);
+    const gainExp = win ? config.weapon.spiritWin : config.weapon.spiritLoss;
+    for (const item of row.gear.filter(({ slot, spirit, durability }) => (slot === 'vu_khi' || slot === 'phi_kiem') && spirit && durability > 0)) {
+      item.spirit += gainExp;
+      sql('UPDATE gear SET spirit = ? WHERE id = ?').run(item.spirit, item.id);
+    }
   }
 
   /** Bào mòn đồ đang mặc trong các ô `slots`, trả về tên những món vừa hỏng. */
   function wear(row, slots, amount) {
     const broken = [];
+    const reduce = Math.min(0.85, attributeBonus(row, 'wearReduction') + flyingSwordEffect(row, 'wearReduction'));
+    const loss = amount > 0 ? Math.max(1, Math.round(amount * (1 - reduce))) : 0;
     for (const item of row.gear.filter(({ slot, durability }) => slots.includes(slot) && durability > 0)) {
-      item.durability = Math.max(0, item.durability - amount);
+      item.durability = Math.max(0, item.durability - loss);
       sql('UPDATE gear SET durability = ? WHERE id = ?').run(item.durability, item.id);
       if (!item.durability) broken.push(gearName(item));
     }

@@ -1,5 +1,6 @@
 import { FORMULAS, alchemyLevel, bonusChance, brewChance, brewGrades, formulaLabel, isFormula, pillName, rarityOf } from '../rules/alchemy.js';
 import { config } from '../config.js';
+import { attributeBonus } from '../rules/attributes.js';
 import { COLOR, durationText, number, percent, time } from '../format.js';
 import { isBlueprint } from '../rules/forge.js';
 import { ITEMS, itemLabel } from '../rules/items.js';
@@ -71,15 +72,15 @@ export function createAlchemy({ store, api, heaven }) {
     const shown = known.slice(at * PAGE, (at + 1) * PAGE);
     const materials = [...new Set(Object.values(FORMULAS).flatMap(({ items }) => Object.keys(items)))].filter((item) => stock[item]);
     const line = ({ key, exp: used, mastery }) => {
-      const { level: need, count, minutes } = FORMULAS[key];
+      const { level: need, count, minutes, worldLevel } = FORMULAS[key];
       const { emoji, will: cost } = rarityOf(key);
       const more = bonusChance(key, level, mastery);
       const goal = masteryExp[mastery];
       return [
-        `${emoji} **${label(key)}**${count > 1 ? ` ×${count}` : ''}: ${costText(key, stock)}, ${cost} tinh lực, ${durationText(craftMs(config.alchemy, minutes, 1, level - need, mastery))}`,
+        `${emoji} **${label(key)}**${worldLevel ? ` (🌏 cấp ${worldLevel})` : ''}${count > 1 ? ` ×${count}` : ''}: ${costText(key, stock)}, ${cost} tinh lực, ${durationText(craftMs(config.alchemy, minutes, 1, level - need, mastery, attributeBonus(person, 'craftSpeed')))}`,
         level < need
           ? `  🔒 Cần đan sư phẩm ${need}`
-          : `  Thành công ${percent(brewChance(key, level, mastery))}${more ? `, ${percent(more)} thêm 1 viên` : ''}. ${masteryNames[mastery - 1]}${goal ? ` ${number(used)}/${number(goal)}` : ''}`,
+          : `  Thành công ${percent(brewChance(key, level, mastery, attributeBonus(person, 'craftChance')))}${more ? `, ${percent(more)} thêm 1 viên` : ''}. ${masteryNames[mastery - 1]}${goal ? ` ${number(used)}/${number(goal)}` : ''}`,
       ].join('\n');
     };
     return {
@@ -92,10 +93,12 @@ export function createAlchemy({ store, api, heaven }) {
             `**Đan sư phẩm ${level}/${levelExp.length}**, kinh nghiệm ${next ? `${number(exp)}/${number(next)}` : `${number(exp)} (cao nhất)`}. 💪 Tinh lực **${will.now}/${will.max}**`,
             furnaceText(job),
             `Đan 9 phẩm ra lò: ${gradeText(level)}`,
+            ...(attributeBonus(person, 'craftChance') ? [`🧠 Nội tại Ngộ tính: +${percent(attributeBonus(person, 'craftChance'))} thành công, +${percent(attributeBonus(person, 'autoBrew'))} tần suất tự luyện, giảm ${percent(attributeBonus(person, 'craftSpeed'))} thời gian.`] : []),
             `Tự luyện khi tu luyện: **${off ? 'đang tắt' : 'đang bật'}**, tự chừa nguyên liệu cho lần đột phá tới. ${SEALED}`,
             ...(!off && capacity - used < 2 ? ['⚠️ Túi gần đầy nên chưa tự luyện được, hãy dùng hoặc bán bớt ở `/tuido`'] : []),
             `Nguyên liệu: ${materials.map((item) => `${itemLabel(item)} **${number(stock[item])}**`).join(', ') || 'chưa có'}`,
             `\n__Đan phương đã biết: ${known.length}/${Object.keys(FORMULAS).length}__${pages > 1 ? ` (trang ${at + 1}/${pages})` : ''}`,
+            '🌏 Đan phương linh mạch tự mở theo cấp thế giới, xem tại `/thegioi`.',
             ...shown.map(line),
             '\nĐan phương và dược liệu gặp khi lịch luyện, mua của thương nhân hoặc đấu giá. Hỏng thì mất nguyên liệu nhưng vẫn tăng kinh nghiệm và thông thạo.',
           ].join('\n').slice(0, 4096),
@@ -134,6 +137,7 @@ export function createAlchemy({ store, api, heaven }) {
     const result = store.brew(guildId, userId, recipe, count, Date.now(), interaction.channel_id);
     const notes = {
       none: () => 'Bạn chưa biết đan phương này.',
+      world: () => `🔒 Đan phương này cần thế giới cấp ${FORMULAS[recipe].worldLevel}.`,
       busy: () => 'Lò đang luyện món khác, hãy chờ xong hoặc dập lò.',
       level: () => `Luyện ${pillName(recipe)} cần **đan sư phẩm ${FORMULAS[recipe].level}**.`,
       items: () => `Không đủ nguyên liệu cho ${count} mẻ ${pillName(recipe)}: mỗi mẻ cần ${costText(recipe)}.`,
@@ -141,7 +145,7 @@ export function createAlchemy({ store, api, heaven }) {
       full: () => 'Túi không đủ chỗ, hãy dùng hoặc bán bớt ở `/tuido`.',
       ok: () => `🔥 Đã khai lò luyện **${count} mẻ ${label(recipe)}**, xong ${time(result.endsAt)}.`,
     };
-    await api.update(interaction, view(guildId, userId, notes[result.status](), page, result.status === 'none' ? null : recipe));
+    await api.update(interaction, view(guildId, userId, notes[result.status](), page, ['none', 'world'].includes(result.status) ? null : recipe));
     if (result.status === 'ok') heaven.record(guildId, userId, `🔥 khai lò luyện **${count} mẻ ${label(recipe)}**`);
   }
 

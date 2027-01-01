@@ -1,5 +1,7 @@
 import catalog from '../catalog/danh-vong.json' with { type: 'json' };
 import { number } from '../format.js';
+import { attributeBonus } from './attributes.js';
+import { flyingSwordEffect } from './gear.js';
 
 export const RENOWN = catalog.renown;
 export const MIND = catalog.mind;
@@ -17,7 +19,7 @@ export const mindOf = (row) => rankOf(MIND.levels, row.tam_tinh);
 /** Giá một món sau khi giảm theo danh vọng. */
 export const priceFor = (row, price) => Math.ceil(price * (1 - renownOf(row).discount / 100));
 /** Hệ số tỉ lệ gặp cơ duyên và thương nhân theo danh vọng. */
-export const luckRate = (row) => 1 + renownOf(row).luck / 100;
+export const luckRate = (row) => (1 + renownOf(row).luck / 100) * (1 + attributeBonus(row, 'fortuneRate') + flyingSwordEffect(row, 'luck'));
 
 const pointsText = (points, next) => (next === null ? number(points) : `${number(points)}/${number(next)}`);
 export function renownText(row) {

@@ -1,0 +1,14 @@
+{
+  "moTa": "Địa điểm và thắng cảnh của bản đồ thủy mặc Tiên Lộ.",
+  "chuThich": {
+    "locations": "id là khóa tranh, item liên kết với linh mạch thế giới, x và y tính theo phần trăm chiều rộng và chiều cao của bản đồ."
+  },
+  "locations": [
+  { "id": "thanh-van", "item": "linh_mach_tinh_sa", "x": 19, "y": 65, "region": "Thanh Vân Sơn Mạch", "title": "Cầu Vân Hải", "description": "Dưới chân cầu đá, thác nước đổ vào mây. Mỗi mùa phong đỏ, những hạt tinh sa lại lấp lánh trong lòng suối." },
+  { "id": "huyen-tuyen", "item": "dia_linh_ngoc", "x": 22, "y": 36, "region": "Huyền Tuyền U Cốc", "title": "Động Băng Nguyệt", "description": "Trăng soi qua vòm đá, rọi tận đáy hồ xanh. Người gác động nghe tiếng nước nhỏ mà biết mùa băng tan." },
+  { "id": "linh-trieu", "item": "thien_dia_tinh", "x": 57, "y": 80, "region": "Linh Triều Đại Hải", "title": "Mắt biển Triều Sinh", "description": "Giữa vòng nước xoáy có một khoảng biển phẳng như gương. Thuyền chài vẫn thả đèn ở đó vào đêm đầu tháng." },
+  { "id": "bong-lai", "item": "tien_mach_nguyen_tinh", "x": 49, "y": 15, "region": "Bồng Lai Tiên Đảo", "title": "Lầu Vọng Tiên", "description": "Nước từ đảo nổi rơi xuống thành mưa. Theo cánh hạc trắng qua những dải mây, khách phương xa mới thấy mái lầu." },
+  { "id": "dai-dao", "item": "dao_van_tinh", "x": 84, "y": 22, "region": "Đại Đạo Thần Phong", "title": "Đài Vấn Đạo", "description": "Từ đài đá trên đỉnh núi chỉ còn thấy biển mây. Dấu chân người ngồi thiền năm xưa vẫn in trên mặt đá." },
+  { "id": "thien-ngoai", "item": "hon_don_nguyen_tinh", "x": 86, "y": 54, "region": "Thiên Ngoại Hỗn Độn", "title": "Khe nứt Tinh Hà", "description": "Dải ngân hà soi xuống vực sâu. Giữa những cột đá vỡ, từng mảnh sao lắng lại thành nguyên tinh." }
+  ]
+}

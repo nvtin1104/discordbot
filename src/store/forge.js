@@ -1,11 +1,13 @@
 import { enlightened } from '../rules/insight.js';
 import { professionExpDelta } from '../rules/alchemy.js';
 import { config } from '../config.js';
+import { attributeBonus } from '../rules/attributes.js';
 import {
   BLUEPRINTS, COMMON_BLUEPRINTS, NO_BOOST, RICH, armorTarget, forgeBoost, forgeChance, forgeGrades, forgeLevel, forgeMastery, gatherOres, isUnique,
-  pickedAids, planOf,
+  pickedAids, planOf, blueprintWorldLevel,
 } from '../rules/forge.js';
 import { SLOTS, sizeOf } from '../rules/gear.js';
+import { FLYING_SWORDS } from '../rules/flying-swords.js';
 import { ITEMS, oreKey, oreWeights } from '../rules/items.js';
 import { tired, willOf } from '../rules/journey.js';
 import { craftMs } from '../rules/furnace.js';
@@ -22,16 +24,21 @@ const SCHEMA = `
 `;
 
 /** Khí phổ và luyện khí. Nhận các hàm chung từ cultivation/index.js. */
-export function createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace }) {
+export function createForge({ db, sql, transaction, ensure, random, pick, read, update, bagOf, addItem, takeItem, gear, furnace, getWorld }) {
   db.exec(SCHEMA);
 
   /** Khí phổ đã biết: Map khóa -> số lần luyện, theo thứ tự danh mục. */
   function knownBy(row) {
     const rows = new Map(config.forge.start.map((key) => [key, 0]));
+    const { level } = getWorld(row.guild_id);
+    for (const key of COMMON_BLUEPRINTS) {
+      const required = blueprintWorldLevel(key);
+      if (required && required <= level) rows.set(key, 0);
+    }
     for (const { blueprint, exp } of sql('SELECT blueprint, exp FROM blueprints WHERE guild_id = ? AND user_id = ?').all(row.guild_id, row.user_id)) {
       rows.set(blueprint, exp);
     }
-    return new Map(BLUEPRINTS.filter((key) => rows.has(key)).map((key) => [key, rows.get(key)]));
+    return new Map(BLUEPRINTS.filter((key) => rows.has(key) && blueprintWorldLevel(key) <= level).map((key) => [key, rows.get(key)]));
   }
   const practise = (row, blueprint, exp) =>
     sql(
@@ -48,8 +55,9 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
   /** Bốc một khí phổ, ưu tiên quyển chưa biết. Có `row` thì chỉ ra bản vẽ độc bản gần cảnh giới của người đó, `unique` thì chắc chắn là độc bản. */
   function rollBlueprint(row = null, unique = false) {
     const { uniqueChance, uniqueReach } = config.forge;
-    const near = BLUEPRINTS.filter((key) => isUnique(key) && (!row || WEAPONS[key].realm <= row.realm + uniqueReach));
-    const all = near.length && (unique || (row && random() < uniqueChance)) ? near : COMMON_BLUEPRINTS;
+    const realmOf = (key) => WEAPONS[key]?.realm ?? FLYING_SWORDS[key]?.realm ?? 0;
+    const near = BLUEPRINTS.filter((key) => isUnique(key) && !FLYING_SWORDS[key]?.event && (!row || realmOf(key) <= row.realm + uniqueReach));
+    const all = near.length && (unique || (row && random() < uniqueChance)) ? near : COMMON_BLUEPRINTS.filter((key) => !blueprintWorldLevel(key));
     const known = row ? knownBy(row) : new Map();
     const fresh = all.filter((key) => !known.has(key));
     const pool = fresh.length ? fresh : all;
@@ -94,7 +102,7 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
     const plan = planOf(target);
     const used = knownBy(row).get(plan.blueprint) ?? 0;
     const before = { level: forgeLevel(row.forge_exp), mastery: forgeMastery(used) };
-    const success = random() < forgeChance(plan, before.level, before.mastery, boost);
+    const success = random() < forgeChance(plan, before.level, before.mastery, boost, attributeBonus(row, 'craftChance'));
     const debuffed = row.debuff_combat > now;
     const rawExp = professionExpDelta({
       base: plan.exp,
@@ -151,6 +159,7 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
         if (!plan) return { status: 'none' };
         return transaction(() => {
           ensure(guildId, userId);
+          if (plan.worldLevel && getWorld(guildId).level < plan.worldLevel) return { status: 'world' };
           const row = read(guildId, userId);
           const known = knownBy(row);
           if (!known.has(plan.blueprint)) return { status: 'none' };
@@ -163,7 +172,7 @@ export function createForge({ db, sql, transaction, ensure, random, pick, read, 
           for (const aid of aids) takeItem(guildId, userId, aid);
           const boost = forgeBoost(ores.fine, aids);
           update(row, tired(row, plan.will, now));
-          const ms = craftMs(config.forge, plan.minutes * (1 - boost.time), 1, forgeLevel(row.forge_exp) - plan.level, forgeMastery(known.get(plan.blueprint)));
+          const ms = craftMs(config.forge, plan.minutes * (1 - boost.time), 1, forgeLevel(row.forge_exp) - plan.level, forgeMastery(known.get(plan.blueprint)), attributeBonus(row, 'craftSpeed'));
           const { ends_at: endsAt } = furnace.light(row, { kind: 'khi', recipe: target, count: 1, ms, now, channelId, extra: { used: ores.used, boost } });
           return { status: 'ok', endsAt };
         });

@@ -274,15 +274,32 @@ export function createEvents(tools) {
       sql('DELETE FROM world_events WHERE id = ?').run(id);
     },
 
+    /** Danh sách riêng của máy chủ, không trả danh tính người tham gia. */
+    openSecretRealms(guildId, userId, now) {
+      const rows = sql(`
+        SELECT e.*, COUNT(m.user_id) AS participants, MAX(m.user_id = ?) AS joined
+        FROM world_events e LEFT JOIN event_members m ON m.event_id = e.id
+        WHERE e.guild_id = ? AND e.kind = 'secretRealm' AND e.expires_at > ?
+        GROUP BY e.id ORDER BY e.expires_at, e.id
+      `).all(userId, guildId, now);
+      return rows.map((row) => ({
+        id: row.id, expiresAt: row.expires_at, participants: row.participants, joined: Boolean(row.joined),
+        allies: withNpcs(row).allyNpcs.map((npc) => npc.name),
+        points: Math.round(row.points * crowdRate(row.participants)),
+        qi: Math.round(row.qi * crowdRate(row.participants)),
+        messageUrl: row.message_id ? `https://discord.com/channels/${guildId}/${row.channel_id}/${row.message_id}` : null,
+      }));
+    },
+
     /** Tham gia: { status: 'gone' | 'joined' (đã vào từ trước) | 'ok', event, members }. */
-    joinEvent(id, guildId, userId, now) {
+    joinEvent(id, guildId, userId, now, expectedKind = null) {
       return transaction(() => {
         const event = sql('SELECT * FROM world_events WHERE id = ? AND guild_id = ? AND expires_at > ?').get(
           id,
           guildId,
           now,
         );
-        if (!event) return { status: 'gone' };
+        if (!event || (expectedKind && event.kind !== expectedKind)) return { status: 'gone' };
         ensure(guildId, userId);
         read(guildId, userId);
         const status = enter(id, userId) ? 'ok' : 'joined';
@@ -308,7 +325,9 @@ export function createEvents(tools) {
           if (!people.length) return { event, empty: true };
           const result = finish[event.kind](event, people, now);
           npcs.shared(idsOf(event), people);
-          return { event, empty: false, ...result };
+          const successful = result.shares?.length && (event.kind !== 'secretRealm' || result.rate >= 1);
+          const worldStat = successful ? tools.serverStatReward(event.guild_id, config.world.statRewards[event.kind], now) : null;
+          return { event, empty: false, ...result, ...(worldStat ? { worldStat } : {}) };
         }),
       );
     },

@@ -90,6 +90,7 @@ export function createMarket({ store, api, heaven }) {
         const texts = {
           none: () => 'Phiên đấu giá đã kết thúc.',
           leading: () => 'Bạn đang trả giá cao nhất rồi.',
+          seller: () => 'Bạn không thể trả giá vật phẩm của chính mình.',
           low: () => `Đã có người trả cao hơn, giờ phải trả ít nhất **${number(minBid(auction))}** linh thạch.`,
           poor: () => `Không đủ linh thạch, cần **${number(Number(amount))}**.`,
         };

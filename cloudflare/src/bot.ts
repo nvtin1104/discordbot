@@ -6,6 +6,7 @@ import type {
 	Interaction,
 	Member,
 	Message,
+	Presence,
 	Rest,
 	Role,
 	User,
@@ -48,8 +49,10 @@ export class Bot {
 	readonly features;
 	/** Khi chưa có Server Members Intent thì dựa vào tin nhắn hệ thống báo có người vào. */
 	membersIntent = false;
+	presenceIntent = false;
+	connected = false;
 	private userId = "";
-	private applicationId = "";
+	applicationId = "";
 
 	constructor(
 		private readonly store: Store,
@@ -64,6 +67,10 @@ export class Bot {
 		this.features = createFeatures({
 			store,
 			api,
+			isOnline: (guildId: string, now: number) => {
+				const guild = this.guilds.get(guildId);
+				return this.connected && !!guild && (guild.hasOnline(this.presenceIntent) || (!this.presenceIntent && this.store.hasRecentActivity(guildId, now)));
+			},
 			syncRoles: (target: RoleTarget) => this.syncRoles(target),
 			runAi,
 			...testing,
@@ -88,15 +95,26 @@ export class Bot {
 	private async handle(type: string, data: unknown): Promise<void> {
 		switch (type) {
 			case "READY": {
+				this.connected = true;
 				const ready = data as { user: User; application: { id: string } };
 				this.userId = ready.user.id;
 				this.applicationId = ready.application.id;
 				this.guilds.clear();
 				console.log(`Đã đăng nhập: ${ready.user.username}`);
 				// Bot đăng ký lệnh riêng cho từng máy chủ, nên lệnh chung còn sót từ trước sẽ bị hiện trùng.
-				await this.rest.request("PUT", `/applications/${this.applicationId}/commands`, []);
+				// Nếu app đã bật Discord Activity thì giữ lại lệnh Entry Point (type 4).
+				await this.rest.request("PUT", `/applications/${this.applicationId}/commands`, []).catch(async () => {
+					const existing: unknown = await this.rest.request("GET", `/applications/${this.applicationId}/commands`);
+					const entryPoints = Array.isArray(existing)
+						? existing.filter((cmd) => (cmd as { type?: number })?.type === 4)
+						: [];
+					await this.rest.request("PUT", `/applications/${this.applicationId}/commands`, entryPoints);
+				});
 				return;
 			}
+			case "RESUMED":
+				this.connected = true;
+				return;
 			case "GUILD_CREATE": {
 				const created = data as GuildCreate;
 				if (created.unavailable) {
@@ -125,6 +143,7 @@ export class Bot {
 				const added = data as Member & { guild_id: string };
 				const guild = this.guilds.get(added.guild_id);
 				if (guild && added.user) {
+					guild.rememberMember(added);
 					await this.features.joined(guild.id, guild.name, added.user);
 				}
 				return;
@@ -175,11 +194,18 @@ export class Bot {
 				break;
 			case "GUILD_MEMBER_UPDATE": {
 				const member = data as Member;
+				guild.rememberMember(member);
 				if (member.user?.id === this.userId) {
 					guild.setBotMember(member);
 				}
 				break;
 			}
+			case "GUILD_MEMBER_REMOVE":
+				guild.forgetMember((data as { user: User }).user.id);
+				break;
+			case "PRESENCE_UPDATE":
+				guild.setPresence(data as Presence);
+				break;
 			case "VOICE_STATE_UPDATE":
 				guild.setVoice(data as VoiceState);
 				break;
@@ -197,6 +223,7 @@ export class Bot {
 		if (!guild || author.bot || message.webhook_id || !USER_MESSAGE_TYPES.has(message.type)) {
 			return;
 		}
+		guild.rememberMember({ user: author, roles: message.member?.roles ?? [] });
 		const { id, channel_id: channelId } = message;
 		if (await this.features.keepClean(guild.id, channelId, id, guild.isLocked(channelId))) {
 			return;

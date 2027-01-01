@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+import { handleActivityApi } from "./activity.ts";
+import type { ActivitySnapshot, ActivityPayload } from "./activity.ts";
 import { Bot } from "./bot.ts";
 import { Rest } from "./discord.ts";
 import { FATAL_CODES, Gateway } from "./gateway.ts";
@@ -8,7 +10,8 @@ import { KEY as DATA_VERSION_KEY, REBIRTH_MESSAGE, announceRebirth, resetOnce } 
 import { openStore } from "./store.ts";
 import { XiDach } from "./xidach.ts";
 import { vietnamDay } from "../../src/rules/attendance.js";
-import { hasMembersIntent } from "../../src/features/index.js";
+import { SCHEMA_VERSION } from "../../src/store/cultivation/schema.js";
+import { createActivity, gatewayIntents } from "../../src/features/index.js";
 
 const MINUTE_MS = 60_000;
 // Discord cho 1000 lần đăng nhập mỗi ngày và thu hồi token nếu vượt, nên dừng sớm hơn nhiều.
@@ -22,6 +25,7 @@ export class DiscordBot extends DurableObject<Env> {
 	// Phải chạy trước khi mở store, vì store tạo lại các bảng.
 	private readonly wasReset = resetOnce(this.ctx.storage);
 	private readonly store = openStore(this.ctx.storage);
+	private readonly activity = createActivity({ store: this.store });
 	private readonly rest = new Rest(this.env.DISCORD_TOKEN);
 	private readonly xidach = new XiDach(this.store, this.ctx.storage.kv, this.rest);
 	private readonly bot = new Bot(this.store, this.rest, this.xidach, (model, input, options) =>
@@ -35,6 +39,7 @@ export class DiscordBot extends DurableObject<Env> {
 			this.ctx.waitUntil(this.bot.dispatch(type, data).then(() => this.schedule()));
 		},
 		onClose: (code, reason) => {
+			this.bot.connected = false;
 			this.closed(code, reason);
 		},
 	});
@@ -63,6 +68,7 @@ export class DiscordBot extends DurableObject<Env> {
 			stopped: this.stopped,
 			guilds: this.bot.guilds.size,
 			dataVersion: this.ctx.storage.kv.get<number>(DATA_VERSION_KEY),
+			schemaVersion: SCHEMA_VERSION,
 			loginsToday: this.logins().count,
 			...this.health,
 			now: Date.now(),
@@ -71,6 +77,53 @@ export class DiscordBot extends DurableObject<Env> {
 
 	importData(data: ImportData): string {
 		return importData(this.ctx.storage, data);
+	}
+
+	activityMeta(): { applicationId: string; guilds: Array<{ id: string; name: string }> } {
+		return {
+			applicationId: this.bot.applicationId,
+			guilds: [...this.bot.guilds.values()].map((guild) => ({ id: guild.id, name: guild.name })),
+		};
+	}
+
+	activityState(
+		guildId: string,
+		userId: string,
+		meta: { userName?: string; userAvatar?: string | null } = {},
+	): ActivitySnapshot {
+		const guild = this.bot.guilds.get(guildId);
+		const names = guild ? Object.fromEntries(guild.memberNames.entries()) : {};
+		if (meta.userName) {
+			names[userId] = meta.userName;
+		}
+		return this.activity.snapshot(guildId, userId, Date.now(), {
+			mode: "live",
+			guildName: guild?.name,
+			userName: meta.userName,
+			userAvatar: meta.userAvatar ?? null,
+			names,
+		});
+	}
+
+	activityAction(
+		guildId: string,
+		userId: string,
+		action: string,
+		payload: ActivityPayload = {},
+		meta: { userName?: string; userAvatar?: string | null } = {},
+	): { ok: boolean; message: string; state: ActivitySnapshot } {
+		const guild = this.bot.guilds.get(guildId);
+		const names = guild ? Object.fromEntries(guild.memberNames.entries()) : {};
+		if (meta.userName) {
+			names[userId] = meta.userName;
+		}
+		return this.activity.act(guildId, userId, action, payload, Date.now(), {
+			mode: "live",
+			guildName: guild?.name,
+			userName: meta.userName,
+			userAvatar: meta.userAvatar ?? null,
+			names,
+		});
 	}
 
 	override async alarm(): Promise<void> {
@@ -86,6 +139,8 @@ export class DiscordBot extends DurableObject<Env> {
 			await announceRebirth(this.ctx.storage.kv, (channelId) =>
 				this.rest.request("POST", `/channels/${channelId}/messages`, REBIRTH_MESSAGE),
 			);
+			await this.bot.features.rollbackEarlyNewYear2027();
+			await this.bot.features.announceNewYear2027(now);
 			await this.xidach.expire(now);
 			await this.bot.features.tick(now);
 			if (this.gateway.open && now - this.lastVoiceTick >= MINUTE_MS - 1000) {
@@ -114,11 +169,13 @@ export class DiscordBot extends DurableObject<Env> {
 		this.connecting = true;
 		try {
 			if (!this.gateway.resumable) {
-				const granted = await hasMembersIntent((method: string, path: string) =>
+				const granted = await gatewayIntents((method: string, path: string) =>
 					this.rest.request(method, path),
 				);
-				this.gateway.membersIntent = granted;
-				this.bot.membersIntent = granted;
+				this.gateway.membersIntent = granted.members;
+				this.bot.membersIntent = granted.members;
+				this.gateway.presenceIntent = granted.presence;
+				this.bot.presenceIntent = granted.presence;
 			}
 			await this.gateway.connect();
 		} catch (error) {
@@ -177,11 +234,15 @@ export default {
 		if (pathname === "/status" && request.method === "GET") {
 			return Response.json(await bot.status());
 		}
+		if (pathname.startsWith("/api/activity/")) {
+			return handleActivityApi(request, env, bot);
+		}
 		if (pathname === "/import" && request.method === "POST") {
 			if (!(await isAuthorized(request, env.DISCORD_TOKEN))) {
 				return new Response("Unauthorized", { status: 401 });
 			}
-			return new Response(await bot.importData(await request.json<ImportData>()));
+			const result = await bot.importData(await request.json<ImportData>());
+			return new Response(result, { status: result.startsWith("Không nhập:") ? 409 : 200 });
 		}
 		return new Response("Not found", { status: 404 });
 	},

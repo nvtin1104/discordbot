@@ -24,7 +24,7 @@ export function idlePeople(guild) {
       rate: together ? 1 : idleRate,
       talk: together && !mute,
       live: Boolean(streaming || selfVideo),
-      room: channelId,
+      room: deaf ? undefined : channelId,
       roomPeers: deaf ? 1 : roomPeers,
     };
   });

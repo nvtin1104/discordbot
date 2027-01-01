@@ -28,5 +28,8 @@
 	},
 	"engines": {
 		"node": "^22.19.0 || ^24.11.0 || >=26.0.0"
+	},
+	"dependencies": {
+		"@discord/embedded-app-sdk": "^2.5.0"
 	}
 }

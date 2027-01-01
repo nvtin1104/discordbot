@@ -21,6 +21,15 @@
   "beyond": { "name": "Thiên Ngoại Thiên", "growth": 1.5, "speed": 5, "points": 500, "items": { "boi_nguyen": 3, "pha_chuong": 1 } },
   "settings": {
     "activeMs": 259200000,
-    "yearDays": 1
-  }
+    "yearDays": 1,
+    "harvestGoal": 3
+  },
+  "veins": [
+    { "level": 2, "name": "Linh Mạch Sơ Sinh", "item": "linh_mach_tinh_sa", "pill": "linh_mach_dan", "tool": "linh_mach_phu", "count": 3 },
+    { "level": 4, "name": "Địa Mạch Huyền Tuyền", "item": "dia_linh_ngoc", "pill": "dia_linh_dan", "tool": "dia_mach_tinh_phu", "count": 3 },
+    { "level": 6, "name": "Thiên Địa Linh Triều", "item": "thien_dia_tinh", "pill": "thien_minh_dan", "tool": "thien_dia_tran", "count": 2 },
+    { "level": 8, "name": "Tiên Mạch Nguyên Tuyền", "item": "tien_mach_nguyen_tinh", "pill": "tien_nguyen_dan", "tool": "tien_mon_tran", "count": 2 },
+    { "level": 10, "name": "Đại Đạo Thần Mạch", "item": "dao_van_tinh", "pill": "dao_van_dan", "tool": "dao_van_tran", "count": 2 },
+    { "level": 15, "name": "Hỗn Độn Cổ Mạch", "item": "hon_don_nguyen_tinh", "pill": "hon_don_nguyen_dan", "tool": "hon_don_tran", "count": 1 }
+  ]
 }

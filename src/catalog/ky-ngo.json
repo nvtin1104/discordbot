@@ -2,7 +2,8 @@
   "moTa": "Kỳ ngộ: cơ duyên, bí cảnh, yêu thú tập kích và kiếp nạn. Tên có Ms là mili giây.",
   "chuThich": {
     "find": "Cơ duyên riêng khi hoạt động, người gặp nhận trọn. message, voice: tỉ lệ mỗi tin và mỗi phút",
-    "find.outcomes": "Trọng số: item vật phẩm, master đại năng chỉ điểm, stones linh thạch, insight đan ngộ tính vừa cảnh giới, không còn viên nào dùng được thì thành linh thạch",
+    "find.outcomes": "Trọng số: item vật phẩm, master đại năng chỉ điểm, stones linh thạch, stat tăng một chỉ số mỗi ngày, insight đan ngộ tính vừa cảnh giới; hết hạn mức thì thành linh thạch",
+    "world.statRewards": "Chỉ số phụ vĩnh viễn ban cho toàn máy chủ khi sự kiện thành công, mỗi loại chỉ số một lần một ngày",
     "find.counts": "Trọng số số lượng vật phẩm nhặt được một lần",
     "masters": "Đại năng chỉ điểm khi gặp cơ duyên riêng. weight: trọng số, qi: linh khí trước khi nhân tốc độ tu luyện",
     "drop.itemChance": "Tỉ lệ thưởng là vật phẩm, còn lại là linh thạch",
@@ -64,7 +65,7 @@
     "message": 0.02,
     "voice": 0.003,
     "perDay": 8,
-    "outcomes": { "item": 45, "master": 15, "stones": 40, "insight": 1.5 },
+    "outcomes": { "item": 45, "master": 15, "stones": 40, "stat": 4, "insight": 1.5 },
     "counts": { "1": 55, "2": 30, "3": 15 },
     "minPoints": 20,
     "maxPoints": 100,
@@ -87,7 +88,7 @@
     "openMs": 86400000,
     "maxOffers": 3
   },
-  "world": { "minWaitMs": 7200000, "maxWaitMs": 14400000, "activeMs": 600000, "realmQi": 1.4, "crowd": 0.7, "crowdEase": 0.02, "maxEase": 0.1 },
+  "world": { "minWaitMs": 7200000, "maxWaitMs": 14400000, "activeMs": 600000, "realmQi": 1.4, "crowd": 0.7, "crowdEase": 0.02, "maxEase": 0.1, "statRewards": { "drop": "khi_van", "secretRealm": "ngo_tinh", "raid": "the_phach", "cave": "khi_van", "legacy": "ngo_tinh", "body": "can_cot", "mentor": "ngo_tinh", "trial": "the_phach" } },
   "drop": {
     "weight": 20,
     "itemChance": 0.45,

@@ -1,6 +1,7 @@
 import catalog from '../catalog/chien-dau.json' with { type: 'json' };
 import { config } from '../config.js';
-import { gearBonus } from './gear.js';
+import { attributeBonus } from './attributes.js';
+import { flyingSwordEffect, gearBonus } from './gear.js';
 import { battlePill, formation } from './items.js';
 import { physiqueBonus } from './physiques.js';
 import { powerBonus, powerEffects } from './powers.js';
@@ -37,7 +38,7 @@ export function fighter(row, now = Date.now()) {
   const spirit = weapon ? spiritSkill(weapon) : null;
   const weak = row.debuff_combat > now ? config.woe.combat : 1;
   return {
-    hp: Math.round(stats.hp * (1 + row.the_phach * stat + extra('hp'))),
+    hp: Math.round(stats.hp * (1 + row.the_phach * stat + extra('hp')) * (1 + attributeBonus(row, 'hp'))),
     attack: Math.round(stats.attack * (1 + row.ngo_tinh * stat + extra('attack')) * weak),
     defense: Math.round(stats.defense * (1 + row.can_cot * stat + extra('defense')) * weak),
     crit: Math.min(stats.crit + row.khi_van * luckCrit + extra('crit'), maxCrit),
@@ -46,7 +47,12 @@ export function fighter(row, now = Date.now()) {
     dodge: Math.min(dodge + row.khi_van * dodgeStat + extra('dodge'), maxDodge),
     guard: Math.min(row.can_cot * guardStat + extra('guard'), maxDamageGuard),
     skills: [...row.skills.map(({ key, level }) => skillAt(key, level)), ...(spirit?.active ? [spirit] : [])],
-    powers: Object.fromEntries(Object.entries(powerEffects(row)).map(([key, value]) => [key, value + ((!spirit?.active && spirit?.[key]) || 0)])),
+    powers: Object.fromEntries(
+      Object.entries(powerEffects(row)).map(([key, value]) => [
+        key,
+        value + ((!spirit?.active && spirit?.[key]) || 0) + flyingSwordEffect(row, key) + (key === 'ward' ? attributeBonus(row, 'ward') : 0),
+      ]),
+    ),
     element: TECHNIQUES[row.technique].element,
   };
 }
