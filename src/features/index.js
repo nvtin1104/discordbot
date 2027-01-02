@@ -7,6 +7,7 @@ import { createCombat } from './combat.js';
 import { createBreakthrough } from './breakthrough.js';
 import { createCultivation } from './cultivation.js';
 import { createEvents } from './events.js';
+import { createFeuds } from './feuds.js';
 import { createFortune } from './fortune.js';
 import { createJourney } from './journey.js';
 import { createProfile } from './profile.js';
@@ -67,6 +68,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
   const nature = createNature({ store, api });
   const omens = createOmens({ store, channels, heaven, isOnline });
   const npcs = createNpcs({ store, api, channels, heaven, report, lecture: events.lecture, fortune });
+  const feuds = createFeuds({ store, api, heaven });
   const pairing = createPairing({ store, api, heaven, report });
   const combat = createCombat({ store, api, sleep, heaven });
   const gear = createGear({ store, api });
@@ -105,6 +107,8 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     trangbi: gear.open,
     tithi: combat.challenge,
     npc: npcs.open,
+    anoan: feuds.open,
+    tangqua: feuds.gift,
     songtu: pairing.invite,
     congphap: techniques.open,
     kynang: skills.open,
@@ -137,6 +141,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
     stat: (interaction, [, stat]) => profile.raiseStat(interaction, stat),
     tinhcach: (interaction, [, action, value]) => nature.act(interaction, action, value),
     npc: (interaction, [, action, id]) => npcs.act(interaction, action, id),
+    tangqua: (interaction, [, to]) => feuds.give(interaction, to),
     songtu: (interaction, [, action, ...rest]) => pairing.answer(interaction, action, ...rest),
     drop: (interaction, [, , id]) => events.joinEvent(interaction, id),
     offer: (interaction, [, action, id, index]) => fortune.answer(interaction, action, id, index),
@@ -243,6 +248,7 @@ export function createFeatures({ store, api, syncRoles = async (_target) => {}, 
       await quietly(furnace.tick(now));
       await quietly(omens.tick(now));
       await quietly(npcs.tick(now));
+      await quietly(feuds.tick(now));
       // Linh khí từ điểm danh, lịch luyện, đan dược và sự kiện cũng có thể làm thế giới lên cấp.
       await quietly(world.settle(now));
     },

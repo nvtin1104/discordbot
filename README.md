@@ -86,6 +86,8 @@ Bộ tài nguyên gồm **118 tệp PNG/APNG pixel art gốc** trong `cloudflare
 | `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
 | `/tithi doithu [cuoc]` | Mời một người tỉ thí, trận đấu hiện dần từng lượt. Tăng danh vọng, tâm tính và thuần thục (thắng 30, thua 20), không thưởng linh thạch. Trận đầu mỗi ngày của cặp còn thêm 5 thân thiết, tỉ thí không gây cừu hận. Có thể đặt cược 10–1.000.000 linh thạch mỗi bên, người thắng lấy hết, lời mời hiện tỉ lệ thắng ước tính của hai bên |
 | `/npc` | Gặp các NPC trong vùng: trò chuyện, tặng quà, mời đồng hành, song tu, kết đạo lữ |
+| `/anoan` | Sổ ân oán: kẻ đang muốn trả thù, bề trên và yêu thú ghi hận, người thân thiết |
+| `/tangqua daohuu` | Tặng vật phẩm cho đạo hữu để thêm thân thiết, mỗi người nhận tối đa 3 món một ngày |
 | `/songtu daohuu` | Mời một người cùng vận công, cả hai được linh khí. Người kia phải đồng ý |
 | `/congphap` | Xem, đổi và mua công pháp |
 | `/kynang` | Xem, lắp và mua kỹ năng |
@@ -498,6 +500,9 @@ Mỗi máy chủ có 12 NPC, có tên, giới tính và tính cách riêng. Mỗ
 
 NPC thuộc Nhân, Yêu, Linh, Ma và các chủng tộc khác theo danh mục `npc.json`, có hệ số chiến lực và tốc độ riêng. Ngoài điểm tương tác, lưu riêng thiện cảm, cừu hận và nhân duyên; người chơi cũng có thiện cảm/cừu hận theo cặp. Có thể tặng vật phẩm cho NPC ở `/tuido`. Đại năng có thể tự ghé thăm người chơi hoạt động và tặng cơ duyên.
 
+- **Cừu hận và trả thù:** cừu hận tối đa 100. Từ 20, đối phương có thể tìm tới trả thù; đủ 100 thì quyết chiến. Mỗi máy chủ 1–3 giờ một lượt, mỗi lượt nhiều nhất một người gặp chuyện, xong được yên 6 giờ. Không có thù vẫn có thể bị đột kích ngẫu nhiên. Thua chỉ mất 5% linh thạch (có giới hạn).
+- **Thù liên kết:** đánh hoặc gây thù với NPC thì bề trên (cha, mẹ, sư tôn), đạo lữ và bằng hữu của họ giận lây. Khi NPC đánh nhau, bề trên của người thua cũng có thể ra mặt. Hạ yêu thú thì cả loài và đại năng yêu thú ghi hận.
+- **Thân thiết:** thiện cảm từ 60 NPC có thể tiếp sức khi bạn bị đột kích, từ 100 thành tri âm, thỉnh thoảng mang quà. Vừa tri âm vừa thù từ 50 thì sẽ hòa giải hoặc quyết đấu. Quà đúng sở thích được gấp đôi, tặng đan tăng linh khí còn bồi dưỡng tu vi NPC. Số liệu ở `src/catalog/an-oan.json`.
 - **Điểm tương tác:** gặp NPC khi lịch luyện (kết giao, trao đổi, cứu giúp, chỉ điểm, tỉ thí, xung đột), hoặc trò chuyện và tặng quà ở `/npc`. Mỗi NPC 3 lượt mỗi ngày, tổng 10 lượt.
 - **Bậc quan hệ:** Quen biết (20), Bằng hữu (80), Tri kỷ (200). Đủ 350 điểm thì kết đạo lữ được, phải bấm xác nhận. Từ Bằng hữu, NPC không vân du hay vẫn lạc nữa.
 - **Đồng hành** (từ Bằng hữu): đi cùng 5 chuyến lịch luyện, +10% công và HP.

@@ -2,6 +2,7 @@ import { config } from '../../config.js';
 import { createAlchemy } from '../alchemy.js';
 import { createChronicle } from '../chronicle.js';
 import { createEvents } from '../events.js';
+import { createFeuds } from '../feuds.js';
 import { createForge } from '../forge.js';
 import { createFurnace } from '../furnace.js';
 import { createGear } from '../gear.js';
@@ -64,7 +65,8 @@ export function createCultivation(base) {
 
   const heaven = createHeaven({ ...tools, bless: (guildId) => tools.npcs.bless(guildId) });
   add({ methods: heaven.methods, omenOf: heaven.omenOf });
-  mount('npcs', createNpcs({ ...tools, dueGuilds: heaven.dueGuilds, stow: gear.stow, tryFortune: talents.tryFortune }));
+  mount('npcs', createNpcs({ ...tools, dueGuilds: heaven.dueGuilds, stow: gear.stow, tryFortune: talents.tryFortune, feuds: () => tools.feuds }));
+  mount('feuds', createFeuds({ ...tools, stow: gear.stow, dueGuilds: heaven.dueGuilds, npcs: () => tools.npcs }));
   const { enroll, ...events } = createEvents({
     ...tools, offerLegacy: talents.offerLegacy, offerBody: talents.offerBody,
   });

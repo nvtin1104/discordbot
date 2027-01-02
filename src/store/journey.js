@@ -1,6 +1,6 @@
 import { ARMOR, coCultivateBonus, fleeChance, journeyCost, tired, willOf } from '../rules/journey.js';
 import { attributeBonus, extraLootChance, maxAttributeBonus, reducedWillLoss } from '../rules/attributes.js';
-import { fight, monster } from '../rules/combat.js';
+import { fight, monster, speciesOf } from '../rules/combat.js';
 import { config } from '../config.js';
 import { LURES, SLOTS, flyingSwordEffect } from '../rules/gear.js';
 import { FLYING_SWORD_ELEMENTS, flyingSwordKey } from '../rules/flying-swords.js';
@@ -16,7 +16,7 @@ const BOMB = 'phich_lich';
 /** Lịch luyện: tự diễn ra khi hoạt động, tốn tinh lực, gặp yêu thú thì tự đánh hoặc chạy. Nhận các hàm chung từ cultivation/index.js. */
 export function createJourney(tools) {
   const { sql, transaction, ensure, addPoints, random, between, pick, read, update, takeItem, countItem, resetDay } = tools;
-  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind, npcs, tryFortune } = tools;
+  const { grant, gainRate, receive, rollItem, rollTreasure, rollExotic, rollInsight, gear, battler, spendPills, readFormula, readBlueprint, market, sealed, addRenown, addMind, npcs, tryFortune, feuds } = tools;
   const owner = (row) => [row.guild_id, row.user_id];
   /** Tự ăn Hồi Lực Đan khi tinh lực không đủ đi lịch luyện (nếu có trong túi và chưa quá giới hạn ngày). */
   function autoRecoverWill(row, now) {
@@ -101,6 +101,7 @@ export function createJourney(tools) {
       return result;
     }
     result.broken = gear.wear(row, ARMOR, gearWear);
+    feuds.slain(row, kind, speciesOf(row, enemy.name));
     if (config.renown[kind]) addRenown(row, config.renown[kind]);
     const points = Math.round(between(prize.minPoints, prize.maxPoints) * (1 + row.realm * config.find.realmBonus));
     addPoints(...owner(row), points, `Hạ ${enemy.name}`);

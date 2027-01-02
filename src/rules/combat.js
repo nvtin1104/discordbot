@@ -60,6 +60,9 @@ export function fighter(row, now = Date.now()) {
 /** Chiến lực để so nhóm với bí cảnh, yêu thú và để chia thưởng. */
 export const powerOf = ({ hp, attack, defense, haste = 100 }) => ((attack + defense + hp / 10) * haste) / 100;
 
+/** Loài của một yêu thú, bỏ tiền tố tinh anh hay Yêu Vương khỏi tên. */
+export const speciesOf = (row, name) => MONSTERS[row.realm].find((species) => name.endsWith(species)) ?? name;
+
 /** `name` là tên đã chọn từ trước, không có thì bốc ngẫu nhiên. */
 export function monster(row, kind, random, name) {
   const { hp, attack, defense, crit } = base(row);

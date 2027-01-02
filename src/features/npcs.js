@@ -1,4 +1,5 @@
 import { COLOR, mention, number } from '../format.js';
+import { KIN } from '../rules/feud.js';
 import { itemLabel } from '../rules/items.js';
 import { BOND, bondDetailText, bondLevel, bondText, giftPrice, linesOf, npcName, npcPower, npcRealm, raceLabel, raceOf } from '../rules/npc.js';
 import { GENDERS, natureLines, natureText } from '../rules/personality.js';
@@ -18,6 +19,7 @@ const NEWS = {
   foe: ({ npc, other }) => ['💢', `${npcName(npc)} và ${npcName(other)} trở mặt thành thù.`],
   fight: ({ npc, other, grudge }) => ['⚔️', `${npcName(npc)} giao đấu thắng ${npcName(other)}, cừu hận hai bên tăng lên **${grudge}**.`],
   rob: ({ npc, other, robbed, grudge }) => ['🗡️', `${npcName(npc)} cướp ${robbed ? `**${number(robbed)} linh khí**` : 'đồ'} của ${npcName(other)}, cừu hận hai bên tăng lên **${grudge}**.`],
+  elder: ({ npc, other, elder, grudge }) => ['👴', `${npcName(npc)} đánh ${npcName(other)}, **${elder.name}** (${KIN[elder.kin].name.toLowerCase()} của ${other.name}) liền ra mặt dạy dỗ. Cừu hận hai bên lên **${grudge}**.`],
   lover: ({ npc, other }) => ['💞', `${npcName(npc)} và ${npcName(other)} kết thành đạo lữ, mời cả vùng uống rượu mừng.`],
 };
 

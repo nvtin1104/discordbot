@@ -1,0 +1,65 @@
+{
+  "moTa": "Ân oán và thân thiết: đột kích, trả thù, bề trên của NPC, thù liên kết, yêu thú và quà tặng.",
+  "chuThich": {
+    "settings.max": "Cừu hận cao nhất giữa hai bên. Chạm mức này thì đối phương tìm đến quyết chiến",
+    "settings.hostile": "Từ mức cừu hận này đối phương mới tìm đến trả thù",
+    "settings.minWaitMs": "Chờ ít nhất giữa hai lượt ân oán của một máy chủ, mili giây (1 giờ)",
+    "settings.maxWaitMs": "Chờ nhiều nhất giữa hai lượt, mili giây (3 giờ)",
+    "settings.quietMs": "Cả máy chủ không ai hoạt động lâu hơn mức này thì không có sự kiện, mili giây (1 ngày)",
+    "settings.activeMs": "Chỉ người hoạt động trong khoảng này mới gặp sự kiện, mili giây (1 ngày)",
+    "settings.restMs": "Một người gặp sự kiện xong thì được yên trong khoảng này, mili giây (6 giờ)",
+    "settings.raidChance": "Không có thù oán vẫn bị đột kích ngẫu nhiên với tỉ lệ này mỗi lượt",
+    "settings.stakes": "win: linh thạch khi đánh lui (min, max), thêm find.realmBonus mỗi cảnh giới. share và max: phần linh thạch bị cướp khi thua và giới hạn mỗi cảnh giới",
+    "settings.grudge": "Cừu hận sau một trận. win: đối phương thua thêm hận. raid: thua một vụ đột kích vô cớ vẫn thêm hận. settle: đối phương trả được thù thì nguôi bớt. showdown: mức còn lại sau quyết chiến",
+    "settings.link": "Phần cừu hận lan sang người liên quan. elder: bề trên, lover: đạo lữ NPC, friend: bằng hữu NPC, overlord: đại năng yêu thú. ease: phần thiện cảm mới làm bề trên nguôi giận",
+    "settings.elder": "realm: bề trên hơn NPC bấy nhiêu cảnh giới. duelChance: tỉ lệ bề trên ra mặt khi NPC con cháu bị NPC khác đánh, grudge: cừu hận hai NPC tăng thêm",
+    "settings.bond": "affection: thiện cảm từ đó là tri âm. torn: cừu hận từ đó, mà vẫn là tri âm, thì ân oán đan xen. forgive: tỉ lệ hòa giải khi ân oán đan xen. gifts: quà tri âm mang tới",
+    "settings.help": "affection: thiện cảm NPC cần có để ra tay giúp. friend: thân thiết giữa hai người chơi. chance: tỉ lệ đến kịp. npc và player: phần công và HP tăng thêm. gain: điểm thân thiết sau khi giúp",
+    "settings.gift": "perDay: số món mỗi ngày cho một người. like: hệ số khi đúng sở thích. nurture: phần linh khí NPC nhận khi được tặng đan tăng linh khí",
+    "kin": "Các loại bề trên",
+    "beasts": "Cừu hận của loài yêu thú sau mỗi lần bị hạ, theo loại",
+    "overlords": "Đại năng yêu thú, chia đều theo cảnh giới từ thấp tới cao",
+    "likes": "Vật phẩm NPC thích, theo tính cách chính"
+  },
+  "settings": {
+    "max": 100,
+    "hostile": 20,
+    "minWaitMs": 3600000,
+    "maxWaitMs": 10800000,
+    "quietMs": 86400000,
+    "activeMs": 86400000,
+    "restMs": 21600000,
+    "raidChance": 0.25,
+    "stakes": { "min": 30, "max": 90, "share": 0.05, "cap": 200 },
+    "grudge": { "win": 8, "raid": 10, "settle": 30, "showdown": 40 },
+    "link": { "elder": 0.6, "lover": 0.5, "friend": 0.25, "overlord": 0.3, "ease": 0.3 },
+    "elder": { "realm": 1, "duelChance": 0.25, "grudge": 10 },
+    "bond": { "affection": 100, "torn": 50, "forgive": 0.5, "gifts": ["tu_khi", "hoi_huyet", "linh_thao"] },
+    "help": { "affection": 60, "friend": 30, "chance": 0.5, "npc": 0.3, "player": 0.2, "gain": 3 },
+    "gift": { "perDay": 3, "like": 2, "nurture": 1 }
+  },
+  "kin": {
+    "cha": { "name": "Phụ thân", "emoji": "👴", "gender": 1 },
+    "me": { "name": "Mẫu thân", "emoji": "👵", "gender": 2 },
+    "su": { "name": "Sư tôn", "emoji": "🧙", "gender": 1 }
+  },
+  "beasts": { "thuong": 2, "tinhanh": 6, "boss": 20 },
+  "overlords": [
+    { "name": "Xích Viêm Yêu Đế", "emoji": "🐯" },
+    { "name": "Cửu Vĩ Thiên Hồ", "emoji": "🦊" },
+    { "name": "Thôn Thiên Mãng Hoàng", "emoji": "🐍" },
+    { "name": "Hỗn Độn Long Tổ", "emoji": "🐉" }
+  ],
+  "likes": {
+    "dung_manh": ["cuong_huyet", "yeu_dan"],
+    "can_trong": ["hoi_huyet", "kim_than"],
+    "tham_tai": ["huyen_thiet", "tinh_thiet"],
+    "hao_sang": ["hoi_luc", "huyet_sam"],
+    "hieu_hoc": ["tu_linh", "ngo_dao"],
+    "co_doc": ["bang_tam", "an_than"],
+    "da_tinh": ["linh_thao", "huyet_sam"],
+    "chinh_truc": ["thanh_tam", "linh_thao"],
+    "giao_hoat": ["yeu_dan", "huyen_thiet"],
+    "tieu_dao": ["tu_khi", "bang_tam"]
+  }
+}

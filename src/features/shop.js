@@ -280,8 +280,8 @@ export function createShop({ store, api, report, heaven, market }) {
         const npcId = Number(interaction.data.values?.[0]);
         const res = store.giftItemToNpc(guildId, userId, npcId, target, Date.now());
         const note = res.status === 'ok'
-          ? `🎁 Đã tặng 1 ${itemLabel(target)} cho **${res.npc.name}**: Thiện cảm **+${res.change}**${res.grudgeDrop ? `, Cừu hận **-${res.grudgeDrop}**` : ''}${res.karmaGain ? `, Nhân duyên **+${res.karmaGain}**` : ''}.`
-          : res.status === 'gone' ? 'NPC này đã rời khỏi vùng đất.' : 'Bạn không còn vật phẩm này.';
+          ? `🎁 Đã tặng 1 ${itemLabel(target)} cho **${res.npc.name}**: Thiện cảm **+${res.change}**${res.grudgeDrop ? `, Cừu hận **-${res.grudgeDrop}**` : ''}${res.karmaGain ? `, Nhân duyên **+${res.karmaGain}**` : ''}.${res.liked ? ' 💖 Đúng món họ thích!' : ''}${res.nurtured > 0 ? ` 🌱 Được bồi dưỡng **+${number(res.nurtured)} linh khí**.` : ''}`
+          : res.status === 'limit' ? `Hôm nay bạn đã tặng **${res.npc.name}** đủ quà rồi.` : res.status === 'gone' ? 'NPC này đã rời khỏi vùng đất.' : 'Bạn không còn vật phẩm này.';
         return void (await api.update(interaction, bagView(guildId, userId, note)));
       }
       if (action === 'more' || action === 'drop') {
