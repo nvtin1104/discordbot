@@ -2,7 +2,14 @@ import { demoSnapshot } from "../../src/features/activity.js";
 import type { createActivity } from "../../src/features/activity.js";
 
 export type ActivitySnapshot = ReturnType<ReturnType<typeof createActivity>["snapshot"]>;
-export type ActivityPayload = { eventId?: string; stat?: string; item?: string };
+export type ActivityPayload = {
+	eventId?: string;
+	stat?: string;
+	item?: string;
+	gearId?: number;
+	slot?: string;
+	requestId?: string;
+};
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const encoder = new TextEncoder();
@@ -300,18 +307,32 @@ export async function handleActivityApi(
 		const body = (await request.json().catch(() => null)) as {
 			guildId?: unknown;
 			action?: unknown;
-			payload?: { eventId?: unknown; stat?: unknown; item?: unknown };
+			payload?: {
+				eventId?: unknown;
+				stat?: unknown;
+				item?: unknown;
+				gearId?: unknown;
+				slot?: unknown;
+				requestId?: unknown;
+			};
 		} | null;
 		const guildId =
 			body && typeof body === "object" && typeof body.guildId === "string" ? body.guildId : "";
 		const action =
 			body && typeof body === "object" && typeof body.action === "string" ? body.action : "";
 		const payload: ActivityPayload = {};
-		for (const key of ["eventId", "stat", "item"] as const) {
+		for (const key of ["eventId", "stat", "item", "slot", "requestId"] as const) {
 			const value = body?.payload?.[key];
 			if (typeof value === "string") {
 				payload[key] = value;
 			}
+		}
+		if (
+			typeof body?.payload?.gearId === "number" &&
+			Number.isSafeInteger(body.payload.gearId) &&
+			body.payload.gearId > 0
+		) {
+			payload.gearId = body.payload.gearId;
 		}
 		if (!guildId || !action) {
 			return json({ error: "Thiếu guildId hoặc action." }, 400);

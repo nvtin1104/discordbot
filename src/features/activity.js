@@ -1,19 +1,31 @@
 import { config } from '../config.js';
+import { number } from '../format.js';
 import { attendanceDays } from '../rules/attendance.js';
 import { ATTRIBUTE_THRESHOLDS, ATTRIBUTE_TRACKS, attributeEffectText, attributeInfo } from '../rules/attributes.js';
 import { fighter, powerOf } from '../rules/combat.js';
 import { FLYING_SWORDS, flyingSwordRankOf, hiddenStatOf, isFlyingSword } from '../rules/flying-swords.js';
 import {
+  ALL_SLOTS,
   GEAR_GRADES,
+  LURES,
   SLOTS,
   capacityOf,
+  gearCost,
   gearName,
   gradeName,
+  isSpecialItem,
   itemSpaceOf,
+  lureCapacity,
   maxDurability,
   pieceBonus,
+  pieceCapacity,
+  realmNeed,
+  repairCost,
+  sellPrice,
+  slotCost,
+  slotLevel,
 } from '../rules/gear.js';
-import { ITEMS, battlePill, formation, itemLabel } from '../rules/items.js';
+import { ITEMS, battlePill, formation, isCore, isItem, itemLabel, pillFor, pillRange } from '../rules/items.js';
 import { willOf } from '../rules/journey.js';
 import { BOND, RACES, bondLevel, bondText, npcPower, npcRealm, raceOf } from '../rules/npc.js';
 import { GENDERS, natureOf, natureText } from '../rules/personality.js';
@@ -56,12 +68,65 @@ export const ASSET_MANIFEST = {
   races: sprites('races', ['nhan','yeu','linh','ma','co']),
   scenes: sprites('scenes', places),
   thumbs: sprites('thumbs', places),
-  ui: sprites('ui', ['profile','loadout','world','secret','social','jade','gate','furnace','crane','book','lotus']),
+  ui: sprites('ui', [
+    'profile',
+    'loadout',
+    'world',
+    'secret',
+    'social',
+    'jade',
+    'gate',
+    'furnace',
+    'crane',
+    'book',
+    'lotus',
+    'will',
+    'qi',
+    'sound-on',
+    'sound-off',
+    'lock',
+    'repair',
+    'upgrade',
+    'sell',
+    'trash',
+    'preview',
+  ]),
+  items: sprites('items', [
+    'pill-qi',
+    'pill-buff',
+    'pill-heal',
+    'pill-battle',
+    'pill-break',
+    'pill-special',
+    'core',
+    'herb',
+    'ore',
+    'huyen-thiet',
+    'talisman',
+    'formation',
+    'treasure',
+    'scroll',
+  ]),
   variant: sprites('variant', ['kiem','giay']),
   layers: sprites('layers', ['base', ...slots]),
   alt: sprites('alt', slots),
   brush: { ring: pixel('ring'), stroke: pixel('stroke'), seal: pixel('seal') },
-  chrome: sprites('chrome', ['frame', 'medallion', 'plaque', 'bar']),
+  chrome: sprites('chrome', [
+    'frame',
+    'medallion',
+    'plaque',
+    'bar',
+    'panel-wood',
+    'panel-parchment',
+    'slot-bg',
+    'slot-selected',
+    'btn-normal',
+    'btn-hover',
+    'btn-active',
+    'btn-disabled',
+    'hotbar',
+    'tooltip',
+  ]),
 };
 
 function worldMilestones(current) {
@@ -100,7 +165,10 @@ function formatGearPiece(person, piece) {
   const weapon = Boolean(piece.model && !flying && WEAPONS[piece.model]);
   const hidden = flying ? hiddenStatOf(piece) : null;
   const spirit = spiritOf(piece);
+  const needRealm = realmNeed(piece);
+  const level = piece.level ?? 0;
   return {
+    id: piece.id ?? null,
     slot: piece.slot,
     slotName: SLOTS[piece.slot]?.name ?? piece.slot,
     slotEmoji: SLOTS[piece.slot]?.emoji ?? '✨',
@@ -108,7 +176,7 @@ function formatGearPiece(person, piece) {
     name: gearName(piece),
     grade: piece.grade,
     gradeName: gradeName(piece),
-    level: piece.level ?? 0,
+    level,
     durability: piece.durability,
     maxDurability: maxDur,
     broken: piece.durability <= 0,
@@ -129,7 +197,95 @@ function formatGearPiece(person, piece) {
       ? { key: hidden.key, name: hidden.name, note: hidden.note ?? '' }
       : null,
     bonuses,
+    capacityBonus: pieceCapacity(person, piece),
+    size: SLOTS[piece.slot]?.size ?? 1,
+    realmNeed: needRealm,
+    realmNeedName: REALMS[needRealm]?.name ?? 'Luyện Khí',
+    sellPrice: sellPrice(piece),
+    repairCost: repairCost(piece),
+    upgradeCost: level < config.gear.maxLevel ? gearCost(piece) : null,
+    isAlt: Boolean(piece.grade >= 3 || /ma_|huyet|xich_/.test(piece.model ?? '')),
   };
+}
+
+function itemCategory(key) {
+  const def = ITEMS[key];
+  if (!def) return 'other';
+  if (def.purity) return 'ore';
+  if (isCore(key)) return 'core';
+  if (LURES.includes(key) || def.use?.formation || key === 'ho_than') return 'talisman';
+  if (def.use || def.grade) return 'pill';
+  if (def.size === 0) return 'material';
+  return 'other';
+}
+
+function useBlockReason(person, key, now) {
+  const def = ITEMS[key];
+  if (!def?.use) return 'Tự dùng khi đột phá hoặc trong trận.';
+  if (isCore(key) && !TECHNIQUES[person.technique]?.special) {
+    return 'Cần tu công pháp đặc biệt để hấp thu Yêu Đan.';
+  }
+  const { use } = pillFor(key, person.realm);
+  const { today } = attendanceDays(now);
+  const sameDay = person.pill_day === today;
+  const pillsToday = sameDay ? (person.pills_today ?? 0) : 0;
+  const willPills = sameDay ? (person.will_pills ?? 0) : 0;
+  if (use.qi && pillsToday >= config.pillsPerDay) {
+    return `Hôm nay đã dùng đủ ${config.pillsPerDay} viên đan tăng linh khí.`;
+  }
+  if (use.will && willPills >= config.journey.pillsPerDay) {
+    return `Hôm nay đã dùng đủ ${config.journey.pillsPerDay} viên Hồi Lực Đan.`;
+  }
+  if (use.will && !willOf(person, now).used) {
+    return 'Tinh lực đang đầy, chưa cần dùng.';
+  }
+  if (use.flag && person[use.flag]) {
+    return 'Đang có hiệu lực cho lần đột phá tới.';
+  }
+  if (use.cleanse && !(person.debuff_speed > now || person.debuff_combat > now)) {
+    return 'Không có trạng thái xấu để giải.';
+  }
+  if (use.insight && person.realm < use.realm) {
+    return `Cần cảnh giới ${REALMS[use.realm]?.name ?? ''}.`;
+  }
+  if (use.insight && (person[key] ?? 0) >= use.limit) {
+    return `Đã dùng đủ giới hạn ${use.limit} viên cả đời.`;
+  }
+  if (use.formation && formation(person, now)) {
+    return 'Đang có trận pháp vận hành.';
+  }
+  if (use.battle) {
+    const active = battlePill(person, now);
+    const grade = def.grade ?? 1;
+    const base = def.base ?? key;
+    if (active && ITEMS[active.item].base !== base) {
+      return 'Đang dùng một loại đan chiến đấu khác.';
+    }
+    if (active && grade < (person.war_rank ?? 1)) {
+      return 'Đang dùng đan chiến đấu phẩm cao hơn.';
+    }
+  }
+  if (use.buff) {
+    const grade = def.grade ?? 1;
+    const col = `buff_${use.buff}`;
+    const until = person[col] ?? 0;
+    const rank = Math.max(person[`${col}_rank`] ?? 1, 1);
+    if (until > now && (grade < rank || (grade === rank && until + use.ms > now + config.maxBuffMs))) {
+      return 'Đan tăng tốc đang có tác dụng tối đa hoặc phẩm cao hơn.';
+    }
+  }
+  if (use.root && elementsOf(person.elements).length >= ROOTS.length) {
+    return 'Ngũ linh căn đã đủ 5 hệ nên không đổi được.';
+  }
+  return null;
+}
+
+function upgradeBlockReason(cost, points, ore, isMax) {
+  if (isMax) return `Đã đạt cấp tối đa (${config.gear.maxLevel}).`;
+  if (!cost) return 'Không thể nâng cấp.';
+  if (ore < cost.ore) return `Thiếu ${cost.ore - ore} ${ITEMS.huyen_thiet.name}.`;
+  if (points < cost.points) return `Thiếu ${number(cost.points - points)} linh thạch.`;
+  return null;
 }
 
 function buildAttributes(person) {
@@ -188,10 +344,21 @@ function buildFurnace(job, now) {
   };
 }
 
+const IDEMPOTENCY_TTL_MS = 15_000;
+
 /**
  * Xây dựng dữ liệu JSON cho Discord Activity (dùng chung cho Cloudflare Workers và Node.js).
  */
 export function createActivity({ store }) {
+  const seenRequests = new Map();
+
+  function pruneSeen(now) {
+    if (seenRequests.size < 32) return;
+    for (const [key, at] of seenRequests) {
+      if (now - at > IDEMPOTENCY_TTL_MS) seenRequests.delete(key);
+    }
+  }
+
   function snapshot(guildId, userId, now = Date.now(), meta = {}) {
     const person = store.getCultivator(guildId, userId);
     const member = store.getMember(guildId, userId);
@@ -224,22 +391,71 @@ export function createActivity({ store }) {
 
     const bagRows = store.bag(guildId, userId);
     const bagStock = Object.fromEntries(bagRows.map(({ item, count }) => [item, count]));
-    const bagUsed = bagRows.reduce((sum, { item, count }) => sum + itemSpaceOf(item, count), 0);
-    const bagCapacity = capacityOf(person);
+    const gearInfo = store.gear
+      ? store.gear(guildId, userId)
+      : {
+          worn: person.gear,
+          loose: [],
+          used: bagRows.reduce((sum, { item, count }) => sum + itemSpaceOf(item, count), 0),
+          capacity: capacityOf(person),
+          ore: bagStock.huyen_thiet ?? 0,
+        };
+    const bagUsed = gearInfo.used;
+    const bagCapacity = gearInfo.capacity;
+    const freeSpace = bagCapacity - bagUsed;
+    const oreCount = gearInfo.ore ?? 0;
+    const repairAllCost = person.gear.reduce((sum, piece) => sum + repairCost(piece), 0);
+    const canRepairAll = repairAllCost > 0 && member.points >= repairAllCost;
+    const repairBlockReason =
+      repairAllCost <= 0
+        ? 'Trang bị đang mặc còn nguyên vẹn.'
+        : member.points < repairAllCost
+          ? `Thiếu ${number(repairAllCost - member.points)} linh thạch.`
+          : null;
 
     const bagItems = bagRows
       .filter(({ item, count }) => count > 0 && ITEMS[item])
-      .map(({ item, count }) => ({
-        key: item,
-        name: ITEMS[item].name,
-        emoji: ITEMS[item].emoji ?? '📦',
-        count,
-        note: ITEMS[item].note ?? '',
-        grade: ITEMS[item].grade ?? null,
-        space: itemSpaceOf(item, count),
-      }))
-      .sort((a, b) => (b.grade ?? 0) - (a.grade ?? 0) || b.count - a.count)
-      .slice(0, 40);
+      .map(({ item, count }) => {
+        const def = ITEMS[item];
+        const absorbed = pillFor(item, person.realm);
+        const usable = Boolean(def.use);
+        const useReason = useBlockReason(person, item, now);
+        const sellUnit = def.sell ?? 0;
+        const canSell = sellUnit > 0;
+        const lureIndex = LURES.indexOf(item);
+        const isLure = lureIndex > 0;
+        const lureCap = lureCapacity(person);
+        const lureSame = person.lure === lureIndex;
+        const canLoadLure = isLure && (!lureSame || person.lure_count < lureCap);
+        const loadLureBlockReason = !isLure
+          ? null
+          : !canLoadLure
+            ? 'Ô đan dụ yêu đã đầy.'
+            : null;
+        return {
+          key: item,
+          name: def.name,
+          emoji: def.emoji ?? '📦',
+          count,
+          note: absorbed.note ?? def.note ?? '',
+          grade: def.grade ?? null,
+          purity: def.purity ?? null,
+          space: itemSpaceOf(item, count),
+          category: itemCategory(item),
+          isSpecial: isSpecialItem(item),
+          usable,
+          canUse: usable && !useReason,
+          useBlockReason: useReason,
+          sellPrice: sellUnit,
+          canSell,
+          sellBlockReason: canSell ? null : 'Vật phẩm này không thể bán.',
+          canDiscard: true,
+          isLure,
+          canLoadLure,
+          loadLureBlockReason,
+        };
+      })
+      .sort((a, b) => (b.grade ?? 0) - (a.grade ?? 0) || b.count - a.count);
 
     const buffs = [...activeBuffs(person, now), battlePill(person, now), formation(person, now)]
       .filter(Boolean)
@@ -260,14 +476,86 @@ export function createActivity({ store }) {
     ];
 
     const gearBySlot = Object.fromEntries(person.gear.map((piece) => [piece.slot, formatGearPiece(person, piece)]));
-    const equipmentSlots = Object.entries(SLOTS).map(([slot, def]) => ({
-      slot,
-      name: def.name,
-      emoji: def.emoji,
-      icon: ASSET_MANIFEST.gear[slot] ?? ASSET_MANIFEST.gear.vu_khi,
-      slotLevel: person[`slot_${slot}`] ?? 0,
-      equipped: gearBySlot[slot] ?? null,
-    }));
+    const equipmentSlots = Object.entries(SLOTS).map(([slot, def]) => {
+      const sLevel = person[`slot_${slot}`] ?? 0;
+      const equipped = gearBySlot[slot] ?? null;
+      const sCost = sLevel < config.gear.maxLevel ? slotCost(sLevel) : null;
+      const sReason = upgradeBlockReason(sCost, member.points, oreCount, sLevel >= config.gear.maxLevel);
+      const gReason = equipped
+        ? upgradeBlockReason(equipped.upgradeCost, member.points, oreCount, equipped.level >= config.gear.maxLevel)
+        : 'Chưa mặc trang bị ở ô này.';
+      const takeOffFreeAfter = equipped ? freeSpace - def.size - equipped.capacityBonus : freeSpace;
+      const takeOffReason = !equipped
+        ? 'Ô trang bị đang trống.'
+        : takeOffFreeAfter < 0 && takeOffFreeAfter < freeSpace
+          ? 'Túi không đủ chỗ để tháo món này.'
+          : null;
+      return {
+        slot,
+        name: def.name,
+        emoji: def.emoji,
+        icon: ASSET_MANIFEST.gear[slot] ?? ASSET_MANIFEST.gear.vu_khi,
+        slotLevel: sLevel,
+        slotUpgradeCost: sCost,
+        canUpgradeSlot: !sReason,
+        upgradeSlotBlockReason: sReason,
+        canUpgradeGear: Boolean(equipped) && !gReason,
+        upgradeGearBlockReason: gReason,
+        canTakeOff: Boolean(equipped) && !takeOffReason,
+        takeOffBlockReason: takeOffReason,
+        equipped,
+      };
+    });
+
+    const looseGear = (gearInfo.loose ?? []).map((piece) => {
+      const formatted = formatGearPiece(person, piece);
+      const current = gearBySlot[piece.slot] ?? null;
+      const need = formatted.realmNeed;
+      const capDelta = formatted.capacityBonus - (current?.capacityBonus ?? 0);
+      const sizeDelta = current ? 0 : -formatted.size;
+      const afterFree = freeSpace + capDelta - sizeDelta;
+      let wearBlockReason = null;
+      if (need > person.realm) {
+        wearBlockReason = `Cần cảnh giới ${REALMS[need]?.name ?? ''}.`;
+      } else if (afterFree < 0 && afterFree < freeSpace) {
+        wearBlockReason = 'Đổi món này sẽ làm túi vượt quá sức chứa.';
+      }
+      return {
+        ...formatted,
+        canWear: !wearBlockReason,
+        wearBlockReason,
+      };
+    });
+
+    const lureSlotLevel = slotLevel(person, 'dan') ?? 0;
+    const lureUpgradeCost = lureSlotLevel < config.gear.maxLevel ? slotCost(lureSlotLevel) : null;
+    const lureUpgradeReason = upgradeBlockReason(
+      lureUpgradeCost,
+      member.points,
+      oreCount,
+      lureSlotLevel >= config.gear.maxLevel,
+    );
+    const lureKey = person.lure_count > 0 ? LURES[person.lure] ?? null : null;
+    const lureTakeOffReason =
+      !person.lure_count
+        ? 'Ô đan đang trống.'
+        : freeSpace < person.lure_count
+          ? 'Túi không đủ chỗ để tháo đan dụ yêu.'
+          : null;
+    const lureSlot = {
+      slot: 'dan',
+      name: ALL_SLOTS.dan.name,
+      item: lureKey,
+      label: lureKey ? itemLabel(lureKey) : null,
+      count: person.lure_count ?? 0,
+      capacity: lureCapacity(person),
+      slotLevel: lureSlotLevel,
+      slotUpgradeCost: lureUpgradeCost,
+      canUpgradeSlot: !lureUpgradeReason,
+      upgradeSlotBlockReason: lureUpgradeReason,
+      canTakeOff: Boolean(person.lure_count) && !lureTakeOffReason,
+      takeOffBlockReason: lureTakeOffReason,
+    };
 
     const renown = renownOf(person);
     const mind = mindOf(person);
@@ -474,9 +762,16 @@ export function createActivity({ store }) {
           text: powerText(power),
         })),
         equipmentSlots,
+        looseGear,
+        lureSlot,
         bag: {
           used: bagUsed,
           capacity: bagCapacity,
+          ore: oreCount,
+          repairAllCost,
+          canRepairAll,
+          repairBlockReason,
+          pillRange: pillRange(person.realm),
           items: bagItems,
         },
         furnace: buildFurnace(store.furnace?.(guildId, userId) ?? null, now),
@@ -541,6 +836,22 @@ export function createActivity({ store }) {
   }
 
   function act(guildId, userId, action, payload = {}, now = Date.now(), meta = {}) {
+    const rawReqId = typeof payload?.requestId === 'string' ? payload.requestId.trim().slice(0, 128) : '';
+    if (rawReqId) {
+      pruneSeen(now);
+      const dedupeKey = `${guildId}:${userId}:${rawReqId}`;
+      const seenAt = seenRequests.get(dedupeKey);
+      if (seenAt !== undefined && now - seenAt <= IDEMPOTENCY_TTL_MS) {
+        return {
+          ok: false,
+          duplicate: true,
+          message: 'Thao tác này đã được xử lý.',
+          state: snapshot(guildId, userId, now, meta),
+        };
+      }
+      seenRequests.set(dedupeKey, now);
+    }
+
     let ok = false;
     let message = 'Hành động không hợp lệ.';
 
@@ -585,6 +896,164 @@ export function createActivity({ store }) {
           waiting: 'Chưa đủ đạo hữu cùng khai thác để cộng hưởng.',
         };
         message = notes[result.status] ?? 'Không thể nhận cộng hưởng lúc này.';
+      }
+    } else if (action === 'wear_gear') {
+      const gearId = Number(payload?.gearId);
+      if (!Number.isSafeInteger(gearId) || gearId <= 0) {
+        message = 'Trang bị không hợp lệ.';
+      } else {
+        const { status, item } = store.wearGear(guildId, userId, gearId);
+        if (status === 'ok') {
+          ok = true;
+          message = `Đã mặc ${gearName(item)}.`;
+        } else if (status === 'realm') {
+          message = `${gearName(item)} cần cảnh giới ${REALMS[realmNeed(item)].name} mới mặc được.`;
+        } else if (status === 'full') {
+          message = 'Túi không đủ chỗ để đổi trang bị này.';
+        } else {
+          message = 'Không tìm thấy trang bị này trong túi.';
+        }
+      }
+    } else if (action === 'take_off_gear') {
+      const slot = typeof payload?.slot === 'string' ? payload.slot : '';
+      if (!Object.hasOwn(ALL_SLOTS, slot)) {
+        message = 'Ô trang bị không hợp lệ.';
+      } else {
+        const { status } = store.takeOff(guildId, userId, slot);
+        if (status === 'ok') {
+          ok = true;
+          message = `Đã tháo ${ALL_SLOTS[slot].name} và cất vào túi.`;
+        } else if (status === 'full') {
+          message = 'Túi không đủ chỗ để tháo trang bị này.';
+        } else {
+          message = 'Ô này chưa có trang bị nào.';
+        }
+      }
+    } else if (action === 'load_lure') {
+      const item = typeof payload?.item === 'string' ? payload.item : '';
+      if (!LURES.includes(item)) {
+        message = 'Vật phẩm này không phải đan dụ yêu.';
+      } else {
+        const { status, count } = store.loadLure(guildId, userId, item);
+        if (status === 'ok') {
+          ok = true;
+          message = `Đã lắp ${count} × ${itemLabel(item)}.`;
+        } else if (status === 'full') {
+          message = 'Ô đan đã đầy hoặc túi không đủ chỗ để đổi loại đan.';
+        } else {
+          message = 'Bạn không còn đan dụ yêu này.';
+        }
+      }
+    } else if (action === 'upgrade_gear') {
+      const slot = typeof payload?.slot === 'string' ? payload.slot : '';
+      if (!Object.hasOwn(SLOTS, slot)) {
+        message = 'Ô trang bị không hợp lệ.';
+      } else {
+        const { status, item } = store.upgradeGear(guildId, userId, slot);
+        if (status === 'ok') {
+          ok = true;
+          message = `Đã nâng cấp lên ${gearName(item)}.`;
+        } else {
+          message = {
+            none: 'Chưa mặc trang bị ở ô này.',
+            max: 'Trang bị đã đạt cấp tối đa.',
+            ore: `Không đủ ${ITEMS.huyen_thiet.name}.`,
+            poor: 'Không đủ linh thạch.',
+          }[status] ?? 'Không thể nâng cấp trang bị.';
+        }
+      }
+    } else if (action === 'upgrade_slot') {
+      const slot = typeof payload?.slot === 'string' ? payload.slot : '';
+      if (!Object.hasOwn(ALL_SLOTS, slot)) {
+        message = 'Ô trang bị không hợp lệ.';
+      } else {
+        const { status, level } = store.upgradeSlot(guildId, userId, slot);
+        if (status === 'ok') {
+          ok = true;
+          message = `Ô ${ALL_SLOTS[slot].name} đã lên cấp ${level}.`;
+        } else {
+          message = {
+            none: 'Ô trang bị không hợp lệ.',
+            max: 'Ô trang bị đã đạt cấp tối đa.',
+            ore: `Không đủ ${ITEMS.huyen_thiet.name}.`,
+            poor: 'Không đủ linh thạch.',
+          }[status] ?? 'Không thể nâng cấp ô trang bị.';
+        }
+      }
+    } else if (action === 'repair_gear') {
+      const { status, cost } = store.repairGear(guildId, userId);
+      if (status === 'ok') {
+        ok = true;
+        message = `Đã sửa hết trang bị, tốn ${number(cost)} linh thạch.`;
+      } else {
+        message = status === 'poor' ? 'Không đủ linh thạch để sửa trang bị.' : 'Trang bị còn nguyên vẹn.';
+      }
+    } else if (action === 'sell_gear') {
+      const gearId = Number(payload?.gearId);
+      if (!Number.isSafeInteger(gearId) || gearId <= 0) {
+        message = 'Trang bị không hợp lệ.';
+      } else {
+        const { status, item, points } = store.sellGear(guildId, userId, gearId);
+        if (status === 'ok') {
+          ok = true;
+          message = `Đã bán ${gearName(item)}, nhận ${number(points)} linh thạch.`;
+        } else {
+          message = 'Không tìm thấy trang bị chưa mặc này.';
+        }
+      }
+    } else if (action === 'discard_gear') {
+      message = 'Trang bị chỉ có thể bán hoặc phân giải ở /luyenkhi.';
+    } else if (action === 'use_item') {
+      const item = typeof payload?.item === 'string' ? payload.item : '';
+      if (!isItem(item)) {
+        message = 'Vật phẩm không tồn tại.';
+      } else {
+        const result = store.useItem(guildId, userId, item, now);
+        if (result.status === 'ok') {
+          ok = true;
+          message = result.grant
+            ? `Đã dùng ${itemLabel(item)}, nhận ${number(result.grant.amount)} linh khí.`
+            : `Đã dùng ${itemLabel(item)}.`;
+        } else {
+          const notes = {
+            none: 'Bạn không còn vật phẩm này hoặc không thể dùng tay.',
+            special: 'Cần tu công pháp đặc biệt để hấp thu Yêu Đan.',
+            limit: 'Hôm nay bạn đã dùng đạt giới hạn loại đan này.',
+            realm: `Cần cảnh giới ${REALMS[ITEMS[item].use?.realm ?? 0]?.name ?? ''} mới dùng được.`,
+            full: 'Đã dùng đủ giới hạn cả đời cho loại đan này.',
+            active: 'Đang có hiệu ứng cùng loại hoặc phẩm cao hơn.',
+            useless: 'Hiện chưa cần hoặc không thể áp dụng vật phẩm này.',
+          };
+          message = notes[result.status] ?? 'Không thể dùng vật phẩm này lúc này.';
+        }
+      }
+    } else if (action === 'sell_item') {
+      const item = typeof payload?.item === 'string' ? payload.item : '';
+      if (!isItem(item)) {
+        message = 'Vật phẩm không tồn tại.';
+      } else if (!ITEMS[item].sell) {
+        message = 'Vật phẩm này không thể bán.';
+      } else {
+        const { count, points } = store.sellAll(guildId, userId, item);
+        if (count > 0) {
+          ok = true;
+          message = `Đã bán ${number(count)} × ${itemLabel(item)}, nhận ${number(points)} linh thạch.`;
+        } else {
+          message = 'Bạn không còn vật phẩm này.';
+        }
+      }
+    } else if (action === 'discard_item') {
+      const item = typeof payload?.item === 'string' ? payload.item : '';
+      if (!isItem(item)) {
+        message = 'Vật phẩm không tồn tại.';
+      } else {
+        const count = store.discardAll(guildId, userId, item);
+        if (count > 0) {
+          ok = true;
+          message = `Đã vứt ${number(count)} × ${itemLabel(item)}.`;
+        } else {
+          message = 'Bạn không còn vật phẩm này.';
+        }
       }
     }
 
@@ -778,7 +1247,15 @@ export function demoSnapshot(now = Date.now(), requestedLevel = 7) {
           emoji: '⚔️',
           icon: ASSET_MANIFEST.gear.vu_khi,
           slotLevel: 4,
+          slotUpgradeCost: { points: 500, ore: 5 },
+          canUpgradeSlot: true,
+          upgradeSlotBlockReason: null,
+          canUpgradeGear: true,
+          upgradeGearBlockReason: null,
+          canTakeOff: true,
+          takeOffBlockReason: null,
           equipped: {
+            id: 101,
             slot: 'vu_khi',
             slotName: 'Vũ khí',
             slotEmoji: '⚔️',
@@ -798,6 +1275,14 @@ export function demoSnapshot(now = Date.now(), requestedLevel = 7) {
             spiritLevel: 2,
             hiddenStat: null,
             bonuses: { attack: 28, crit: 4 },
+            capacityBonus: 0,
+            size: 2,
+            realmNeed: 3,
+            realmNeedName: 'Nguyên Anh',
+            sellPrice: 640,
+            repairCost: 144,
+            upgradeCost: { points: 1440, ore: 9 },
+            isAlt: true,
           },
         },
         {
@@ -806,7 +1291,15 @@ export function demoSnapshot(now = Date.now(), requestedLevel = 7) {
           emoji: '☄️',
           icon: ASSET_MANIFEST.gear.phi_kiem,
           slotLevel: 3,
+          slotUpgradeCost: { points: 400, ore: 4 },
+          canUpgradeSlot: true,
+          upgradeSlotBlockReason: null,
+          canUpgradeGear: true,
+          upgradeGearBlockReason: null,
+          canTakeOff: true,
+          takeOffBlockReason: null,
           equipped: {
+            id: 102,
             slot: 'phi_kiem',
             slotName: 'Phi Kiếm',
             slotEmoji: '☄️',
@@ -826,6 +1319,14 @@ export function demoSnapshot(now = Date.now(), requestedLevel = 7) {
             spiritLevel: 3,
             hiddenStat: { key: 'phuoc_loc', name: 'Phúc Lộc Đinh Mùi', note: '+20,27% may mắn' },
             bonuses: { attack: 22, haste: 14, speed: 12 },
+            capacityBonus: 0,
+            size: 2,
+            realmNeed: 3,
+            realmNeedName: 'Nguyên Anh',
+            sellPrice: 1200,
+            repairCost: 100,
+            upgradeCost: { points: 1200, ore: 8 },
+            isAlt: true,
           },
         },
         {
@@ -834,13 +1335,26 @@ export function demoSnapshot(now = Date.now(), requestedLevel = 7) {
           emoji: '🥋',
           icon: ASSET_MANIFEST.gear.ao,
           slotLevel: 3,
+          slotUpgradeCost: { points: 400, ore: 4 },
+          canUpgradeSlot: true,
+          upgradeSlotBlockReason: null,
+          canUpgradeGear: true,
+          upgradeGearBlockReason: null,
+          canTakeOff: true,
+          takeOffBlockReason: null,
           equipped: {
+            id: 103,
             slot: 'ao',
             slotName: 'Áo',
             slotEmoji: '🥋',
             icon: ASSET_MANIFEST.gear.ao,
             name: 'Thanh Vân Bào',
-            grade: 1, gradeName: 'Hoàng phẩm', level: 0, durability: 120, maxDurability: 120, broken: false,
+            grade: 1,
+            gradeName: 'Hoàng phẩm',
+            level: 0,
+            durability: 112,
+            maxDurability: 120,
+            broken: false,
             model: null,
             flying: false,
             unique: false,
@@ -848,27 +1362,341 @@ export function demoSnapshot(now = Date.now(), requestedLevel = 7) {
             weaponType: null,
             spiritLevel: 0,
             hiddenStat: null,
-            bonuses: { hp: 4, defense: 4, guard: 0.7 },
+            bonuses: { hp: 8, defense: 8, guard: 1.4 },
+            capacityBonus: 0,
+            size: 2,
+            realmNeed: 0,
+            realmNeedName: 'Luyện Khí',
+            sellPrice: 120,
+            repairCost: 32,
+            upgradeCost: { points: 120, ore: 2 },
+            isAlt: false,
           },
         },
-        ...['mu','giay','dai','ngoc','nhan','tui'].map((slot) => {
+        ...['mu', 'giay', 'dai', 'ngoc', 'nhan', 'tui'].map((slot, idx) => {
           const icon = ASSET_MANIFEST.gear[slot];
           const def = SLOTS[slot];
-          return {slot, name: def.name, emoji: def.emoji, icon, slotLevel: 2,
-            equipped: {slot, slotName: def.name, icon, name: def.names[1], grade: 1,
-              gradeName: 'Hoàng phẩm', level: 0, durability: 120, maxDurability: 120,
-              broken: false, bonuses: def.bonus ?? {}}};
+          return {
+            slot,
+            name: def.name,
+            emoji: def.emoji,
+            icon,
+            slotLevel: 2,
+            slotUpgradeCost: { points: 300, ore: 3 },
+            canUpgradeSlot: true,
+            upgradeSlotBlockReason: null,
+            canUpgradeGear: true,
+            upgradeGearBlockReason: null,
+            canTakeOff: true,
+            takeOffBlockReason: null,
+            equipped: {
+              id: 104 + idx,
+              slot,
+              slotName: def.name,
+              slotEmoji: def.emoji,
+              icon,
+              name: def.names[1],
+              grade: 1,
+              gradeName: 'Hoàng phẩm',
+              level: 0,
+              durability: 120,
+              maxDurability: 120,
+              broken: false,
+              model: null,
+              flying: false,
+              unique: false,
+              rankName: 'Hoàng phẩm',
+              weaponType: null,
+              spiritLevel: 0,
+              hiddenStat: null,
+              bonuses: def.bonus ?? {},
+              capacityBonus: def.capacity ? Math.round(def.capacity * 1.5) : 0,
+              size: def.size,
+              realmNeed: 0,
+              realmNeedName: 'Luyện Khí',
+              sellPrice: 120,
+              repairCost: 0,
+              upgradeCost: { points: 120, ore: 2 },
+              isAlt: false,
+            },
+          };
         }),
       ],
+      looseGear: [
+        {
+          id: 201,
+          slot: 'ao',
+          slotName: 'Áo',
+          slotEmoji: '🥋',
+          icon: ASSET_MANIFEST.gear.ao,
+          name: '🥋 Huyền Ngọc Đạo Bào +2',
+          grade: 3,
+          gradeName: 'Địa phẩm',
+          level: 2,
+          durability: 240,
+          maxDurability: 240,
+          broken: false,
+          model: null,
+          flying: false,
+          unique: false,
+          rankName: 'Địa phẩm',
+          weaponType: null,
+          spiritLevel: 0,
+          hiddenStat: null,
+          bonuses: { hp: 17.6, defense: 17.6, guard: 3.1 },
+          capacityBonus: 0,
+          size: 2,
+          realmNeed: 3,
+          realmNeedName: 'Nguyên Anh',
+          sellPrice: 420,
+          repairCost: 0,
+          upgradeCost: { points: 720, ore: 6 },
+          isAlt: true,
+          canWear: true,
+          wearBlockReason: null,
+        },
+        {
+          id: 202,
+          slot: 'giay',
+          slotName: 'Giày',
+          slotEmoji: '🥾',
+          icon: ASSET_MANIFEST.gear.giay,
+          name: '🥾 Lăng Ba Tiên Hài',
+          grade: 4,
+          gradeName: 'Thiên phẩm',
+          level: 0,
+          durability: 340,
+          maxDurability: 340,
+          broken: false,
+          model: null,
+          flying: false,
+          unique: false,
+          rankName: 'Thiên phẩm',
+          weaponType: null,
+          spiritLevel: 0,
+          hiddenStat: null,
+          bonuses: { haste: 10.8, dodge: 4.2 },
+          capacityBonus: 0,
+          size: 1,
+          realmNeed: 5,
+          realmNeedName: 'Luyện Hư',
+          sellPrice: 900,
+          repairCost: 0,
+          upgradeCost: { points: 300, ore: 5 },
+          isAlt: true,
+          canWear: false,
+          wearBlockReason: 'Cần cảnh giới Luyện Hư.',
+        },
+        {
+          id: 203,
+          slot: 'vu_khi',
+          slotName: 'Vũ khí',
+          slotEmoji: '⚔️',
+          icon: ASSET_MANIFEST.gear.vu_khi,
+          name: '⚔️ Thanh Phong Kiếm +1',
+          grade: 2,
+          gradeName: '🔵 Linh Khí Huyền phẩm',
+          level: 1,
+          durability: 140,
+          maxDurability: 140,
+          broken: false,
+          model: 'kiem_moc_2',
+          flying: false,
+          unique: false,
+          rankName: 'Linh Khí',
+          weaponType: 'Kiếm',
+          spiritLevel: 0,
+          hiddenStat: null,
+          bonuses: { attack: 16, defense: 6 },
+          capacityBonus: 0,
+          size: 2,
+          realmNeed: 1,
+          realmNeedName: 'Trúc Cơ',
+          sellPrice: 280,
+          repairCost: 0,
+          upgradeCost: { points: 360, ore: 4 },
+          isAlt: false,
+          canWear: true,
+          wearBlockReason: null,
+        },
+      ],
+      lureSlot: {
+        slot: 'dan',
+        name: 'Đan dụ yêu',
+        item: 'phu_thuong',
+        label: '🔥 Dụ Yêu Đan',
+        count: 3,
+        capacity: 7,
+        slotLevel: 2,
+        slotUpgradeCost: { points: 300, ore: 3 },
+        canUpgradeSlot: true,
+        upgradeSlotBlockReason: null,
+        canTakeOff: true,
+        takeOffBlockReason: null,
+      },
       bag: {
         used: 18,
         capacity: 42,
+        ore: 18,
+        repairAllCost: 276,
+        canRepairAll: true,
+        repairBlockReason: null,
+        pillRange: pillRange(3),
         items: [
-          { key: 'tu_linh_p4', name: 'Tụ Linh Đan phẩm 4', emoji: '💊', count: 5, note: '+80% linh khí trong 2 giờ', grade: 4, space: 1 },
-          { key: 'thien_dia_tinh', name: 'Thiên Địa Tinh', emoji: '💎', count: 6, note: 'Nguyên liệu linh mạch cấp 6', grade: null, space: 0 },
-          { key: 'dia_linh_ngoc', name: 'Địa Linh Ngọc', emoji: '🟢', count: 11, note: 'Nguyên liệu linh mạch cấp 4', grade: null, space: 0 },
-          { key: 'yeu_dan', name: 'Yêu Đan', emoji: '🔮', count: 9, note: 'Dùng đột phá và luyện đan', grade: null, space: 1 },
-          { key: 'ho_than', name: 'Hộ Thân Phù', emoji: '🧿', count: 3, note: 'Chặn một lần kiếp nạn', grade: null, space: 1 },
+          {
+            key: 'tu_khi',
+            name: 'Tụ Khí Đan phẩm 1',
+            emoji: '💊',
+            count: 4,
+            note: '+45.000 linh khí (giảm do dưới khoảng phẩm 2–4)',
+            grade: 1,
+            purity: null,
+            space: 1,
+            category: 'pill',
+            isSpecial: false,
+            usable: true,
+            canUse: true,
+            useBlockReason: null,
+            sellPrice: 30,
+            canSell: true,
+            sellBlockReason: null,
+            canDiscard: true,
+            isLure: false,
+            canLoadLure: false,
+            loadLureBlockReason: null,
+          },
+          {
+            key: 'hoi_luc',
+            name: 'Hồi Lực Đan phẩm 1',
+            emoji: '💊',
+            count: 3,
+            note: 'Hồi +40 tinh lực',
+            grade: 1,
+            purity: null,
+            space: 1,
+            category: 'pill',
+            isSpecial: false,
+            usable: true,
+            canUse: true,
+            useBlockReason: null,
+            sellPrice: 25,
+            canSell: true,
+            sellBlockReason: null,
+            canDiscard: true,
+            isLure: false,
+            canLoadLure: false,
+            loadLureBlockReason: null,
+          },
+          {
+            key: 'tu_linh_p4',
+            name: 'Tụ Linh Đan phẩm 4',
+            emoji: '💊',
+            count: 5,
+            note: '+80% linh khí trong 2 giờ',
+            grade: 4,
+            purity: null,
+            space: 1,
+            category: 'pill',
+            isSpecial: false,
+            usable: true,
+            canUse: true,
+            useBlockReason: null,
+            sellPrice: 120,
+            canSell: true,
+            sellBlockReason: null,
+            canDiscard: true,
+            isLure: false,
+            canLoadLure: false,
+            loadLureBlockReason: null,
+          },
+          {
+            key: 'huyen_thiet',
+            name: 'Huyền Thiết',
+            emoji: '⛏️',
+            count: 18,
+            note: 'Dùng nâng cấp trang bị và ô',
+            grade: null,
+            purity: null,
+            space: 0,
+            category: 'material',
+            isSpecial: false,
+            usable: false,
+            canUse: false,
+            useBlockReason: 'Dùng nâng cấp trang bị hoặc luyện khí.',
+            sellPrice: 20,
+            canSell: true,
+            sellBlockReason: null,
+            canDiscard: true,
+            isLure: false,
+            canLoadLure: false,
+            loadLureBlockReason: null,
+          },
+          {
+            key: 'thien_dia_tinh',
+            name: 'Thiên Địa Tinh',
+            emoji: '💎',
+            count: 6,
+            note: 'Nguyên liệu linh mạch cấp 6',
+            grade: null,
+            purity: null,
+            space: 0,
+            category: 'material',
+            isSpecial: false,
+            usable: false,
+            canUse: false,
+            useBlockReason: 'Nguyên liệu luyện đan và luyện khí.',
+            sellPrice: 0,
+            canSell: false,
+            sellBlockReason: 'Vật phẩm này không thể bán.',
+            canDiscard: true,
+            isLure: false,
+            canLoadLure: false,
+            loadLureBlockReason: null,
+          },
+          {
+            key: 'yeu_dan',
+            name: 'Yêu Đan (Luyện Khí)',
+            emoji: '🔮',
+            count: 9,
+            note: 'Dùng đột phá và luyện đan',
+            grade: null,
+            purity: null,
+            space: 0,
+            category: 'core',
+            isSpecial: false,
+            usable: true,
+            canUse: false,
+            useBlockReason: 'Cần tu công pháp đặc biệt để hấp thu Yêu Đan.',
+            sellPrice: 15,
+            canSell: true,
+            sellBlockReason: null,
+            canDiscard: true,
+            isLure: false,
+            canLoadLure: false,
+            loadLureBlockReason: null,
+          },
+          {
+            key: 'ho_than',
+            name: 'Hộ Thân Phù',
+            emoji: '🧿',
+            count: 3,
+            note: 'Tự chặn một lần kiếp nạn',
+            grade: null,
+            purity: null,
+            space: 1,
+            category: 'talisman',
+            isSpecial: false,
+            usable: false,
+            canUse: false,
+            useBlockReason: 'Tự kích hoạt khi gặp kiếp nạn.',
+            sellPrice: 50,
+            canSell: true,
+            sellBlockReason: null,
+            canDiscard: true,
+            isLure: false,
+            canLoadLure: false,
+            loadLureBlockReason: null,
+          },
         ],
       },
       furnace: {

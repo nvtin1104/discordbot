@@ -58,13 +58,16 @@ npm run deploy -- --secrets-file ../.env
 
 ## Tiên Lộ · Discord Activity
 
-**Tiên Lộ** là giao diện game tiên hiệp pixel art 16-bit của bot. Ở màn **Tu sĩ**, chọn một trong 9 ô rồi bấm **Thử ngoại hình** để phối đồ. **Khôi phục** trả về bộ đang mặc. Thử đồ chỉ thay hình trên máy người xem. **Hành trang** hiển thị trang bị, túi, công pháp và kỹ năng. **Thiên Đạo** có nhật ký, NPC và xếp hạng.
+**Tiên Lộ** là giao diện game pixel art tu tiên tông ấm áp (bảng 32 màu gỗ, giấy da, xanh lá, xanh ngọc, vàng ấm; khung 9-slice; font pixel tiếng Việt **VT323** đóng gói cục bộ kèm âm thanh click Web Audio API bật/tắt được).
 
-Trên **Bản đồ**, bạn có thể ngắm cả 6 thắng cảnh ngay từ cấp 1. Các linh mạch lần lượt mở ở cấp 2, 4, 6, 8, 10 và 15. Mỗi người đã tu luyện trong ngày được khai thác một mạch. Khi đủ 3 người khai thác, mỗi người có thể nhận thêm một nguyên liệu của mình. Bấm cấp thế giới để xem tiến độ và thưởng. **Bí cảnh** hiển thị các cổng đang mở của máy chủ. Tham gia bằng Activity và qua tin nhắn Discord dùng chung một lượt ghi danh. Bot chốt thưởng khi cổng đóng.
+Thanh điều hướng **Hotbar 5 mục** ở cạnh dưới hỗ trợ phím tắt `1–5` và `Esc` đóng bảng:
+- **`1` · Tu sĩ:** Nhân vật `128×192` với 9 ô trang bị xung quanh, mặc vào đổi hình ngay. Hỗ trợ **Thử ngoại hình** tách biệt hoàn toàn với **Mặc** (kèm **Khôi phục** và thử hào quang ngũ hành), cộng điểm tiềm năng, xem công pháp, kỹ năng và thần thông.
+- **`2` · Hành trang:** Lưới ô vuông có số lượng, viền theo phẩm, thanh sức chứa, tìm kiếm/lọc/sắp xếp, so sánh chỉ số với đồ đang mặc, kéo thả hoặc chạm để **Mặc**, **Tháo**, **Lắp đan dụ yêu**, **Dùng đan**, **Nâng cấp món/ô**, **Sửa hết**, **Bán** và **Vứt** (bán/vứt có hộp thoại xác nhận; mọi thao tác ghi đều do server kiểm tra chủ sở hữu, linh thạch, sức chứa và chống bấm đúp).
+- **`3` · Bản đồ:** Bản đồ pixel 6 địa danh theo `src/catalog/dia-diem.json`. Ngắm cả 6 thắng cảnh ngay từ cấp 1; khai thác linh mạch mở ở cấp 2, 4, 6, 8, 10, 15 và nhận cộng hưởng khi đủ 3 đạo hữu.
+- **`4` · Bí cảnh:** Danh sách cổng đang mở của máy chủ, ghi danh chung một lượt với tin nhắn Discord, bot tự chốt thưởng khi đóng.
+- **`5` · Thiên Đạo:** Nhật ký Thiên Đạo (toàn giới / cá nhân), đạo hữu NPC và bảng xếp hạng.
 
-Bấm vào nhân vật để thử hào quang ngũ hành, chọn vô hệ, ẩn hào quang hoặc trở về màu công pháp. Bấm **Tiên Lộ** để xem **Kho asset**. Trong chế độ **Xem trước**, chọn cấp 1, 7, 15 hoặc 16 để đặt lại dữ liệu mẫu.
-
-Bộ hiện tại gồm 84 PNG **chibi pixel art có animation (APNG)** trong `cloudflare/public/assets/pixel/` (gồm nhân vật chibi + 18 lớp trang bị, bản đồ, nền, 6 thắng cảnh + ảnh thu nhỏ, 5 chủng tộc chibi, biểu tượng và 4 khung UI pixel), ánh xạ trong `ASSET_MANIFEST` ở `src/features/activity.js`. Giữ khung 128 × 192 px cho mọi lớp nhân vật, kể cả phần trong suốt. Tọa độ và mô tả thắng cảnh nằm trong `src/catalog/dia-diem.json`. Xem [quy cách ảnh pixel](docs/ke-hoach-pixel-art.md).
+Bộ tài nguyên gồm **118 tệp PNG/APNG pixel art gốc** trong `cloudflare/public/assets/pixel/` (sinh lại được bằng `scripts/generate-pixel-sprites.mjs` và `scripts/generate-pixel-world.mjs`), ánh xạ trong `ASSET_MANIFEST` ở `src/features/activity.js`. Xem [kế hoạch pixel art tu tiên](docs/ke-hoach-pixel-farm.md).
 
 - **Bật trên Cloudflare Workers:**
   1. Trong [Discord Developer Portal](https://discord.com/developers/applications) → **OAuth2**, lấy **Client Secret** và thêm `DISCORD_CLIENT_SECRET` vào `.env` rồi deploy (`npm run deploy -- --secrets-file ../.env`).
@@ -81,7 +84,7 @@ Bộ hiện tại gồm 84 PNG **chibi pixel art có animation (APNG)** trong `c
 | `/hoso [thanhvien]` | Xem cảnh giới, linh khí, linh thạch. Có nút mở chỉ số (cộng điểm tiềm năng), tính cách và quan hệ, danh sách cảnh giới và lịch sử linh thạch |
 | `/dotpha` | Xem yêu cầu và đột phá, chọn 3 loại Trúc Cơ và 9 phẩm Kim Đan |
 | `/trangbi` | Xem, thay, nâng cấp, sửa và bán trang bị; lắp đan dụ yêu |
-| `/tithi doithu [cuoc]` | Mời một người tỉ thí, trận đấu hiện dần từng lượt. Tăng danh vọng, tâm tính và thuần thục (thắng 30, thua 20), không thưởng linh thạch. Có thể đặt cược 10–1.000.000 linh thạch mỗi bên, người thắng lấy hết, lời mời hiện tỉ lệ thắng ước tính của hai bên |
+| `/tithi doithu [cuoc]` | Mời một người tỉ thí, trận đấu hiện dần từng lượt. Tăng danh vọng, tâm tính và thuần thục (thắng 30, thua 20), không thưởng linh thạch. Trận đầu mỗi ngày của cặp còn thêm 5 thân thiết, tỉ thí không gây cừu hận. Có thể đặt cược 10–1.000.000 linh thạch mỗi bên, người thắng lấy hết, lời mời hiện tỉ lệ thắng ước tính của hai bên |
 | `/npc` | Gặp các NPC trong vùng: trò chuyện, tặng quà, mời đồng hành, song tu, kết đạo lữ |
 | `/songtu daohuu` | Mời một người cùng vận công, cả hai được linh khí. Người kia phải đồng ý |
 | `/congphap` | Xem, đổi và mua công pháp |

@@ -956,4 +956,123 @@ describe("Discord Activity API", () => {
 		);
 		expect(unauthAct.status).toBe(401);
 	});
+
+	it("Worker chuyển đủ payload mới (gearId, slot, requestId) và chống bấm đúp trên Durable Object", async () => {
+		const stub = exports.DiscordBot.getByName("activity-gear-test");
+		const env = {
+			DISCORD_TOKEN: `${btoa("987654321098765432")}.x.y`,
+			DISCORD_CLIENT_SECRET: "secret-2",
+		};
+		const sessionToken = await signSession(
+			{
+				userId: "u-gear",
+				guildId: "g-gear",
+				username: "Kiếm Tu",
+				avatar: null,
+				exp: Date.now() + 60_000,
+			},
+			env.DISCORD_CLIENT_SECRET,
+		);
+
+		const postAction = (action: string, payload: Record<string, unknown>, guildId = "g-gear") =>
+			handleActivityApi(
+				new Request("https://act.test/api/activity/action", {
+					method: "POST",
+					headers: {
+						Authorization: `Bearer ${sessionToken}`,
+						"Content-Type": "application/json",
+					},
+					body: JSON.stringify({ guildId, action, payload }),
+				}),
+				env,
+				stub,
+			);
+
+		// Khởi tạo nhân vật qua state và chèn sẵn 1 mũ Phàm phẩm + 2 Tụ Khí Đan + Huyền Thiết + linh thạch trong DO.
+		await handleActivityApi(
+			new Request("https://act.test/api/activity/state?guild_id=g-gear", {
+				headers: { Authorization: `Bearer ${sessionToken}` },
+			}),
+			env,
+			stub,
+		);
+
+		let gearId = 0;
+		await runInDurableObject(stub, async (_instance, { storage }) => {
+			storage.sql.exec(
+				"INSERT INTO gear (guild_id, user_id, slot, grade, level, durability, worn) VALUES ('g-gear', 'u-gear', 'mu', 0, 0, 120, 0)",
+			);
+			const row = storage.sql
+				.exec<{ id: number }>("SELECT id FROM gear WHERE guild_id = 'g-gear' AND user_id = 'u-gear' AND slot = 'mu'")
+				.one();
+			gearId = row.id;
+			storage.sql.exec(
+				"INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g-gear', 'u-gear', 'tu_khi', 2)",
+			);
+			storage.sql.exec(
+				"INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g-gear', 'u-gear', 'huyen_thiet', 5)",
+			);
+			storage.sql.exec("UPDATE members SET points = 1000 WHERE guild_id = 'g-gear' AND user_id = 'u-gear'");
+			await Promise.resolve();
+		});
+
+		// Mặc trang bị truyền gearId + requestId.
+		const wearRes = await postAction("wear_gear", { gearId, requestId: "do-req-1" });
+		expect(wearRes.status).toBe(200);
+		const wearData = await wearRes.json<{ ok: boolean; state: { cultivator: { equipmentSlots: Array<{ slot: string; equipped: { id: number } | null }> } } }>();
+		expect(wearData.ok).toBe(true);
+		expect(wearData.state.cultivator.equipmentSlots.find((s) => s.slot === "mu")?.equipped?.id).toBe(gearId);
+
+		// Bấm đúp cùng requestId bị chặn.
+		const dupRes = await postAction("wear_gear", { gearId, requestId: "do-req-1" });
+		expect(dupRes.status).toBe(400);
+		const dupData = await dupRes.json<{ ok: boolean; duplicate?: boolean }>();
+		expect(dupData.ok).toBe(false);
+		expect(dupData.duplicate).toBe(true);
+
+		// Nâng cấp món truyền slot.
+		const upRes = await postAction("upgrade_gear", { slot: "mu", requestId: "do-req-2" });
+		expect(upRes.status).toBe(200);
+
+		// Tháo trang bị truyền slot.
+		const offRes = await postAction("take_off_gear", { slot: "mu", requestId: "do-req-3" });
+		expect(offRes.status).toBe(200);
+
+		// Bán trang bị truyền gearId.
+		const sellRes = await postAction("sell_gear", { gearId, requestId: "do-req-4" });
+		expect(sellRes.status).toBe(200);
+
+		// Dùng đan + bấm đúp cùng requestId chỉ trừ 1 viên.
+		const use1 = await postAction("use_item", { item: "tu_khi", requestId: "do-req-5" });
+		expect(use1.status).toBe(200);
+		const useDup = await postAction("use_item", { item: "tu_khi", requestId: "do-req-5" });
+		expect(useDup.status).toBe(400);
+		const useDupData = await useDup.json<{ state: { cultivator: { bag: { items: Array<{ key: string; count: number }> } } } }>();
+		expect(useDupData.state.cultivator.bag.items.find((i) => i.key === "tu_khi")?.count).toBe(1);
+
+		// Sai guild bị chặn 403.
+		const wrongGuild = await postAction("use_item", { item: "tu_khi", requestId: "do-req-6" }, "other-g");
+		expect(wrongGuild.status).toBe(403);
+
+		// load_lure trên Durable Object: thành công, bấm đúp, sai guild.
+		await runInDurableObject(stub, async (_instance, { storage }) => {
+			storage.sql.exec(
+				"INSERT INTO inventory (guild_id, user_id, item, count) VALUES ('g-gear', 'u-gear', 'phu_thuong', 3)",
+			);
+			await Promise.resolve();
+		});
+		const lureOk = await postAction("load_lure", { item: "phu_thuong", requestId: "do-lure-1" });
+		expect(lureOk.status).toBe(200);
+		const lureData = await lureOk.json<{ ok: boolean; state: { cultivator: { lureSlot: { count: number } } } }>();
+		expect(lureData.ok).toBe(true);
+		expect(lureData.state.cultivator.lureSlot.count).toBe(3);
+
+		const lureDup = await postAction("load_lure", { item: "phu_thuong", requestId: "do-lure-1" });
+		expect(lureDup.status).toBe(400);
+		const lureDupData = await lureDup.json<{ ok: boolean; duplicate?: boolean }>();
+		expect(lureDupData.duplicate).toBe(true);
+
+		const lureWrongGuild = await postAction("load_lure", { item: "phu_thuong", requestId: "do-lure-2" }, "other-g");
+		expect(lureWrongGuild.status).toBe(403);
+	});
 });
