@@ -237,10 +237,13 @@ test('túi đồ: vật phẩm không đặc biệt gộp 1 slot, tặng NPC/ng�
   assert.ok(giftUser.bond.affection > 0);
   assert.equal(store.userBond(G, 'a', 'b').affection, giftUser.bond.affection);
 
-  // Tỉ thí giữa 2 người tăng điểm cừu hận.
+  // Tỉ thí giữa 2 người tăng thân thiết, không tăng cừu hận.
+  const before = store.userBond(G, 'a', 'b');
   const sparRes = store.spar(G, 'a', 'b', NOW, 0);
   assert.equal(sparRes.status, 'ok');
-  assert.ok(store.userBond(G, 'a', 'b').grudge > 0);
+  const after = store.userBond(G, 'a', 'b');
+  assert.equal(after.affection, before.affection + config.pk.affection);
+  assert.equal(after.grudge, before.grudge);
 });
 
 test('NPC đa chủng tộc: có nhiều chủng tộc khác nhân tộc và hệ số chiến lực theo tộc', () => {

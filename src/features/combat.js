@@ -115,7 +115,7 @@ export function createCombat({ store, api, sleep = pause, heaven }) {
       }
       const { first, second, left, rounds, win, counted, paid, bet, log, used } = result;
       const { renown, mind } = config;
-      const { winExp, loseExp, perDay } = config.pk;
+      const { winExp, loseExp, perDay, affection } = config.pk;
       const people = [[from, first], [to, second]];
       const status = (hp, energy) =>
         people.map(([id, person], index) =>
@@ -152,8 +152,9 @@ export function createCombat({ store, api, sleep = pause, heaven }) {
                 paid[win ? 1 : 0]
                   ? `Người thua nhận ${renown.sparLose} danh vọng, ${mind.sparLose} tâm tính và ${loseExp} thuần thục.`
                   : `Người thua đã đủ ${perDay} trận được tăng điểm hôm nay.`,
+                `🤝 Hai người thêm **${affection}** thân thiết.`,
               ].join(' ')
-            : 'Hai bạn đã đấu hôm nay rồi nên trận này không tăng danh vọng, tâm tính và thuần thục.',
+            : 'Hai bạn đã đấu hôm nay rồi nên trận này không tăng danh vọng, tâm tính, thuần thục và thân thiết.',
         ].join('\n\n'),
       );
       await close([...status([first.hp, second.hp], [first.energy, second.energy]), 'Trận đấu bắt đầu!'].join('\n\n'));

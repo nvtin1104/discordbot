@@ -67,7 +67,7 @@ export function createDuel(tools) {
             ON CONFLICT (guild_id, first_id, second_id) DO UPDATE SET day = excluded.day WHERE day <> excluded.day
           `).run(guildId, ...[firstId, secondId].sort(), day);
           const counted = changes > 0;
-          const { waitMs, perDay, winExp, loseExp } = config.pk;
+          const { waitMs, perDay, winExp, loseExp, affection } = config.pk;
           const paid = [];
           for (const [index, row] of people.entries()) {
             const won = battle.win === (index === 0);
@@ -86,7 +86,8 @@ export function createDuel(tools) {
             }
           }
           if (bet) addPoints(guildId, battle.win ? firstId : secondId, bet * 2, 'Thắng cược tỉ thí');
-          tools.npcs?.addUserRelation?.(guildId, firstId, secondId, { grudge: bet ? 10 : 5 });
+          // Tỉ thí là giao hữu: chỉ thêm thân thiết, cừu hận chỉ đến từ đánh nhau, cướp hoặc đột kích.
+          if (counted) tools.npcs?.addUserRelation?.(guildId, firstId, secondId, { affection });
           return { ...battle, counted, paid, bet };
         });
       },
