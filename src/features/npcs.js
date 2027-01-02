@@ -178,10 +178,11 @@ export function createNpcs({ store, api, channels, heaven, report, lecture, fort
   }
 
   function masterVisitText(visit) {
-    if (visit.what === 'fortune') return `✨ **${visit.master}** tình cờ đi qua, thấy ${mention(visit.userId)} hữu duyên liền ban tặng một **cơ duyên lớn**!`;
-    if (visit.what === 'stones') return `💎 **${visit.master}** ghé thăm ${mention(visit.userId)}, thưởng cho **${number(visit.points)} linh thạch**.`;
-    if (visit.what === 'item') return `🎁 **${visit.master}** ghé thăm ${mention(visit.userId)}, tặng ${visit.count ? `**${visit.count} ${itemLabel(visit.item)}**` : '1 món quà nhưng túi đã đầy'}.`;
-    return `🌟 **${visit.master}** ghé thăm ${mention(visit.userId)}, chỉ điểm vài câu giúp ngộ ra **${number(visit.grant.amount)} linh khí**.`;
+    const giver = visit.giverId ? `Đại năng ${visit.master}` : `**${visit.master}**`;
+    if (visit.what === 'fortune') return `✨ ${giver} tình cờ đi qua, thấy ${mention(visit.userId)} hữu duyên liền ban tặng một **cơ duyên lớn**!`;
+    if (visit.what === 'stones') return `💎 ${giver} ghé thăm ${mention(visit.userId)}, thưởng cho **${number(visit.points)} linh thạch**.`;
+    if (visit.what === 'item') return `🎁 ${giver} ghé thăm ${mention(visit.userId)}, tặng ${visit.count ? `**${visit.count} ${itemLabel(visit.item)}**` : '1 món quà nhưng túi đã đầy'}.`;
+    return `🌟 ${giver} ghé thăm ${mention(visit.userId)}, chỉ điểm vài câu giúp ngộ ra **${number(visit.grant.amount)} linh khí**.`;
   }
 
   return {
@@ -195,9 +196,9 @@ export function createNpcs({ store, api, channels, heaven, report, lecture, fort
         }
         if (event.lecture) await lecture(event.guildId, event.npc, now).catch((error) => console.error('Không mở được buổi giảng đạo:', error));
       }
-      for (const visit of store.tickMasters?.(now, 'due') ?? []) {
+      for (const visit of [...(store.tickMasters?.(now, 'due') ?? []), ...store.tickBestows(now)]) {
         const text = masterVisitText(visit);
-        await heaven.tell(visit.guildId, visit.userId, `🌟 được đại năng **${visit.master}** ghé thăm`, {
+        await heaven.tell(visit.guildId, visit.userId, `🌟 được đại năng ${visit.giverId ? visit.master : `**${visit.master}**`} ban cơ duyên`, {
           embeds: [{ color: COLOR, title: '🌟 Đại năng giáng lâm', description: text }],
           allowed_mentions: { users: [visit.userId] },
         }).catch((error) => console.error('Không báo được đại năng ghé thăm:', error));

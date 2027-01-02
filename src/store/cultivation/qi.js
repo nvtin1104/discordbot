@@ -30,9 +30,11 @@ export function createQi(tools) {
   function grant(row, amount) {
     const before = progressOf(row);
     update(row, { qi: row.qi + amount, earned_today: row.earned_today + amount });
-    sql(
-      'INSERT INTO worlds (guild_id, qi) VALUES (?, ?) ON CONFLICT (guild_id) DO UPDATE SET qi = qi + excluded.qi',
-    ).run(row.guild_id, amount);
+    if (!row.an_the) {
+      sql(
+        'INSERT INTO worlds (guild_id, qi) VALUES (?, ?) ON CONFLICT (guild_id) DO UPDATE SET qi = qi + excluded.qi',
+      ).run(row.guild_id, amount);
+    }
     return { realm: row.realm, amount, before, after: progressOf(row), reward: rewardTiers(row) };
   }
 

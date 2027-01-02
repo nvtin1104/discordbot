@@ -1,6 +1,7 @@
 import { vietnamDay } from '../rules/attendance.js';
 import { attributeBonus } from '../rules/attributes.js';
 import { FEUD, clampGrudge, likes } from '../rules/feud.js';
+import { DAI_NANG } from '../rules/dai-nang.js';
 import { natureOf, rollTraits } from '../rules/personality.js';
 import { fight, fighter } from '../rules/combat.js';
 import { config } from '../config.js';
@@ -95,7 +96,7 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
     Object.assign(npc, changes);
   };
   const present = (guildId) => sql('SELECT * FROM npcs WHERE guild_id = ? AND left_at = 0 ORDER BY realm DESC, qi DESC, id').all(guildId);
-  const strongest = (guildId) => sql('SELECT MAX(realm) AS realm FROM cultivators WHERE guild_id = ?').get(guildId)?.realm ?? 0;
+  const strongest = (guildId) => sql('SELECT MAX(realm) AS realm FROM cultivators WHERE guild_id = ? AND an_the = 0').get(guildId)?.realm ?? 0;
 
   /** Một NPC mới, có thể thuộc nhiều chủng tộc (Nhân/Yêu/Linh/Ma/Cổ), không vượt cảnh giới người chơi mạnh nhất, không trùng tên người đang có. */
   function arrive(guildId, people) {
@@ -571,22 +572,48 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
     if (!people.length || !daily(guildId, 'master_visit', cfg.perDay, now)) return null;
     const row = people[Math.floor(random() * people.length)];
     const master = pick(config.masters.map((one) => [one, one.weight]));
+    return bestow(row, master.name, master.qi, now);
+  }
+
+  /** Một đại năng (NPC hoặc người chơi) ban cơ duyên cho `row`: linh khí, linh thạch, vật phẩm hoặc cơ duyên lớn. */
+  function bestow(row, name, qi, now) {
+    const cfg = NPC.masterVisit;
+    const { guild_id: guildId } = row;
     const what = pick(Object.entries(cfg.outcomes));
     if (what === 'fortune') {
       const offer = tryFortune ? tryFortune(row, cfg.fortuneChance, now, { pity: true }) : null;
-      if (offer) return { guildId, userId: row.user_id, master: master.name, what: 'fortune', offer };
+      if (offer) return { guildId, userId: row.user_id, master: name, what: 'fortune', offer };
     }
     if (what === 'stones') {
       const points = Math.round(between(cfg.minPoints, cfg.maxPoints) * (1 + row.realm * config.find.realmBonus));
-      addPoints(guildId, row.user_id, points, `${master.name} ban thưởng`);
-      return { guildId, userId: row.user_id, master: master.name, what: 'stones', points };
+      addPoints(guildId, row.user_id, points, `${name} ban thưởng`);
+      return { guildId, userId: row.user_id, master: name, what: 'stones', points };
     }
     if (what === 'item') {
       const item = pick(Object.entries(cfg.items));
       const count = stow(row, item, 1);
-      return { guildId, userId: row.user_id, master: master.name, what: 'item', item, count };
+      return { guildId, userId: row.user_id, master: name, what: 'item', item, count };
     }
-    return { guildId, userId: row.user_id, master: master.name, what: 'qi', grant: grant(row, Math.round(master.qi * gainRate(row, now))) };
+    return { guildId, userId: row.user_id, master: name, what: 'qi', grant: grant(row, Math.round(qi * gainRate(row, now))) };
+  }
+
+  /** Đại năng người chơi phát cơ duyên cho người đang hoạt động khác, online thì phát dày hơn. */
+  function playerBlessings(now) {
+    const { minRealm, onlineMs, onlineGapMs, offlineGapMs } = DAI_NANG;
+    const given = [];
+    for (const giver of sql('SELECT guild_id, user_id, active_at FROM cultivators WHERE realm >= ?').all(minRealm)) {
+      const name = `bestow:${giver.user_id}`;
+      const online = giver.active_at > now - onlineMs;
+      if (now - Number(getOption(giver.guild_id, name) ?? 0) < (online ? onlineGapMs : offlineGapMs)) continue;
+      const people = activePeople(giver.guild_id, now, NPC.masterVisit.activeMs).filter(({ user_id: userId }) => userId !== giver.user_id);
+      if (!people.length) continue;
+      setOption(giver.guild_id, name, now);
+      const row = people[between(0, people.length - 1)];
+      const qi = pick(config.masters.map((one) => [one.qi, one.weight]));
+      // Lời gọi trong lịch sử và tin nhắn: nhắc tên người ban.
+      given.push({ ...bestow(row, `<@${giver.user_id}>`, qi, now), giverId: giver.user_id });
+    }
+    return given;
   }
 
   let lastDueGuilds = [];
@@ -630,6 +657,7 @@ export function createNpcs({ db, sql, transaction, ensure, random, between, pick
           if (guildIds === 'due') lastDueGuilds = [];
           return guilds.map((guildId) => visitByMaster(guildId, now)).filter(Boolean);
         }),
+      tickBestows: (now) => transaction(() => playerBlessings(now)),
       /** Mọi NPC đang có mặt, mạnh nhất trước. */
       npcs: (guildId) => transaction(() => living(guildId)),
       /** Mọi NPC kèm quan hệ với người này, thân nhất trước: [{ npc, bond }]. */

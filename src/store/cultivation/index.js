@@ -1,4 +1,5 @@
 import { config } from '../../config.js';
+import { createAscend } from './ascend.js';
 import { createAlchemy } from '../alchemy.js';
 import { createChronicle } from '../chronicle.js';
 import { createEvents } from '../events.js';
@@ -86,6 +87,7 @@ export function createCultivation(base) {
   // Chạy sửa chữa dữ liệu/migration an toàn theo phiên bản khi khởi động (không làm mất dữ liệu cũ).
   repairDatabase(base);
   methods.repairDatabase = (force = true) => repairDatabase(base, { force });
+  add(createAscend(tools));
 
   const { read, resetDay, grant, gainRate } = tools;
   return {

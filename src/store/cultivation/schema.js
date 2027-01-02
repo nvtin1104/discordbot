@@ -119,6 +119,8 @@ const ADDED_COLUMNS = [
   'tinh_cach', 'tinh_cach_phu', 'gioi_tinh', 'trade_off', 'songtu_off', 'auto_budget',
   // Số lượt đã tương tác với NPC và số lần song tu hôm nay.
   'npc_today', 'dual_today',
+  // Ẩn thế: không cộng linh khí cho thế giới và NPC không mạnh lên theo.
+  'an_the',
   // Số viên đã dùng cả đời của từng loại đan ngộ tính.
   ...INSIGHT_PILLS,
 ];

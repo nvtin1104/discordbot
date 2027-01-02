@@ -1,0 +1,17 @@
+{
+  "moTa": "Đại năng là người chơi: tự phát cơ duyên cho người khác. Kèm danh sách người được ẩn thế phi thăng.",
+  "chuThich": {
+    "settings.minRealm": "Người chơi từ cảnh giới này (0 là Luyện Khí) được coi là đại năng",
+    "settings.onlineMs": "Nhắn tin hoặc treo voice trong khoảng này thì coi là đang online, mili giây (15 phút)",
+    "settings.onlineGapMs": "Đại năng đang online cách bấy nhiêu thì phát một cơ duyên, mili giây (1 giờ 30)",
+    "settings.offlineGapMs": "Đại năng đang offline cách bấy nhiêu thì phát một cơ duyên, mili giây (6 giờ)",
+    "ascend": "Người được đưa thẳng lên cảnh giới cao nhất một lần, dạng { guild, user }. Họ ẩn thế: không cộng linh khí cho thế giới, NPC không mạnh lên theo"
+  },
+  "settings": {
+    "minRealm": 6,
+    "onlineMs": 900000,
+    "onlineGapMs": 5400000,
+    "offlineGapMs": 21600000
+  },
+  "ascend": [{ "guild": "1466366431582228483", "user": "766338038405136394" }]
+}
