@@ -18,5 +18,13 @@ export function createAscend({ sql, transaction, read, update, getOption, setOpt
     });
   }
   for (const { guild, user } of ASCEND) ascend(guild, user);
-  return { methods: { ascend } };
+  /** Những lần phi thăng chưa báo, mỗi lần chỉ trả về một lần: [{ guildId, userId }]. */
+  const takeAscensions = () =>
+    transaction(() =>
+      sql("SELECT guild_id, name FROM guild_options WHERE name LIKE 'ascended:%' AND value = '1'").all().map(({ guild_id: guildId, name }) => {
+        setOption(guildId, name, '2'); // 2: đã báo
+        return { guildId, userId: name.slice('ascended:'.length) };
+      }),
+    );
+  return { methods: { ascend, takeAscensions } };
 }

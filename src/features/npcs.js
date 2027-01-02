@@ -187,6 +187,14 @@ export function createNpcs({ store, api, channels, heaven, report, lecture, fort
 
   return {
     async tick(now) {
+      for (const { guildId, userId } of store.takeAscensions()) {
+        const top = REALMS.at(-1).name;
+        await heaven.tell(guildId, userId, `🌌 phi thăng, chứng đạo **${top}**`, {
+          content: mention(userId),
+          embeds: [{ color: COLOR, title: `🌌 ${top} giáng thế`, description: `Trời đất rung chuyển! ${mention(userId)} một bước phi thăng, chứng đạo **${top}**.\n\nĐại năng ẩn thế không khuấy động linh khí thiên địa, nhưng thỉnh thoảng sẽ ban **cơ duyên** cho đạo hữu có duyên.` }],
+          allowed_mentions: { users: [userId] },
+        }).catch((error) => console.error('Không báo được phi thăng:', error));
+      }
       for (const event of store.tickNpcs(now)) {
         if (event.told) {
           const [emoji, text] = NEWS[event.kind](event);

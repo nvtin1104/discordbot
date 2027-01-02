@@ -21,6 +21,9 @@ test('phi thăng ẩn thế: lên cảnh giới cao nhất một lần, không �
   const world = store.getWorld(G).qi;
   assert.equal(store.ascend(G, 'a'), true);
   assert.equal(store.ascend(G, 'a'), false);
+  assert.deepEqual(store.takeAscensions(), [{ guildId: G, userId: 'a' }]);
+  assert.deepEqual(store.takeAscensions(), []);
+  assert.equal(store.ascend(G, 'a'), false);
   assert.equal(store.ascend(G, 'chua-tu'), false);
   assert.equal(store.getCultivator(G, 'a').realm, REALMS.length - 1);
   store.idle(G, 'a', 30, NOW + 60_000);
